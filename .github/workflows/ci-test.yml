@@ -29,8 +29,9 @@ jobs:
       - run: npm run lint
       - run: npm run check
 
+  # test-unit 與 test-api 使用的 Playwright 1.55 支援 Ubuntu 24.04。
   test-unit:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: lint
     steps:
       - uses: actions/checkout@v6
@@ -49,7 +50,7 @@ jobs:
         run: npx vitest --config vitest.config.ts --project client --run
 
   test-api:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: lint
     services:
       postgres:
