@@ -131,7 +131,7 @@ check_database() {
 # 1. 檢查系統工具
 echo "1️⃣  檢查系統工具"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-NODE_ENGINE_RANGE="^24.22.1"
+NODE_ENGINE_RANGE="^24.24.0"
 if command -v node &> /dev/null; then
     configured_node_engine=$(node -p "require('./package.json').engines.node" 2>/dev/null || true)
     if [ ! -z "$configured_node_engine" ]; then
