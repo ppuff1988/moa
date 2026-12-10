@@ -420,7 +420,7 @@ jobs:
       - uses: actions/setup-node@v6
         if: steps.queue.outputs.has_work == 'true' && steps.queue.outputs.kind == 'release'
         with:
-          node-version: 24
+          node-version: '24.24.0'
 
       - name: 使用固定且隔離的 npm
         if: steps.queue.outputs.has_work == 'true' && steps.queue.outputs.kind == 'release'
