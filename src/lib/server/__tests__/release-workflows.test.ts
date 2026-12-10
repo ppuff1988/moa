@@ -87,12 +87,12 @@ describe('devcontainer Node.js engine validation', () => {
 		.engines.node as string;
 
 	it.each([
-		['v24.22.0', false],
-		['v24.22.1', true],
-		['v24.23.0', true],
+		['v24.23.0', false],
+		['v24.24.0', true],
+		['v24.25.0', true],
 		['v25.0.0', false],
-		['v24.22.1-rc.1', false],
-		['v24.23.0-rc.1', false]
+		['v24.24.0-rc.1', false],
+		['v24.25.0-rc.1', false]
 	])('reports whether %s satisfies the package engine range', (nodeVersion, satisfies) => {
 		const output = runDevcontainerCheck(nodeVersion, engineRange);
 		const expected = satisfies
