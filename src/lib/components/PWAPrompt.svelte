@@ -1,5 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { useI18n } from '$lib/i18n';
+
+	const t = useI18n();
 
 	let needRefresh = $state(false);
 	let offlineReady = $state(false);
@@ -61,11 +64,11 @@
 		<div class="flex items-start gap-4">
 			<div class="flex-1">
 				{#if offlineReady}
-					<h3 class="mb-1 font-semibold text-white">✅ 離線模式已就緒</h3>
-					<p class="text-sm text-gray-300">應用程式現在可以離線使用</p>
+					<h3 class="mb-1 font-semibold text-white">✅ {$t.pwa.offlineReadyTitle}</h3>
+					<p class="text-sm text-gray-300">{$t.pwa.offlineReadyDescription}</p>
 				{:else if needRefresh}
-					<h3 class="mb-1 font-semibold text-white">🎉 新版本可用</h3>
-					<p class="text-sm text-gray-300">點擊更新以使用最新版本</p>
+					<h3 class="mb-1 font-semibold text-white">🎉 {$t.pwa.updateAvailableTitle}</h3>
+					<p class="text-sm text-gray-300">{$t.pwa.updateAvailableDescription}</p>
 				{/if}
 			</div>
 
@@ -75,14 +78,14 @@
 						onclick={updateApp}
 						class="rounded bg-blue-600 px-3 py-1 text-sm font-medium text-white transition-colors hover:bg-blue-700"
 					>
-						更新
+						{$t.pwa.update}
 					</button>
 				{/if}
 				<button
 					onclick={close}
 					class="px-3 py-1 text-sm font-medium text-gray-300 transition-colors hover:text-white"
 				>
-					關閉
+					{$t.common.close}
 				</button>
 			</div>
 		</div>

@@ -11,11 +11,22 @@
 		SOCIAL_IMAGE,
 		websiteSchema
 	} from '$lib/content/site';
+	import { provideLocale } from '$lib/i18n';
+	import { parseLocale } from '$lib/i18n/locale';
 	import type { Snippet } from 'svelte';
 	import '../app.css';
 	import type { LayoutData } from './$types';
 
 	let { children, data }: { children: Snippet; data: LayoutData } = $props();
+
+	// 瀏覽器端載入失敗而顯示錯誤頁時，data 可能沒有 locale
+	let locale = $derived(parseLocale(data?.locale));
+
+	provideLocale(() => locale);
+
+	$effect(() => {
+		document.documentElement.lang = locale;
+	});
 
 	const INDEXABLE_PATHS = new Set(['/', '/terms', '/leaderboard']);
 	const INDEXABLE_ROLE_PATH = /^\/leaderboard\/roles\/[1-9]\d*$/;

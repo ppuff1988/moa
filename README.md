@@ -261,6 +261,7 @@ Versioned PR merged to main
 - 🛠️ [開發工具與腳本指南](docs/DEVELOPMENT-TOOLS.md) - NPM Scripts、Makefile、Shell 腳本使用說明
 - 🔄 [工作流程說明](docs/WORKFLOWS.md) - Git 工作流程與開發規範
 - 📝 [討論與私人筆記實作計畫](docs/development/discussion-notes-plan.md) - 隨機／現場座位、行動與發言順序、手機私人筆記
+- 🌐 [多語系實作計畫](docs/development/i18n-plan.md) - 繁中、簡中與英文的顯示層設計、修改範圍與階段
 - 🚀 [生產環境部署](docs/PRODUCTION-DEPLOYMENT.md) - 部署到生產環境
 - 🔄 [CI/CD 設定](docs/CI-CD.md) - 自動化流程設定
 - 📧 [郵件隊列系統](docs/EMAIL-QUEUE-GUIDE.md) - 郵件服務與隊列管理（使用 pg-boss）

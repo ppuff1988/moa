@@ -1,6 +1,7 @@
+import { LOCALE_COOKIE, parseLocale } from '$lib/i18n/locale';
 import type { LayoutServerLoad } from './$types';
 
-export const load: LayoutServerLoad = async ({ locals }) => {
+export const load: LayoutServerLoad = async ({ locals, cookies }) => {
 	// 不設定全域 Cache-Control，讓頁面可以正常快取以提升效能
 	// 登出後的快取問題已透過以下機制處理：
 	// 1. /api/auth/logout 會清除伺服器端的 cookie
@@ -16,5 +17,5 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 			}
 		: null;
 
-	return { user };
+	return { user, locale: parseLocale(cookies.get(LOCALE_COOKIE)) };
 };
