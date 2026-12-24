@@ -1,15 +1,19 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { useI18n } from '$lib/i18n';
+	import { resolveText } from '$lib/i18n/display-text';
+
+	const t = useI18n();
 </script>
 
 <main id="leaderboard-content">
-	<p class="eyebrow">名家榜 · {page.status}</p>
-	<h1>{page.status === 503 ? '榜單暫時無法載入' : '找不到這份榜單'}</h1>
-	<p>{page.error?.message}</p>
+	<p class="eyebrow">{$t.leaderboard.errorEyebrow} · {page.status}</p>
+	<h1>{page.status === 503 ? $t.leaderboard.unavailable : $t.leaderboard.notFound}</h1>
+	<p>{page.error ? resolveText(page.error.message, $t) : ''}</p>
 	<div>
 		{#if page.status === 503}<a href={page.url.pathname + page.url.search} data-sveltekit-reload
-				>重新載入</a
-			>{/if}<a href="/leaderboard">返回總勝場榜</a>
+				>{$t.leaderboard.reload}</a
+			>{/if}<a href="/leaderboard">{$t.leaderboard.backToOverall}</a>
 	</div>
 </main>
 

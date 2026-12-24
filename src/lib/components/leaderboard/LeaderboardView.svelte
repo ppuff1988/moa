@@ -1,6 +1,8 @@
 <script lang="ts">
-	import { overallHonor, roleHonors } from '$lib/content/role-honors';
+	import { useI18n } from '$lib/i18n';
 	import type { AwardWinner, LeaderboardResult } from '$lib/types/leaderboard';
+
+	const t = useI18n();
 
 	let {
 		leaderboard,
@@ -12,48 +14,46 @@
 	let selectedRole = $derived(
 		leaderboard.roles.find((role) => role.id === leaderboard.selectedRoleId)
 	);
+	let roleHonors: Record<string, { title: string; comment: string; seal: string }> = $derived(
+		$t.honors.roles
+	);
 	let honor = $derived(
-		selectedRole
-			? (roleHonors[selectedRole.name] ?? {
-					title: '角色名家',
-					comment: '每一場勝利，都是入局的證明。',
-					seal: '席'
-				})
-			: overallHonor
+		selectedRole ? (roleHonors[selectedRole.name] ?? $t.honors.fallback) : $t.honors.overall
 	);
 	let basePath = $derived(selectedRole ? `/leaderboard/roles/${selectedRole.id}` : '/leaderboard');
-	let heading = $derived(selectedRole ? `${selectedRole.name}勝場榜` : '玩家勝場榜');
+	let heading = $derived(
+		selectedRole ? $t.leaderboard.roleHeading(selectedRole.name) : $t.leaderboard.heading
+	);
 	const number = new Intl.NumberFormat('zh-TW');
 
 	function winnerNames(winners: AwardWinner[], count: number) {
-		const names = winners.map((winner) => winner.nickname).join('、');
-		return count > winners.length ? `${names}等 ${number.format(count)} 位` : names;
+		const names = winners.map((winner) => winner.nickname).join($t.leaderboard.nameSeparator);
+		return count > winners.length ? $t.leaderboard.andOthers(names, number.format(count)) : names;
 	}
 </script>
 
 <main class="leaderboard-page" id="leaderboard-content">
 	<section class="hero" aria-labelledby="leaderboard-title">
 		<div class="hero-copy">
-			<p class="eyebrow">以勝場為證，為名家留席</p>
+			<p class="eyebrow">{$t.leaderboard.eyebrow}</p>
 			<h1 id="leaderboard-title">{heading}</h1>
 			<p class="intro">
-				{selectedRole
-					? `每一次扮演${selectedRole.name}，都留下屬於你的戰績。`
-					: '有人慧眼識珍，有人偷天換日。'}<br />{selectedRole
-					? '在這一席，與同道一較高下。'
-					: '每一場對局，都為名家榜添上一筆。'}
+				{selectedRole ? $t.leaderboard.roleIntro(selectedRole.name) : $t.leaderboard.intro}<br
+				/>{selectedRole ? $t.leaderboard.roleIntroSecond : $t.leaderboard.introSecond}
 			</p>
 			<div class="hero-links">
-				<a href="#rankings">查看勝場排名 <span aria-hidden="true">↓</span></a><a href="#role-honors"
-					>八席名家 <span aria-hidden="true">↗</span></a
+				<a href="#rankings">{$t.leaderboard.viewRankings} <span aria-hidden="true">↓</span></a><a
+					href="#role-honors">{$t.leaderboard.roleHonors} <span aria-hidden="true">↗</span></a
 				>
 			</div>
 		</div>
-		<aside class="honor-feature" aria-label="本榜榮譽">
+		<aside class="honor-feature" aria-label={$t.leaderboard.honorLabel}>
 			<span class="honor-seal" aria-hidden="true">{honor.seal}</span>
 			<div class="honor-copy">
 				<p class="honor-label">
-					{selectedRole ? `${selectedRole.name} · 專屬榮譽` : '總勝場 · 最高榮譽'}
+					{selectedRole
+						? $t.leaderboard.roleHonorLabel(selectedRole.name)
+						: $t.leaderboard.overallHonorLabel}
 				</p>
 				<h2>{honor.title}</h2>
 				<p class="honor-comment">{honor.comment}</p>
@@ -63,51 +63,59 @@
 					<div>
 						<span class="recipient-label"
 							>{leaderboard.leaderCount > 1
-								? `並列得主 · ${number.format(leaderboard.leaderCount)} 位`
-								: '本榜得主'}</span
+								? $t.leaderboard.tiedWinners(number.format(leaderboard.leaderCount))
+								: $t.leaderboard.winner}</span
 						><strong>{winnerNames(leaderboard.leaders, leaderboard.leaderCount)}</strong>
 					</div>
-					<p class="honor-wins">{number.format(leaderboard.leaderWins)}<span>勝</span></p>
-				{:else}<div><span class="recipient-label">首勝待開</span><strong>虛位以待</strong></div>
+					<p class="honor-wins">
+						{number.format(leaderboard.leaderWins)}<span>{$t.leaderboard.winUnit}</span>
+					</p>
+				{:else}<div>
+						<span class="recipient-label">{$t.leaderboard.noWinner}</span><strong
+							>{$t.leaderboard.vacant}</strong
+						>
+					</div>
 					<span class="empty-seal" aria-hidden="true">—</span>{/if}
 			</div>
 		</aside>
 	</section>
 
-	<dl class="stats-strip" aria-label="本榜統計">
+	<dl class="stats-strip" aria-label={$t.leaderboard.statsLabel}>
 		<div>
-			<dt>上榜玩家</dt>
-			<dd>{number.format(leaderboard.totalPlayers)}<small>位</small></dd>
+			<dt>{$t.leaderboard.rankedPlayers}</dt>
+			<dd>{number.format(leaderboard.totalPlayers)}<small>{$t.leaderboard.playerUnit}</small></dd>
 		</div>
 		<div>
-			<dt>完成對局</dt>
-			<dd>{number.format(leaderboard.totalGames)}<small>場</small></dd>
+			<dt>{$t.leaderboard.completedGames}</dt>
+			<dd>{number.format(leaderboard.totalGames)}<small>{$t.leaderboard.gameUnit}</small></dd>
 		</div>
 		<div>
-			<dt>本榜最高勝場</dt>
-			<dd>{number.format(leaderboard.leaderWins)}<small>勝</small></dd>
+			<dt>{$t.leaderboard.mostWins}</dt>
+			<dd>{number.format(leaderboard.leaderWins)}<small>{$t.leaderboard.winUnit}</small></dd>
 		</div>
 		<div class="scope-note">
-			<dt>統計範圍</dt>
-			<dd>歷來累計</dd>
+			<dt>{$t.leaderboard.scope}</dt>
+			<dd>{$t.leaderboard.allTime}</dd>
 		</div>
 	</dl>
 
 	<section class="rankings-section" id="rankings" aria-labelledby="rankings-title">
 		<div class="section-heading">
 			<div>
-				<p class="eyebrow">勝場見真章</p>
-				<h2 id="rankings-title">{selectedRole ? `${selectedRole.name}名家錄` : '群英名次錄'}</h2>
+				<p class="eyebrow">{$t.leaderboard.rankingsEyebrow}</p>
+				<h2 id="rankings-title">
+					{selectedRole ? $t.leaderboard.roleRankings(selectedRole.name) : $t.leaderboard.rankings}
+				</h2>
 			</div>
 			<a class="refresh-link" href={basePath} data-sveltekit-reload
-				>更新排名 <span aria-hidden="true">↻</span></a
+				>{$t.leaderboard.refresh} <span aria-hidden="true">↻</span></a
 			>
 		</div>
-		<nav class="role-navigation" aria-label="排行榜分類">
+		<nav class="role-navigation" aria-label={$t.leaderboard.categories}>
 			<a
 				href="/leaderboard"
 				class:active={!selectedRole}
-				aria-current={!selectedRole ? 'page' : undefined}>總勝場榜</a
+				aria-current={!selectedRole ? 'page' : undefined}>{$t.leaderboard.overall}</a
 			>
 			{#each leaderboard.roles as role (role.id)}<a
 					href={`/leaderboard/roles/${role.id}`}
@@ -117,18 +125,21 @@
 		</nav>
 		<div class="rankings-layout">
 			<div class="ranking-content" aria-busy={loading}>
-				{#if loading}<p class="loading-message" role="status">正在更新榜單…</p>{/if}
+				{#if loading}<p class="loading-message" role="status">{$t.leaderboard.updating}</p>{/if}
 				{#if leaderboard.entries.length > 0}
-					<table aria-label={selectedRole ? `${selectedRole.name}勝場排名` : '玩家勝場排名'}>
+					<table
+						aria-label={selectedRole
+							? $t.leaderboard.roleTableLabel(selectedRole.name)
+							: $t.leaderboard.tableLabel}
+					>
 						<thead
 							><tr
-								><th scope="col">名次</th><th scope="col">玩家</th><th
+								><th scope="col">{$t.leaderboard.rank}</th><th scope="col"
+									>{$t.leaderboard.player}</th
+								><th scope="col" class="number-column">{$t.leaderboard.wins}</th><th
 									scope="col"
-									class="number-column">勝場</th
-								><th scope="col" class="number-column">出場</th><th
-									scope="col"
-									class="number-column">勝率</th
-								></tr
+									class="number-column">{$t.leaderboard.games}</th
+								><th scope="col" class="number-column">{$t.leaderboard.winRate}</th></tr
 							></thead
 						>
 						<tbody>
@@ -142,7 +153,7 @@
 									<th scope="row"
 										><span class="player-cell"
 											><span class="player-initial" aria-hidden="true"
-												>{Array.from(entry.nickname)[0] || '客'}</span
+												>{Array.from(entry.nickname)[0] || $t.leaderboard.guestInitial}</span
 											><span class="player-name">{entry.nickname}</span></span
 										></th
 									>
@@ -156,38 +167,39 @@
 					</table>
 				{:else}
 					<div class="empty-state">
-						<span class="empty-mark" aria-hidden="true">席</span>
-						<h3>此席，靜候第一位名家。</h3>
+						<span class="empty-mark" aria-hidden="true">{$t.leaderboard.emptySeal}</span>
+						<h3>{$t.leaderboard.emptyHeading}</h3>
 						<p>
-							{selectedRole
-								? `還沒有扮演${selectedRole.name}的完成對局。`
-								: '目前還沒有可列入排行的完成對局。'}<br />完成一場遊戲，讓你的名字登上名家錄。
+							{selectedRole ? $t.leaderboard.roleEmpty(selectedRole.name) : $t.leaderboard.empty}<br
+							/>{$t.leaderboard.emptyHint}
 						</p>
-						<a href="/" class="start-link">回首頁，邀友開局 <span aria-hidden="true">→</span></a>
+						<a href="/" class="start-link"
+							>{$t.leaderboard.startGame} <span aria-hidden="true">→</span></a
+						>
 					</div>
 				{/if}
 				<div class="table-footer">
-					<span>共 {number.format(leaderboard.totalPlayers)} 位玩家 · 顯示前 10 名</span>
+					<span>{$t.leaderboard.tableFooter(number.format(leaderboard.totalPlayers))}</span>
 				</div>
 			</div>
 			<aside class="ranking-rules" aria-labelledby="rules-title">
-				<p class="eyebrow">榜上有名，自有章法</p>
-				<h3 id="rules-title">入榜規則</h3>
+				<p class="eyebrow">{$t.leaderboard.rulesEyebrow}</p>
+				<h3 id="rules-title">{$t.leaderboard.rulesHeading}</h3>
 				<ol>
 					<li>
-						<strong>勝場為先</strong>
-						<p>依累計勝場由高至低排序；同勝場並列名次，例如 1、1、3。</p>
+						<strong>{$t.leaderboard.rules.wins.title}</strong>
+						<p>{$t.leaderboard.rules.wins.text}</p>
 					</li>
 					<li>
-						<strong>一局一筆</strong>
-						<p>只計正式完成的對局。未完成或強制結束不計入，結束後離房仍保留戰績。</p>
+						<strong>{$t.leaderboard.rules.games.title}</strong>
+						<p>{$t.leaderboard.rules.games.text}</p>
 					</li>
 					<li>
-						<strong>各席有主</strong>
-						<p>角色勝場只計扮演該角色的獲勝對局。至少一勝才授予榮譽，同分並列得主。</p>
+						<strong>{$t.leaderboard.rules.roles.title}</strong>
+						<p>{$t.leaderboard.rules.roles.text}</p>
 					</li>
 				</ol>
-				<p class="update-note">完成結算後，點選「更新排名」查看最新戰績。</p>
+				<p class="update-note">{$t.leaderboard.updateNote}</p>
 			</aside>
 		</div>
 	</section>
@@ -195,28 +207,24 @@
 	<section class="role-honors-section" id="role-honors" aria-labelledby="honors-title">
 		<div class="section-heading">
 			<div>
-				<p class="eyebrow">一角一絕，各有千秋</p>
-				<h2 id="honors-title">八席名家</h2>
+				<p class="eyebrow">{$t.leaderboard.honorsEyebrow}</p>
+				<h2 id="honors-title">{$t.leaderboard.roleHonors}</h2>
 			</div>
-			<p class="section-note">以角色累計勝場，記下每一席的得主。</p>
+			<p class="section-note">{$t.leaderboard.honorsNote}</p>
 		</div>
 		<div class="honors-grid">
 			{#each leaderboard.roles as role (role.id)}
-				{@const award = roleHonors[role.name] ?? {
-					title: '角色名家',
-					comment: '每一場勝利，都是入局的證明。',
-					seal: '席'
-				}}
+				{@const award = roleHonors[role.name] ?? $t.honors.fallback}
 				<a
 					class="role-honor"
 					href={`/leaderboard/roles/${role.id}`}
-					aria-label={`${role.name}・${award.title}勝場榜`}
+					aria-label={$t.leaderboard.roleHonorLink(role.name, award.title)}
 				>
 					<div class="award-heading">
 						<span class="award-seal" aria-hidden="true">{award.seal}</span><span
 							class="camp-label"
 							class:bad-camp={role.camp === 'bad'}
-							>{role.camp === 'good' ? '許愿陣營' : '老朝奉陣營'}</span
+							>{role.camp === 'good' ? $t.common.camps.good : $t.common.camps.bad}</span
 						><span class="award-arrow" aria-hidden="true">↗</span>
 					</div>
 					<p class="award-role">{role.name}</p>
@@ -225,14 +233,14 @@
 					<div class="award-winners">
 						{#if role.leaderCount > 0}<span class="winner-label"
 								>{role.leaderCount > 1
-									? `並列得主 · ${number.format(role.leaderCount)} 位`
-									: '本席得主'}</span
+									? $t.leaderboard.tiedWinners(number.format(role.leaderCount))
+									: $t.leaderboard.roleWinner}</span
 							><strong>{winnerNames(role.leaders, role.leaderCount)}</strong><span
-								class="award-count">{number.format(role.leaderWins)} <small>勝</small></span
-							>{:else}<span class="winner-label">尚待首勝</span><strong>虛位以待</strong><span
-								class="award-count muted"
-								aria-hidden="true">—</span
-							>{/if}
+								class="award-count"
+								>{number.format(role.leaderWins)} <small>{$t.leaderboard.winUnit}</small></span
+							>{:else}<span class="winner-label">{$t.leaderboard.noRoleWinner}</span><strong
+								>{$t.leaderboard.vacant}</strong
+							><span class="award-count muted" aria-hidden="true">—</span>{/if}
 					</div>
 				</a>
 			{/each}

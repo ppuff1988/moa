@@ -1,5 +1,10 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
+	import { resolveText, type DisplayText } from '$lib/i18n/display-text';
+	import type { Messages } from '$lib/i18n/messages/zh-TW';
 	import { createEventDispatcher } from 'svelte';
+
+	const t = useI18n();
 
 	export let isOpen = false;
 	export let nickname = '';
@@ -11,7 +16,7 @@
 	let localNickname = nickname;
 	let localAvatar = avatar;
 	let isSubmitting = false;
-	let errorMessage = '';
+	let errorMessage: DisplayText = '';
 
 	$: if (isOpen) {
 		localNickname = nickname;
@@ -27,12 +32,12 @@
 
 	async function handleSubmit() {
 		if (!localNickname.trim()) {
-			errorMessage = '暱稱不能為空';
+			errorMessage = (m) => m.editProfile.nicknameRequired;
 			return;
 		}
 
 		if (localNickname.trim().length > 50) {
-			errorMessage = '暱稱不能超過 50 個字符';
+			errorMessage = (m) => m.editProfile.nicknameTooLong;
 			return;
 		}
 
@@ -54,7 +59,7 @@
 
 			if (!response.ok) {
 				const data = await response.json();
-				errorMessage = data.error || '更新失敗';
+				errorMessage = data.error || ((m: Messages) => m.editProfile.updateFailed);
 				return;
 			}
 
@@ -62,7 +67,7 @@
 			dispatch('save', updatedUser);
 			close();
 		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : '更新失敗，請稍後再試';
+			errorMessage = error instanceof Error ? error.message : (m) => m.editProfile.updateRetry;
 		} finally {
 			isSubmitting = false;
 		}
@@ -79,24 +84,24 @@
 	<div class="modal-backdrop" on:click={handleBackdropClick} role="presentation">
 		<div class="modal-content">
 			<div class="modal-header">
-				<h2>編輯個人資料</h2>
+				<h2>{$t.editProfile.title}</h2>
 				<button class="close-btn" on:click={close} disabled={isSubmitting}>×</button>
 			</div>
 
 			<form on:submit|preventDefault={handleSubmit}>
 				<div class="form-group">
-					<label for="email">電子郵件</label>
+					<label for="email">{$t.editProfile.email}</label>
 					<input id="email" type="email" value={email} disabled class="input-disabled" />
-					<p class="help-text">電子郵件無法修改</p>
+					<p class="help-text">{$t.editProfile.emailLocked}</p>
 				</div>
 
 				<div class="form-group">
-					<label for="nickname">暱稱 <span class="required">*</span></label>
+					<label for="nickname">{$t.editProfile.nickname} <span class="required">*</span></label>
 					<input
 						id="nickname"
 						type="text"
 						bind:value={localNickname}
-						placeholder="請輸入暱稱"
+						placeholder={$t.editProfile.nicknamePlaceholder}
 						maxlength="50"
 						disabled={isSubmitting}
 						required
@@ -104,7 +109,7 @@
 				</div>
 
 				<div class="form-group">
-					<label for="avatar">頭像 URL</label>
+					<label for="avatar">{$t.editProfile.avatarUrl}</label>
 					<input
 						id="avatar"
 						type="url"
@@ -112,19 +117,19 @@
 						placeholder="https://example.com/avatar.jpg"
 						disabled={isSubmitting}
 					/>
-					<p class="help-text">選填，留空將使用預設頭像</p>
+					<p class="help-text">{$t.editProfile.avatarHint}</p>
 				</div>
 
 				{#if errorMessage}
-					<div class="error-message">{errorMessage}</div>
+					<div class="error-message">{resolveText(errorMessage, $t)}</div>
 				{/if}
 
 				<div class="modal-footer">
 					<button type="button" class="btn btn-secondary" on:click={close} disabled={isSubmitting}>
-						取消
+						{$t.common.cancel}
 					</button>
 					<button type="submit" class="btn btn-primary" disabled={isSubmitting}>
-						{isSubmitting ? '儲存中...' : '儲存'}
+						{isSubmitting ? $t.editProfile.saving : $t.editProfile.save}
 					</button>
 				</div>
 			</form>
