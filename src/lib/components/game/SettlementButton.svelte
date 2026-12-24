@@ -1,5 +1,9 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
+	import type { Messages } from '$lib/i18n/messages/zh-TW';
 	import { addNotification } from '$lib/stores/notifications';
+
+	const t = useI18n();
 
 	export let roomName: string;
 	export let currentRound: number = 3;
@@ -31,15 +35,15 @@
 				if (data.needIdentification) {
 					// Socket.IO 會廣播 enter-identification-phase 事件，不需要重複通知
 				} else {
-					addNotification(`${data.winner}獲勝！`, 'success', 5000);
+					addNotification((m) => m.settlement.wins(data.winner), 'success', 5000);
 				}
 			} else {
 				const error = await response.json();
-				addNotification(error.message || '結算失敗', 'error');
+				addNotification(error.message || ((m: Messages) => m.settlement.failed), 'error');
 			}
 		} catch (error) {
 			console.error('結算錯誤:', error);
-			addNotification('結算失敗，請檢查網路連接', 'error');
+			addNotification((m) => m.settlement.networkError, 'error');
 		} finally {
 			isCalculating = false;
 		}
@@ -53,9 +57,9 @@
 >
 	{#if isCalculating}
 		<span class="spinner"></span>
-		<span>計算中...</span>
+		<span>{$t.settlement.calculating}</span>
 	{:else}
-		<span>進行遊戲結算</span>
+		<span>{$t.settlement.calculate}</span>
 		<span class="settlement-arrow">→</span>
 	{/if}
 </button>

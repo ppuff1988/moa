@@ -1,4 +1,9 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
+	import type { Messages } from '$lib/i18n/messages/zh-TW';
+
+	const t = useI18n();
+
 	interface Artifact {
 		id?: number;
 		round?: number;
@@ -67,19 +72,23 @@
 	);
 	$: xuYuanPlayers = players.filter((player) => player.camp === 'good');
 	$: laoChaoFengPlayers = players.filter((player) => player.camp === 'bad');
-	$: identificationEntries = getIdentificationEntries(identificationResults);
+	$: identificationEntries = getIdentificationEntries(
+		identificationResults,
+		$t.finalResult.identifications
+	);
 	$: winnerFactionColor = winner === '許愿陣營' ? 'red' : 'black';
 
-	function getIdentificationEntries(results: IdentificationResults | null): IdentificationEntry[] {
+	function getIdentificationEntries(
+		results: IdentificationResults | null,
+		messages: Messages['finalResult']['identifications']
+	): IdentificationEntry[] {
 		if (!results) return [];
 
 		const entries: IdentificationEntry[] = [];
 		if (results.laoChaoFeng) {
 			entries.push({
 				key: 'laoChaoFeng',
-				label: '陣營判定',
-				from: '許愿陣營',
-				objective: '找出老朝奉',
+				...messages.laoChaoFeng,
 				result: results.laoChaoFeng,
 				awardedPoints: results.laoChaoFeng.success ? 1 : 0
 			});
@@ -87,9 +96,7 @@
 		if (results.xuYuan) {
 			entries.push({
 				key: 'xuYuan',
-				label: '反制判定',
-				from: '老朝奉',
-				objective: '找出許愿',
+				...messages.xuYuan,
 				result: results.xuYuan,
 				awardedPoints: results.xuYuan.success ? 0 : 2
 			});
@@ -97,9 +104,7 @@
 		if (results.fangZhen) {
 			entries.push({
 				key: 'fangZhen',
-				label: '角色判定',
-				from: '藥不然',
-				objective: '找出方震',
+				...messages.fangZhen,
 				result: results.fangZhen,
 				awardedPoints: results.fangZhen.success ? 0 : 1
 			});
@@ -139,20 +144,18 @@
 		<div class="winner-copy">
 			<p class="eyebrow">
 				<span class="faction-marker" aria-hidden="true"></span>
-				{winnerFactionColor === 'red' ? '紅方' : '黑方'} · 最終結算
+				{winnerFactionColor === 'red' ? $t.finalResult.redSide : $t.finalResult.blackSide} · {$t
+					.finalResult.heading}
 			</p>
 			<h2 id="settlement-title" class="winner-title">
 				<span>{winner}</span>
-				<strong>獲勝</strong>
+				<strong>{$t.finalResult.wins}</strong>
 			</h2>
-			<p class="winner-note">三輪鑑定與角色判定均已完成</p>
+			<p class="winner-note">{$t.finalResult.note}</p>
 		</div>
 
-		<div
-			class="score-ledger"
-			aria-label={`許愿陣營最終得分 ${xuYuanScore}，勝利門檻 ${winThreshold}`}
-		>
-			<span class="score-label">許愿陣營得分</span>
+		<div class="score-ledger" aria-label={$t.finalResult.scoreSummary(xuYuanScore, winThreshold)}>
+			<span class="score-label">{$t.finalResult.score}</span>
 			<div class="score-value">
 				<strong>{xuYuanScore}</strong>
 				<span>/ {winThreshold}</span>
@@ -160,7 +163,7 @@
 			<div
 				class="score-progress"
 				role="progressbar"
-				aria-label="許愿陣營最終得分"
+				aria-label={$t.finalResult.finalScore}
 				aria-valuenow={xuYuanScore}
 				aria-valuemin="0"
 				aria-valuemax={Math.max(winThreshold, xuYuanScore)}
@@ -169,8 +172,8 @@
 			</div>
 			<small
 				>{xuYuanScore >= winThreshold
-					? '已越過勝利門檻'
-					: `距離門檻 ${winThreshold - xuYuanScore} 分`}</small
+					? $t.finalResult.thresholdReached
+					: $t.finalResult.pointsToThreshold(winThreshold - xuYuanScore)}</small
 			>
 		</div>
 	</header>
@@ -179,8 +182,8 @@
 		<header class="section-heading">
 			<span class="section-index">01</span>
 			<div>
-				<p>三輪入選紀錄</p>
-				<h3 id="artifact-results-title">獸首鑑定結果</h3>
+				<p>{$t.finalResult.artifactsKicker}</p>
+				<h3 id="artifact-results-title">{$t.finalResult.artifactsHeading}</h3>
 			</div>
 		</header>
 
@@ -190,34 +193,35 @@
 					<header class="round-header">
 						<div>
 							<span class="round-index">0{round}</span>
-							<h4>第 {round} 回合</h4>
+							<h4>{$t.common.round(round)}</h4>
 						</div>
 						<p class="round-score">
-							<strong>{genuineCountByRound[index]}</strong><span>/ 2 真品</span>
+							<strong>{genuineCountByRound[index]}</strong><span>{$t.finalResult.genuineOfTwo}</span
+							>
 						</p>
 					</header>
 
 					<div class="artifacts-list">
 						{#each artifactsByRound[index].filter((artifact) => artifact.voteRank === 1 || artifact.voteRank === 2) as artifact (artifact.id ?? artifact.animal)}
 							<article class="artifact-item" class:genuine={artifact.isGenuine}>
-								<span class="rank-badge" aria-label={`第 ${artifact.voteRank} 名`}>
+								<span class="rank-badge" aria-label={$t.common.rank(artifact.voteRank ?? 0)}>
 									{getRankBadge(artifact.voteRank)}
 								</span>
 								<img
 									class="artifact-portrait"
 									src={getZodiacImagePath(artifact.animal)}
-									alt={`${artifact.animal}首雕像`}
+									alt={$t.common.artifactStatue($t.common.artifactName(artifact.animal))}
 								/>
 								<div class="artifact-identity">
-									<strong>{artifact.animal}首</strong>
-									<small>本回合第 {artifact.voteRank} 名</small>
+									<strong>{$t.common.artifactName(artifact.animal)}</strong>
+									<small>{$t.finalResult.roundRank(artifact.voteRank ?? 0)}</small>
 								</div>
 								<span class="artifact-status" class:is-genuine={artifact.isGenuine}>
-									{artifact.isGenuine ? '真品' : '贗品'}
+									{artifact.isGenuine ? $t.common.genuine : $t.common.fake}
 								</span>
 							</article>
 						{:else}
-							<p class="empty-round">本回合沒有入選紀錄</p>
+							<p class="empty-round">{$t.finalResult.emptyRound}</p>
 						{/each}
 					</div>
 				</li>
@@ -230,8 +234,8 @@
 			<header class="section-heading">
 				<span class="section-index">02</span>
 				<div>
-					<p>終局角色判定</p>
-					<h3 id="identification-results-title">鑑人階段結果</h3>
+					<p>{$t.finalResult.identificationKicker}</p>
+					<h3 id="identification-results-title">{$t.finalResult.identificationHeading}</h3>
 				</div>
 			</header>
 
@@ -244,29 +248,29 @@
 								<h4>{entry.from} <span aria-hidden="true">→</span> {entry.objective}</h4>
 							</div>
 							<span class="id-status" class:success={entry.result.success}>
-								{entry.result.success ? '判定成功' : '判定失敗'}
+								{entry.result.success ? $t.finalResult.success : $t.finalResult.failure}
 							</span>
 						</header>
 
 						<dl class="id-facts">
 							<div>
-								<dt>投票目標</dt>
-								<dd>{entry.result.targetName || '無'}</dd>
+								<dt>{$t.finalResult.target}</dt>
+								<dd>{entry.result.targetName || $t.finalResult.none}</dd>
 							</div>
 							<div>
-								<dt>實際身份</dt>
-								<dd>{entry.result.actualName || '未公開'}</dd>
+								<dt>{$t.finalResult.actual}</dt>
+								<dd>{entry.result.actualName || $t.finalResult.notRevealed}</dd>
 							</div>
 							{#if entry.result.votes !== undefined && entry.result.required !== undefined}
 								<div>
-									<dt>得票門檻</dt>
+									<dt>{$t.finalResult.requiredVotes}</dt>
 									<dd>{entry.result.votes} / {entry.result.required}</dd>
 								</div>
 							{/if}
 							{#if entry.awardedPoints > 0}
 								<div class="score-award">
-									<dt>計分結果</dt>
-									<dd>許愿陣營 +{entry.awardedPoints}</dd>
+									<dt>{$t.finalResult.scoring}</dt>
+									<dd>{$t.finalResult.awarded(entry.awardedPoints)}</dd>
 								</div>
 							{/if}
 						</dl>
@@ -274,8 +278,8 @@
 						{#if entry.result.voteDetails && entry.result.voteDetails.length > 0}
 							<details class="vote-disclosure">
 								<summary>
-									<span>查看投票明細</span>
-									<small>{entry.result.voteDetails.length} 人</small>
+									<span>{$t.finalResult.viewVotes}</span>
+									<small>{$t.finalResult.voterCount(entry.result.voteDetails.length)}</small>
 									<i aria-hidden="true"></i>
 								</summary>
 								<div class="vote-details-list">
@@ -314,8 +318,8 @@
 		<header class="section-heading">
 			<span class="section-index">03</span>
 			<div>
-				<p>全員身份公開</p>
-				<h3 id="player-roles-title">玩家角色</h3>
+				<p>{$t.finalResult.playersKicker}</p>
+				<h3 id="player-roles-title">{$t.finalResult.playersHeading}</h3>
 			</div>
 		</header>
 
@@ -328,8 +332,12 @@
 				<header class="camp-title-bar">
 					<span class="faction-swatch" aria-hidden="true">👼</span>
 					<div>
-						<h4 id="xu-yuan-camp-title">許愿陣營</h4>
-						<p><strong>紅方</strong> · {xuYuanPlayers.length} 位玩家</p>
+						<h4 id="xu-yuan-camp-title">{$t.common.camps.good}</h4>
+						<p>
+							<strong>{$t.finalResult.redSide}</strong> · {$t.common.playerCount(
+								xuYuanPlayers.length
+							)}
+						</p>
 					</div>
 				</header>
 				<div class="players-grid">
@@ -337,9 +345,8 @@
 						<article class="player-item" style={`--player-color: ${player.colorCode || '#8f877b'}`}>
 							<span class="player-color-dot" aria-hidden="true"></span>
 							<div>
-								<strong class="role-text">{player.roleName || '未知角色'}</strong><span
-									class="player-text">{player.nickname}</span
-								>
+								<strong class="role-text">{player.roleName || $t.finalResult.unknownRole}</strong
+								><span class="player-text">{player.nickname}</span>
 							</div>
 						</article>
 					{/each}
@@ -354,8 +361,12 @@
 				<header class="camp-title-bar">
 					<span class="faction-swatch" aria-hidden="true">😈</span>
 					<div>
-						<h4 id="lao-chao-feng-camp-title">老朝奉陣營</h4>
-						<p><strong>黑方</strong> · {laoChaoFengPlayers.length} 位玩家</p>
+						<h4 id="lao-chao-feng-camp-title">{$t.common.camps.bad}</h4>
+						<p>
+							<strong>{$t.finalResult.blackSide}</strong> · {$t.common.playerCount(
+								laoChaoFengPlayers.length
+							)}
+						</p>
 					</div>
 				</header>
 				<div class="players-grid">
@@ -363,9 +374,8 @@
 						<article class="player-item" style={`--player-color: ${player.colorCode || '#8f877b'}`}>
 							<span class="player-color-dot" aria-hidden="true"></span>
 							<div>
-								<strong class="role-text">{player.roleName || '未知角色'}</strong><span
-									class="player-text">{player.nickname}</span
-								>
+								<strong class="role-text">{player.roleName || $t.finalResult.unknownRole}</strong
+								><span class="player-text">{player.nickname}</span>
 							</div>
 						</article>
 					{/each}
