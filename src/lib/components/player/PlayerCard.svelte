@@ -1,6 +1,11 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
+	import { resolveText, type DisplayText } from '$lib/i18n/display-text';
+	import type { Messages } from '$lib/i18n/messages/zh-TW';
 	import type { Player } from '$lib/types/game';
 	import { onMount } from 'svelte';
+
+	const t = useI18n();
 
 	export let player: Player;
 	export let isCurrentUser: boolean = false;
@@ -30,7 +35,7 @@
 	let selectedRoleId = player.roleId || null;
 	let selectedColor = player.color || '未選顏色';
 	let isLocked = player.isReady || false;
-	let errorMessage = '';
+	let errorMessage: DisplayText = '';
 	let isLoadingRoles = false;
 	let previousIsReady = player.isReady || false;
 	let hasLoadedRoles = false;
@@ -95,11 +100,11 @@
 			if (response.ok) {
 				availableRoles = data.roles;
 			} else {
-				errorMessage = '獲取角色列表失敗';
+				errorMessage = (m) => m.playerCard.loadRolesFailed;
 				setTimeout(() => (errorMessage = ''), 3000);
 			}
 		} catch {
-			errorMessage = '獲取角色列表失敗';
+			errorMessage = (m) => m.playerCard.loadRolesFailed;
 			setTimeout(() => (errorMessage = ''), 3000);
 		} finally {
 			isLoadingRoles = false;
@@ -135,7 +140,7 @@
 				const data = await response.json();
 
 				if (!response.ok) {
-					errorMessage = data.message || '取消鎖定失敗';
+					errorMessage = data.message || ((m: Messages) => m.playerCard.unlockFailed);
 					setTimeout(() => (errorMessage = ''), 3000);
 					return;
 				}
@@ -151,13 +156,13 @@
 
 				errorMessage = '';
 			} catch {
-				errorMessage = '取消鎖定失敗';
+				errorMessage = (m) => m.playerCard.unlockFailed;
 				setTimeout(() => (errorMessage = ''), 3000);
 			}
 		} else {
 			// 鎖定角色和顏色
 			if (!selectedRoleId || selectedColor === '未選顏色') {
-				errorMessage = '請先選擇角色和顏色';
+				errorMessage = (m) => m.playerCard.selectionRequired;
 				setTimeout(() => (errorMessage = ''), 3000);
 				return;
 			}
@@ -178,7 +183,7 @@
 				const data = await response.json();
 
 				if (!response.ok) {
-					errorMessage = data.message || '鎖定失敗';
+					errorMessage = data.message || ((m: Messages) => m.playerCard.lockFailed);
 					setTimeout(() => (errorMessage = ''), 3000);
 					return;
 				}
@@ -191,7 +196,7 @@
 
 				errorMessage = '';
 			} catch {
-				errorMessage = '鎖定失敗';
+				errorMessage = (m) => m.playerCard.lockFailed;
 				setTimeout(() => (errorMessage = ''), 3000);
 			}
 		}
@@ -211,7 +216,7 @@
 			<div
 				class="icon-btn lock-status"
 				class:locked={player.isReady}
-				title={player.isReady ? '已鎖定' : '未鎖定'}
+				title={player.isReady ? $t.playerCard.locked : $t.playerCard.unlocked}
 			>
 				{#if player.isReady}
 					<!-- 已鎖定：顯示閉鎖圖示 -->
@@ -251,7 +256,12 @@
 
 		<!-- 踢出按鈕（房主功能）- 只在 waiting 階段顯示 -->
 		{#if onKick && !isCurrentUser && gameStatus === 'waiting'}
-			<button class="icon-btn kick-btn" on:click={onKick} aria-label="踢出玩家" title="踢出玩家">
+			<button
+				class="icon-btn kick-btn"
+				on:click={onKick}
+				aria-label={$t.playerCard.kick}
+				title={$t.playerCard.kick}
+			>
 				<svg
 					xmlns="http://www.w3.org/2000/svg"
 					width="16"
@@ -280,40 +290,40 @@
 				style="background-color: {player.avatar ? 'transparent' : avatarBgColor}"
 			>
 				{#if player.avatar}
-					<img src={player.avatar} alt="{player.nickname}的頭像" class="avatar-img" />
+					<img src={player.avatar} alt={$t.common.avatarAlt(player.nickname)} class="avatar-img" />
 				{:else}
 					{avatarText}
 				{/if}
 			</div>
 			<div class="player-name">{player.nickname}</div>
 			{#if player.isHost}
-				<div class="host-badge">房主</div>
+				<div class="host-badge">{$t.playerCard.host}</div>
 			{/if}
 		</div>
 
 		{#if gameStatus === 'waiting' && autoAssignRolesAndColors}
 			<div class="player-role">
-				狀態：<span class:ready-status={player.isReady} class="role-color">
-					{player.isReady ? '已準備' : '未準備'}
+				{$t.playerCard.statusLabel}<span class:ready-status={player.isReady} class="role-color">
+					{player.isReady ? $t.playerCard.ready : $t.playerCard.notReady}
 				</span>
 			</div>
 			{#if isCurrentUser}
-				<div class="auto-assignment-note">角色與顏色將於遊戲開始時揭曉</div>
+				<div class="auto-assignment-note">{$t.playerCard.autoAssignNote}</div>
 			{/if}
 		{:else if gameStatus === 'waiting'}
 			<!-- 等待階段：顯示未選角色 -->
 			<div class="player-role">
-				角色: <span class="role-color">未選角色</span>
+				{$t.playerCard.roleLabel} <span class="role-color">{$t.playerCard.noRole}</span>
 			</div>
 		{:else if gameStatus === 'selecting'}
 			<!-- 選角階段：顯示下拉選單 -->
 			{#if isCurrentUser}
 				{#if errorMessage}
-					<div class="error-message">{errorMessage}</div>
+					<div class="error-message">{resolveText(errorMessage, $t)}</div>
 				{/if}
 				<div class="selection-group">
 					<label class="selection-label">
-						<span class="label-text">角色選擇</span>
+						<span class="label-text">{$t.playerCard.chooseRole}</span>
 						<select
 							class="selection-dropdown"
 							value={selectedRoleId ?? ''}
@@ -321,7 +331,7 @@
 							disabled={isLocked || isLoadingRoles}
 						>
 							<option value="" disabled selected={!selectedRoleId}
-								>{isLoadingRoles ? '載入中...' : '請選擇角色'}</option
+								>{isLoadingRoles ? $t.common.loading : $t.playerCard.rolePlaceholder}</option
 							>
 							{#each availableRoles as role (role.id)}
 								<option value={role.id}>{role.name}</option>
@@ -331,7 +341,7 @@
 				</div>
 				<div class="selection-group">
 					<label class="selection-label">
-						<span class="label-text">顏色選擇</span>
+						<span class="label-text">{$t.playerCard.chooseColor}</span>
 						<div class="color-select-wrapper">
 							<select
 								class="selection-dropdown color-dropdown"
@@ -339,7 +349,7 @@
 								on:change={handleColorChange}
 								disabled={isLocked}
 							>
-								<option value="未選顏色" disabled>請選擇顏色</option>
+								<option value="未選顏色" disabled>{$t.playerCard.colorPlaceholder}</option>
 								{#each availableColors as color (color)}
 									<option value={color}>{color}</option>
 								{/each}
@@ -354,19 +364,20 @@
 			{:else}
 				<!-- 其他玩家：顯示其選擇狀態 -->
 				<div class="player-role">
-					角色: <span class="role-color" style="color: {player.isReady ? '#22C55E' : '#888'}">
-						{player.isReady ? '已選擇' : '未選角色'}
+					{$t.playerCard.roleLabel}
+					<span class="role-color" style="color: {player.isReady ? '#22C55E' : '#888'}">
+						{player.isReady ? $t.playerCard.roleSelected : $t.playerCard.noRole}
 					</span>
 				</div>
 				<div class="player-status">
-					顏色:
+					{$t.playerCard.colorLabel}
 					{#if player.color && colorMap[player.color]}
 						<span class="color-display">
 							<span class="color-dot" style="background-color: {colorMap[player.color]};"></span>
 							<span style="color: {colorMap[player.color]}">{player.color}</span>
 						</span>
 					{:else}
-						<span style="color: #888">未選顏色</span>
+						<span style="color: #888">{$t.playerCard.noColor}</span>
 					{/if}
 				</div>
 			{/if}
@@ -374,8 +385,8 @@
 			<!-- 遊戲中或已結束：顯示角色和顏色 -->
 			{#if player.role}
 				<div class="player-role">
-					角色: <span class="role-color" style="color: {player.color || '#888'}">{player.role}</span
-					>
+					{$t.playerCard.roleLabel}
+					<span class="role-color" style="color: {player.color || '#888'}">{player.role}</span>
 				</div>
 			{/if}
 		{/if}
@@ -389,7 +400,7 @@
 				class:locked={player.isReady}
 				on:click={() => onToggleReady?.(!player.isReady)}
 			>
-				{player.isReady ? '取消準備' : '準備好了'}
+				{player.isReady ? $t.playerCard.cancelReady : $t.playerCard.getReady}
 			</button>
 		{:else if gameStatus === 'selecting' && isCurrentUser}
 			<button
@@ -415,7 +426,7 @@
 						<rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
 						<path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
 					</svg>
-					取消鎖定
+					{$t.playerCard.unlock}
 				{:else}
 					<!-- 未鎖定：顯示開鎖圖示 -->
 					<svg
@@ -433,7 +444,7 @@
 						<rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
 						<path d="M7 11V7a5 5 0 0 1 9.9-1"></path>
 					</svg>
-					鎖定
+					{$t.playerCard.lock}
 				{/if}
 			</button>
 		{/if}

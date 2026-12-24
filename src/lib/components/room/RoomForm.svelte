@@ -1,5 +1,10 @@
 <script lang="ts">
 	import PasswordInput from '$lib/components/ui/PasswordInput.svelte';
+	import { useI18n } from '$lib/i18n';
+	import { resolveText, type DisplayText } from '$lib/i18n/display-text';
+	import type { Messages } from '$lib/i18n/messages/zh-TW';
+
+	const t = useI18n();
 
 	export let mode: 'create' | 'join' = 'create';
 	export let onCancel: () => void;
@@ -9,12 +14,12 @@
 	let autoAssignRolesAndColors = false;
 	let onlineVotingEnabled = false;
 	let seatingMode: 'random' | 'manual' = 'random';
-	let error = '';
+	let error: DisplayText = '';
 	let isLoading = false;
 
-	$: title = mode === 'create' ? '創建房間' : '加入房間';
-	$: submitText = mode === 'create' ? '創建房間' : '加入房間';
-	$: loadingText = mode === 'create' ? '創建中...' : '加入中...';
+	$: title = mode === 'create' ? $t.roomForm.create : $t.roomForm.join;
+	$: submitText = mode === 'create' ? $t.roomForm.create : $t.roomForm.join;
+	$: loadingText = mode === 'create' ? $t.roomForm.creating : $t.roomForm.joining;
 
 	async function handleSubmit() {
 		if (isLoading) return;
@@ -24,23 +29,23 @@
 		// 創建模式只需要密碼，加入模式需要房間名稱和密碼
 		if (mode === 'join') {
 			if (!roomName.trim()) {
-				error = '請輸入房間名稱';
+				error = (m) => m.roomForm.roomNameRequired;
 				return;
 			}
 
 			if (roomName.length < 1) {
-				error = '房間名稱至少需要 1 個字元';
+				error = (m) => m.roomForm.roomNameTooShort;
 				return;
 			}
 		}
 
 		if (!roomPassword.trim()) {
-			error = '請輸入房間密碼';
+			error = (m) => m.roomForm.passwordRequired;
 			return;
 		}
 
 		if (roomPassword.length < 3) {
-			error = '房間密碼至少需要 3 個字元';
+			error = (m) => m.roomForm.passwordTooShort;
 			return;
 		}
 
@@ -71,11 +76,13 @@
 			} else {
 				const result = await response.json();
 				console.error('API 錯誤回應:', result);
-				error = result.message || `${mode === 'create' ? '創建' : '加入'}房間失敗`;
+				error =
+					result.message ||
+					((m: Messages) => (mode === 'create' ? m.roomForm.createFailed : m.roomForm.joinFailed));
 			}
 		} catch (err) {
 			console.error('請求錯誤:', err);
-			error = '網路錯誤，請稍後再試';
+			error = (m) => m.common.networkError;
 		} finally {
 			isLoading = false;
 		}
@@ -89,7 +96,7 @@
 		<form on:submit|preventDefault={handleSubmit} class="room-form">
 			{#if mode === 'join'}
 				<div class="form-group">
-					<label for="roomName">房間名稱</label>
+					<label for="roomName">{$t.roomForm.roomName}</label>
 					<input
 						id="roomName"
 						type="text"
@@ -97,7 +104,7 @@
 						required
 						disabled={isLoading}
 						autocomplete="off"
-						placeholder="請輸入要加入的房間名稱"
+						placeholder={$t.roomForm.roomNamePlaceholder}
 					/>
 				</div>
 			{/if}
@@ -105,15 +112,15 @@
 			<PasswordInput
 				id="roomPassword"
 				bind:value={roomPassword}
-				label="房間密碼"
-				placeholder="請輸入房間密碼"
+				label={$t.roomForm.password}
+				placeholder={$t.roomForm.passwordPlaceholder}
 				disabled={isLoading}
 				autocomplete="new-password"
 			/>
 
 			{#if mode === 'create'}
 				<fieldset class="seating-options">
-					<legend>座位安排</legend>
+					<legend>{$t.roomForm.seating}</legend>
 					<label class="room-option-card" class:active={seatingMode === 'random'}>
 						<input
 							class="room-option-input"
@@ -123,8 +130,8 @@
 							disabled={isLoading}
 						/>
 						<span class="room-option-copy">
-							<strong>隨機座位</strong>
-							<small>適合線上遊戲，開局時由系統隨機安排。</small>
+							<strong>{$t.roomForm.randomSeating}</strong>
+							<small>{$t.roomForm.randomSeatingDescription}</small>
 						</span>
 					</label>
 					<label class="room-option-card" class:active={seatingMode === 'manual'}>
@@ -136,11 +143,11 @@
 							disabled={isLoading}
 						/>
 						<span class="room-option-copy">
-							<strong>依現場座位</strong>
-							<small>房主依現場座位排列，開局後固定。</small>
+							<strong>{$t.roomForm.manualSeating}</strong>
+							<small>{$t.roomForm.manualSeatingDescription}</small>
 						</span>
 					</label>
-					<p class="option-help">座位安排與線上投票、自動選角分開設定。</p>
+					<p class="option-help">{$t.roomForm.seatingHelp}</p>
 				</fieldset>
 				<label class="room-option-card" class:active={autoAssignRolesAndColors}>
 					<input
@@ -150,8 +157,8 @@
 						disabled={isLoading}
 					/>
 					<span class="room-option-copy">
-						<strong>自動分派角色與顏色</strong>
-						<small>所有玩家準備後，系統會在遊戲開始時隨機分派。</small>
+						<strong>{$t.roomForm.autoAssign}</strong>
+						<small>{$t.roomForm.autoAssignDescription}</small>
 					</span>
 				</label>
 
@@ -163,20 +170,20 @@
 						disabled={isLoading}
 					/>
 					<span class="room-option-copy">
-						<strong>線上投票</strong>
-						<small>每位玩家自行分配籌碼；未使用可累積，第三輪必須全部投出。</small>
+						<strong>{$t.roomForm.onlineVoting}</strong>
+						<small>{$t.roomForm.onlineVotingDescription}</small>
 					</span>
 				</label>
 			{/if}
 
 			{#if mode === 'create'}
 				<div class="info-message">
-					<p>系統將自動為您生成房間名稱</p>
+					<p>{$t.roomForm.roomNameGenerated}</p>
 				</div>
 			{/if}
 
 			{#if error}
-				<div class="error-message">{error}</div>
+				<div class="error-message">{resolveText(error, $t)}</div>
 			{/if}
 
 			<div class="button-group">
@@ -189,7 +196,7 @@
 				</button>
 
 				<button type="button" on:click={onCancel} class="cancel-btn" disabled={isLoading}>
-					取消
+					{$t.common.cancel}
 				</button>
 			</div>
 		</form>

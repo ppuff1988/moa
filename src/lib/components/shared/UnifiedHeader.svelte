@@ -1,6 +1,10 @@
 <script lang="ts">
 	import HeaderActions from '$lib/components/shared/HeaderActions.svelte';
+	import { useI18n } from '$lib/i18n';
+	import type { Messages } from '$lib/i18n/messages/zh-TW';
 	import type { Player } from '$lib/types/game';
+
+	const t = useI18n();
 
 	// 共用屬性
 	export let roomName: string;
@@ -44,20 +48,25 @@
 		'#F3F4F6': '白'
 	};
 
-	function formatColorName(name?: string | null, code?: string): string | null {
+	function formatColorName(messages: Messages, name?: string | null, code?: string): string | null {
 		const resolvedName = name?.trim() || (code ? colorNames[code.toUpperCase()] : undefined);
-		return resolvedName ? `${resolvedName.replace(/色$/, '')}色` : null;
+		return resolvedName ? messages.common.colorLabel(resolvedName.replace(/色$/, '')) : null;
 	}
 
-	$: currentColorName = formatColorName(currentPlayerColor, currentPlayerColorCode);
-	$: teammateColorName = formatColorName(null, teammateInfo?.colorCode);
+	$: currentColorName = formatColorName($t, currentPlayerColor, currentPlayerColorCode);
+	$: teammateColorName = formatColorName($t, null, teammateInfo?.colorCode);
 </script>
 
 <div class="unified-header">
 	<div class="room-info" data-testid="room-info">
 		<div class="info-row">
 			<!-- 返回首頁按鈕 -->
-			<a href="/" class="back-home-btn" title="返回首頁" aria-label="返回首頁">
+			<a
+				href="/"
+				class="back-home-btn"
+				title={$t.common.backToHome}
+				aria-label={$t.common.backToHome}
+			>
 				<svg
 					xmlns="http://www.w3.org/2000/svg"
 					width="20"
@@ -76,23 +85,26 @@
 
 			<!-- 房間號碼 - 主要資訊 -->
 			<div class="room-id-section">
-				<span class="label">房間</span>
+				<span class="label">{$t.roomHeader.room}</span>
 				<span class="room-number">{roomName}</span>
 			</div>
 
 			{#if isGameMode}
 				<!-- 遊戲模式：將玩家名稱、角色與籌碼顏色綁定為清楚的身分群組 -->
 				<div class="identity-cluster">
-					<section class="identity-card self-identity" aria-label="你的身分">
-						<span class="identity-owner">你</span>
+					<section class="identity-card self-identity" aria-label={$t.roomHeader.yourIdentity}>
+						<span class="identity-owner">{$t.roomHeader.you}</span>
 						<div class="identity-copy">
-							<strong class="identity-name">{currentUserNickname ?? '玩家'}</strong>
+							<strong class="identity-name">{currentUserNickname ?? $t.common.player}</strong>
 							<div class="identity-details">
 								{#if currentPlayerRole}
-									<span class="identity-role">角色 · {currentPlayerRole}</span>
+									<span class="identity-role">{$t.roomHeader.role(currentPlayerRole)}</span>
 								{/if}
 								{#if currentColorName && currentPlayerColorCode}
-									<span class="identity-color" aria-label={`你的籌碼顏色：${currentColorName}`}>
+									<span
+										class="identity-color"
+										aria-label={$t.roomHeader.yourChipColor(currentColorName)}
+									>
 										<span class="color-swatch" style:background-color={currentPlayerColorCode}
 										></span>
 										{currentColorName}
@@ -103,15 +115,23 @@
 					</section>
 
 					{#if teammateInfo}
-						<div class="team-connector" aria-label="同隊"><span>同隊</span></div>
-						<section class="identity-card teammate-identity" aria-label="隊友身分">
-							<span class="identity-owner">隊友</span>
+						<div class="team-connector" aria-label={$t.roomHeader.sameTeam}>
+							<span>{$t.roomHeader.sameTeam}</span>
+						</div>
+						<section
+							class="identity-card teammate-identity"
+							aria-label={$t.roomHeader.teammateIdentity}
+						>
+							<span class="identity-owner">{$t.roomHeader.teammate}</span>
 							<div class="identity-copy">
 								<strong class="identity-name">{teammateInfo.nickname}</strong>
 								<div class="identity-details">
-									<span class="identity-role">角色 · {teammateInfo.roleName}</span>
+									<span class="identity-role">{$t.roomHeader.role(teammateInfo.roleName)}</span>
 									{#if teammateColorName}
-										<span class="identity-color" aria-label={`隊友籌碼顏色：${teammateColorName}`}>
+										<span
+											class="identity-color"
+											aria-label={$t.roomHeader.teammateChipColor(teammateColorName)}
+										>
 											<span class="color-swatch" style:background-color={teammateInfo.colorCode}
 											></span>
 											{teammateColorName}
@@ -125,32 +145,38 @@
 			{:else if isLobbyMode}
 				<!-- Lobby 模式：顯示玩家數量和狀態 -->
 				<div class="info-section">
-					<span class="label">玩家數</span>
+					<span class="label">{$t.roomHeader.playerCount}</span>
 					<span class="value player-count">{playerCount}/{maxPlayers}</span>
 				</div>
 
 				{#if autoAssignRolesAndColors}
-					<div class="mode-badge" title="角色與顏色會在遊戲開始時隨機分派">自動分派</div>
+					<div class="mode-badge" title={$t.roomHeader.autoAssignTitle}>
+						{$t.roomHeader.autoAssign}
+					</div>
 				{/if}
 				{#if onlineVotingEnabled}
-					<div class="mode-badge voting-mode-badge" title="所有玩家將自行提交投票籌碼">
-						線上投票
+					<div class="mode-badge voting-mode-badge" title={$t.roomHeader.onlineVotingTitle}>
+						{$t.roomHeader.onlineVoting}
 					</div>
 				{/if}
 
 				{#if gameStatus === 'waiting'}
 					<div class="info-section status-section">
-						<span class="label">狀態</span>
+						<span class="label">{$t.roomHeader.status}</span>
 						{#if playerCount < minPlayers}
-							<span class="value status-waiting">還需 {minPlayers - playerCount} 人</span>
+							<span class="value status-waiting"
+								>{$t.roomHeader.playersNeeded(minPlayers - playerCount)}</span
+							>
 						{:else}
-							<span class="value status-ready">可以開始</span>
+							<span class="value status-ready">{$t.roomHeader.canStart}</span>
 						{/if}
 					</div>
 				{:else if gameStatus === 'selecting'}
 					<div class="info-section status-section">
-						<span class="label">選角</span>
-						<span class="value status-selecting">{readyCount}/{playerCount} 已選</span>
+						<span class="label">{$t.roomHeader.roleSelection}</span>
+						<span class="value status-selecting"
+							>{$t.roomHeader.selectedCount(readyCount, playerCount)}</span
+						>
 					</div>
 				{/if}
 			{/if}

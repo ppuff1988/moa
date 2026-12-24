@@ -2,6 +2,9 @@
 	import ActionButton from '$lib/components/ui/ActionButton.svelte';
 	import Modal from '$lib/components/ui/Modal.svelte';
 	import { useLeaveRoom } from '$lib/composables/useLeaveRoom';
+	import { useI18n } from '$lib/i18n';
+
+	const t = useI18n();
 
 	export let roomName: string;
 	export let gameStatus: string;
@@ -26,7 +29,7 @@
 <div class="header-actions">
 	<!-- 查看行動歷史按鈕（僅在遊戲中顯示） -->
 	{#if onOpenHistory && (gameStatus === 'playing' || gameStatus === 'finished')}
-		<button class="history-btn" on:click={onOpenHistory}> 📜 查看行動歷史 </button>
+		<button class="history-btn" on:click={onOpenHistory}> 📜 {$t.roomHeader.viewHistory} </button>
 	{/if}
 
 	<!-- 明確離開房間按鈕；遊戲進行中離開後等待玩家重新加入 -->
@@ -34,7 +37,7 @@
 		<ActionButton
 			size="compact"
 			variant="destructive"
-			title="離開房間"
+			title={$t.leaveRoom.leave}
 			subtitle=""
 			onClick={handleLeaveRoom}
 		/>
@@ -46,7 +49,7 @@
 			<ActionButton
 				size="compact"
 				variant="primary"
-				title="開始遊戲"
+				title={$t.roomHeader.startGame}
 				subtitle=""
 				disabled={playerCount < minPlayers || !allPlayersReady}
 				onClick={onStartGame}
@@ -55,7 +58,7 @@
 			<ActionButton
 				size="compact"
 				variant="primary"
-				title="選擇角色"
+				title={$t.roomHeader.selectRoles}
 				subtitle=""
 				disabled={playerCount < minPlayers}
 				onClick={onStartSelection}
@@ -64,7 +67,7 @@
 			<ActionButton
 				size="compact"
 				variant="primary"
-				title="開始遊戲"
+				title={$t.roomHeader.startGame}
 				subtitle=""
 				disabled={!allPlayersReady}
 				onClick={onStartGame}
@@ -73,12 +76,16 @@
 	{/if}
 </div>
 
-<Modal isOpen={$showLeaveConfirmModal} title="確認離開房間" onClose={closeLeaveConfirmModal}>
+<Modal
+	isOpen={$showLeaveConfirmModal}
+	title={$t.leaveRoom.confirmTitle}
+	onClose={closeLeaveConfirmModal}
+>
 	<div class="modal-body">
-		<p>確定要離開房間嗎？</p>
+		<p>{$t.leaveRoom.confirmMessage}</p>
 		<div class="modal-actions">
 			<button class="btn btn-cancel" on:click={closeLeaveConfirmModal} disabled={$isLeavingRoom}>
-				取消
+				{$t.common.cancel}
 			</button>
 			<button
 				class="btn btn-confirm"
@@ -86,9 +93,9 @@
 				disabled={$isLeavingRoom}
 			>
 				{#if $isLeavingRoom}
-					處理中...
+					{$t.common.processing}
 				{:else}
-					確認離開
+					{$t.leaveRoom.confirm}
 				{/if}
 			</button>
 		</div>

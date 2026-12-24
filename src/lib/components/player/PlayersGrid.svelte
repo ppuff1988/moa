@@ -1,6 +1,9 @@
 <script lang="ts">
 	import PlayerCard from './PlayerCard.svelte';
+	import { useI18n } from '$lib/i18n';
 	import type { Player } from '$lib/types/game';
+
+	const t = useI18n();
 
 	export let players: Player[];
 	export let currentUserId: number | undefined;
@@ -23,7 +26,7 @@
 </script>
 
 <div class="players-section" data-testid="players-section">
-	<h2 class="section-title">房間玩家 ({players.length})</h2>
+	<h2 class="section-title">{$t.lobby.players(players.length)}</h2>
 
 	<div class="players-grid" data-testid="players-grid">
 		{#each sortedPlayers as player (player.userId)}
