@@ -1,30 +1,34 @@
 <script lang="ts">
 	import { page } from '$app/stores';
 	import ActionButton from '$lib/components/ui/ActionButton.svelte';
+	import { useI18n } from '$lib/i18n';
+	import type { Messages } from '$lib/i18n/messages/zh-TW';
 
-	const getErrorTitle = (status: number) => {
+	const t = useI18n();
+
+	const getErrorTitle = (status: number, messages: Messages['errorPage']) => {
 		switch (status) {
 			case 404:
-				return '迷失古董局';
+				return messages.notFoundTitle;
 			case 403:
-				return '此路不通';
+				return messages.forbiddenTitle;
 			case 500:
-				return '局中局亂了';
+				return messages.serverErrorTitle;
 			default:
-				return '出現問題';
+				return messages.defaultTitle;
 		}
 	};
 
-	const getErrorSubtitle = (status: number) => {
+	const getErrorSubtitle = (status: number, messages: Messages['errorPage']) => {
 		switch (status) {
 			case 404:
-				return '您尋找的寶物似乎已遺失在歷史長河中';
+				return messages.notFoundSubtitle;
 			case 403:
-				return '您沒有權限進入此處';
+				return messages.forbiddenSubtitle;
 			case 500:
-				return '伺服器遇到了一些問題，請稍後再試';
+				return messages.serverErrorSubtitle;
 			default:
-				return '遇到了一些技術問題';
+				return messages.defaultSubtitle;
 		}
 	};
 
@@ -37,27 +41,27 @@
 	<div class="background-blur"></div>
 
 	<div class="header">
-		<h1 class="main-title">古董局中局</h1>
+		<h1 class="main-title">{$t.common.siteName}</h1>
 		<div class="gradient-line"></div>
 	</div>
 
 	<div class="error-card">
 		<div class="error-code">{$page.status}</div>
 
-		<h2 class="error-title">{getErrorTitle($page.status)}</h2>
-		<p class="error-subtitle">{getErrorSubtitle($page.status)}</p>
+		<h2 class="error-title">{getErrorTitle($page.status, $t.errorPage)}</h2>
+		<p class="error-subtitle">{getErrorSubtitle($page.status, $t.errorPage)}</p>
 
 		<div class="gradient-divider"></div>
 
 		<ActionButton
 			onClick={goHome}
 			variant="primary"
-			title="返回首頁"
-			subtitle="回到古董局中局的起點"
+			title={$t.errorPage.goHome}
+			subtitle={$t.errorPage.goHomeSubtitle}
 		/>
 	</div>
 
-	<p class="footer-text">傳承千年智慧，品鑑古董真偽</p>
+	<p class="footer-text">{$t.errorPage.footer}</p>
 </div>
 
 <style>
