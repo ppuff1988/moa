@@ -1,6 +1,9 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
 	import Navigation from '$lib/components/ui/Navigation.svelte';
 	import { onMount } from 'svelte';
+
+	const t = useI18n();
 
 	onMount(() => {
 		// 滾動到頂部
@@ -12,95 +15,95 @@
 
 <div class="terms-container">
 	<div class="terms-content">
-		<h1>使用者條款</h1>
+		<h1>{$t.terms.title}</h1>
 
-		<div class="last-updated">最後更新日期：2025年11月6日</div>
+		<div class="last-updated">{$t.terms.lastUpdated}</div>
 
 		<section>
-			<h2>1. 接受條款</h2>
+			<h2>{$t.terms.accept.heading}</h2>
 			<p>
-				歡迎使用古董局中局非官方APP（以下簡稱「本服務」）。使用本服務即表示您同意遵守以下使用者條款。如果您不同意這些條款，請勿使用本服務。
+				{$t.terms.accept.text}
 			</p>
 			<section>
-				<h2>2. 服務說明</h2>
+				<h2>{$t.terms.service.heading}</h2>
 				<p>
-					本服務是一個古董局中局桌遊的線上輔助工具，提供玩家進行互動遊戲的輔助功能。我們保留隨時修改、暫停或終止服務的權利，恕不另行通知。
+					{$t.terms.service.text}
 				</p>
 				<section>
-					<h2>3. 使用者帳號</h2>
+					<h2>{$t.terms.account.heading}</h2>
 					<p>
-						註冊帳號時，您必須提供真實、準確的資訊。您有責任維護帳號的安全性，並對所有透過您的帳號進行的活動負責。
+						{$t.terms.account.text}
 					</p>
 					<ul>
-						<li>您必須年滿 13 歲才能使用本服務</li>
-						<li>每位使用者僅能註冊一個帳號</li>
-						<li>不得與他人共用您的帳號</li>
-						<li>如發現帳號遭到未經授權的使用，請立即通知我們</li>
+						<li>{$t.terms.account.rules.age}</li>
+						<li>{$t.terms.account.rules.single}</li>
+						<li>{$t.terms.account.rules.sharing}</li>
+						<li>{$t.terms.account.rules.report}</li>
 					</ul>
 				</section>
 
 				<section>
-					<h2>4. 使用規範</h2>
-					<p>使用本服務時，您同意不會：</p>
+					<h2>{$t.terms.conduct.heading}</h2>
+					<p>{$t.terms.conduct.text}</p>
 					<ul>
-						<li>發布任何違法、騷擾、誹謗、辱罵、威脅、有害、粗俗、淫穢或其他不當的內容</li>
-						<li>冒充他人或虛報您與任何人或實體的關係</li>
-						<li>上傳含有病毒、木馬程式或其他惡意代碼的檔案</li>
-						<li>干擾或破壞本服務或與本服務相關的伺服器和網路</li>
-						<li>使用任何自動化工具（如機器人、爬蟲）存取本服務</li>
-						<li>進行任何可能損害本服務或其他使用者的行為</li>
+						<li>{$t.terms.conduct.rules.content}</li>
+						<li>{$t.terms.conduct.rules.impersonation}</li>
+						<li>{$t.terms.conduct.rules.malware}</li>
+						<li>{$t.terms.conduct.rules.interference}</li>
+						<li>{$t.terms.conduct.rules.automation}</li>
+						<li>{$t.terms.conduct.rules.harm}</li>
 					</ul>
 				</section>
 
 				<section>
-					<h2>5. 智慧財產權</h2>
+					<h2>{$t.terms.property.heading}</h2>
 					<p>
-						本服務及其所有內容、功能和特色的所有權利、所有權和利益（包括但不限於軟體、文字、圖像、圖形、標誌和商標）均屬於本網站或其授權人所有。古董局中局原作版權歸原作者所有。
+						{$t.terms.property.text}
 					</p>
 					<section>
-						<h2>6. 隱私政策</h2>
+						<h2>{$t.terms.privacy.heading}</h2>
 						<p>
-							我們重視您的隱私。使用本服務時收集的個人資訊將按照我們的隱私政策處理。註冊即表示您同意我們收集和使用您的資訊。
+							{$t.terms.privacy.text}
 						</p>
 					</section>
 
 					<section>
-						<h2>7. 免責聲明</h2>
+						<h2>{$t.terms.disclaimer.heading}</h2>
 						<p>
-							本服務按「現狀」提供，不提供任何明示或暗示的保證。我們不保證服務不會中斷、及時、安全或無錯誤。
+							{$t.terms.disclaimer.text}
 						</p>
 					</section>
 
 					<section>
-						<h2>8. 責任限制</h2>
+						<h2>{$t.terms.liability.heading}</h2>
 						<p>
-							在法律允許的最大範圍內，本網站及其關聯公司、董事、員工或代理人對於因使用或無法使用本服務而產生的任何直接、間接、偶然、特殊或後果性損害概不負責。
+							{$t.terms.liability.text}
 						</p>
 						<section>
-							<h2>9. 帳號終止</h2>
+							<h2>{$t.terms.termination.heading}</h2>
 							<p>
-								我們保留在不事先通知的情況下，因任何原因暫停或終止您的帳號和存取本服務權限的權利，包括但不限於違反這些條款的行為。
+								{$t.terms.termination.text}
 							</p>
 						</section>
 
 						<section>
-							<h2>10. 條款變更</h2>
+							<h2>{$t.terms.changes.heading}</h2>
 							<p>
-								我們可能會不時更新這些條款。變更後的條款將在本頁面公布，並標註最後更新日期。繼續使用本服務即表示您接受修改後的條款。
+								{$t.terms.changes.text}
 							</p>
 						</section>
 
 						<section>
-							<h2>11. 聯絡我們</h2>
+							<h2>{$t.terms.contact.heading}</h2>
 							<p>
-								如對本使用者條款有任何疑問，請聯絡客服信箱：<a href="mailto:support@moa.sportify.tw"
+								{$t.terms.contact.text}<a href="mailto:support@moa.sportify.tw"
 									>support@moa.sportify.tw</a
 								>
 							</p>
 						</section>
 
 						<div class="back-link">
-							<a href="/auth/register">← 返回註冊頁面</a>
+							<a href="/auth/register">← {$t.terms.backToRegister}</a>
 						</div>
 					</section>
 				</section>
