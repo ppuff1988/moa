@@ -2,12 +2,17 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
 	import PasswordInput from '$lib/components/ui/PasswordInput.svelte';
+	import { useI18n } from '$lib/i18n';
+	import { resolveText, type DisplayText } from '$lib/i18n/display-text';
+	import type { Messages } from '$lib/i18n/messages/zh-TW';
+
+	const t = useI18n();
 
 	let token = '';
 	let password = '';
 	let confirmPassword = '';
-	let error = '';
-	let success = '';
+	let error: DisplayText = '';
+	let success: DisplayText = '';
 	let isLoading = false;
 	let isValidatingToken = true;
 	let tokenValid = false;
@@ -17,7 +22,7 @@
 		token = $page.url.searchParams.get('token') || '';
 
 		if (!token) {
-			error = '缺少重置 token';
+			error = (m) => m.resetPassword.missingToken;
 			isValidatingToken = false;
 			return;
 		}
@@ -35,17 +40,17 @@
 		success = '';
 
 		if (!password) {
-			error = '請輸入新密碼';
+			error = (m) => m.resetPassword.passwordRequired;
 			return;
 		}
 
 		if (password.length < 6) {
-			error = '密碼長度至少需要 6 個字元';
+			error = (m) => m.resetPassword.passwordTooShort;
 			return;
 		}
 
 		if (password !== confirmPassword) {
-			error = '密碼確認不一致';
+			error = (m) => m.auth.passwordMismatch;
 			return;
 		}
 
@@ -69,11 +74,11 @@
 					window.location.href = '/auth/login';
 				}, 3000);
 			} else {
-				error = result.message || '重置失敗，請稍後再試';
+				error = result.message || ((m: Messages) => m.resetPassword.failed);
 			}
 		} catch (err) {
 			console.error('請求錯誤:', err);
-			error = '網路錯誤，請稍後再試';
+			error = (m) => m.auth.networkError;
 		} finally {
 			isLoading = false;
 		}
@@ -81,30 +86,30 @@
 </script>
 
 <div class="auth-container">
-	<h1>重置密碼</h1>
+	<h1>{$t.resetPassword.heading}</h1>
 
 	{#if isValidatingToken}
 		<div class="loading-message">
-			<p>正在驗證重置連結...</p>
+			<p>{$t.resetPassword.validating}</p>
 		</div>
 	{:else if !tokenValid}
 		<div class="error-container">
-			<p class="error-message">{error || '無效的重置連結'}</p>
+			<p class="error-message">{error ? resolveText(error, $t) : $t.resetPassword.invalidLink}</p>
 			<div class="form-footer">
-				<a href="/auth/forgot-password">重新申請重置連結</a>
+				<a href="/auth/forgot-password">{$t.resetPassword.requestAgain}</a>
 				<span class="separator">•</span>
-				<a href="/auth/login">返回登入</a>
+				<a href="/auth/login">{$t.auth.backToLogin}</a>
 			</div>
 		</div>
 	{:else}
-		<p class="description">請輸入您的新密碼</p>
+		<p class="description">{$t.resetPassword.description}</p>
 
 		<form on:submit|preventDefault={handleSubmit} class="auth-form">
 			<PasswordInput
 				id="password"
 				bind:value={password}
-				label="新密碼"
-				placeholder="請輸入新密碼（至少 6 個字元）"
+				label={$t.resetPassword.newPassword}
+				placeholder={$t.resetPassword.newPasswordPlaceholder}
 				disabled={isLoading || !!success}
 				autocomplete="new-password"
 			/>
@@ -112,32 +117,32 @@
 			<PasswordInput
 				id="confirmPassword"
 				bind:value={confirmPassword}
-				label="確認新密碼"
-				placeholder="請再次輸入新密碼"
+				label={$t.resetPassword.confirmNewPassword}
+				placeholder={$t.resetPassword.confirmNewPasswordPlaceholder}
 				disabled={isLoading || !!success}
 				autocomplete="new-password"
 			/>
 
 			{#if error}
-				<div class="error-message">{error}</div>
+				<div class="error-message">{resolveText(error, $t)}</div>
 			{/if}
 
 			{#if success}
 				<div class="success-message">
-					{success}
+					{resolveText(success, $t)}
 					<br />
-					<span class="redirect-info">3 秒後將自動跳轉到登入頁面...</span>
+					<span class="redirect-info">{$t.resetPassword.redirecting}</span>
 				</div>
 			{/if}
 
 			<button type="submit" disabled={isLoading || !!success} class="submit-btn">
 				<span class="btn-content">
 					{#if isLoading}
-						重置中...
+						{$t.resetPassword.submitting}
 					{:else if success}
-						重置成功
+						{$t.resetPassword.succeeded}
 					{:else}
-						重置密碼
+						{$t.resetPassword.submit}
 					{/if}
 				</span>
 			</button>
@@ -145,7 +150,7 @@
 
 		{#if !success}
 			<div class="form-footer">
-				<a href="/auth/login">返回登入</a>
+				<a href="/auth/login">{$t.auth.backToLogin}</a>
 			</div>
 		{/if}
 	{/if}

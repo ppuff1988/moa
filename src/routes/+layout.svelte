@@ -11,7 +11,8 @@
 		SOCIAL_IMAGE,
 		websiteSchema
 	} from '$lib/content/site';
-	import { provideLocale } from '$lib/i18n';
+	import { getMessages, provideLocale } from '$lib/i18n';
+	import { resolveText } from '$lib/i18n/display-text';
 	import { parseLocale } from '$lib/i18n/locale';
 	import type { Snippet } from 'svelte';
 	import '../app.css';
@@ -31,8 +32,9 @@
 	const INDEXABLE_PATHS = new Set(['/', '/terms', '/leaderboard']);
 	const INDEXABLE_ROLE_PATH = /^\/leaderboard\/roles\/[1-9]\d*$/;
 
-	let title = $derived(page.data.title || HOME_TITLE);
-	let description = $derived(page.data.description || HOME_DESCRIPTION);
+	let messages = $derived(getMessages(locale));
+	let title = $derived(resolveText(page.data.title || HOME_TITLE, messages));
+	let description = $derived(resolveText(page.data.description || HOME_DESCRIPTION, messages));
 	let canonicalUrl = $derived(new URL(page.url.pathname, `${SITE_URL}/`).toString());
 	let robots = $derived(
 		page.status === 200 &&
