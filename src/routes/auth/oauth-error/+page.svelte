@@ -1,13 +1,15 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { useI18n } from '$lib/i18n';
+
+	const t = useI18n();
 
 	let countdown = 5;
-	let errorMessage = '您的登入 session 已過期或無效';
-	let suggestions = [
-		'這可能是因為您在 OAuth 流程中等待太久（超過10分鐘）',
-		'或是您重複點擊了登入按鈕',
-		'或是您刷新了此頁面'
+	$: suggestions = [
+		$t.oauth.reasonWaitedTooLong,
+		$t.oauth.reasonRepeatedClick,
+		$t.oauth.reasonRefreshed
 	];
 
 	onMount(() => {
@@ -29,16 +31,16 @@
 				<circle cx="50" cy="50" r="45" fill="#4b5563" />
 				<circle cx="50" cy="50" r="35" fill="none" stroke="#f3f4f6" stroke-width="2" />
 			</svg>
-			<div class="seal-text">贗</div>
+			<div class="seal-text">{$t.oauth.sealFake}</div>
 		</div>
 
-		<h2>OAuth 驗證失敗</h2>
-		<p class="main-error">{errorMessage}</p>
+		<h2>{$t.oauth.errorHeading}</h2>
+		<p class="main-error">{$t.oauth.sessionExpired}</p>
 
 		<div class="divider"></div>
 
 		<div class="info-section">
-			<h3>可能的原因</h3>
+			<h3>{$t.oauth.possibleReasons}</h3>
 			<ul class="reason-list">
 				{#each suggestions as suggestion, i (i)}
 					<li>
@@ -52,10 +54,10 @@
 		<div class="actions">
 			<a href="/auth/login" class="retry-btn">
 				<span class="btn-icon">↻</span>
-				重新登入
+				{$t.oauth.retry}
 			</a>
 			<p class="countdown">
-				{countdown} 秒後自動跳轉
+				{$t.oauth.redirectCountdown(countdown)}
 			</p>
 		</div>
 	</div>

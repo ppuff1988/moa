@@ -1,6 +1,11 @@
 <script lang="ts">
 	import PasswordInput from '$lib/components/ui/PasswordInput.svelte';
+	import { useI18n } from '$lib/i18n';
+	import { resolveText, type DisplayText } from '$lib/i18n/display-text';
+	import type { Messages } from '$lib/i18n/messages/zh-TW';
 	import { onMount } from 'svelte';
+
+	const t = useI18n();
 
 	export let mode: 'login' | 'register' = 'login';
 	export let apiEndpoint: string;
@@ -11,14 +16,14 @@
 	let confirmPassword = '';
 	let nickname = '';
 	let acceptTerms = false;
-	let error = '';
-	let successMessage = '';
+	let error: DisplayText = '';
+	let successMessage: DisplayText = '';
 	let isLoading = false;
 
-	$: title = mode === 'login' ? '登入' : '註冊';
-	$: submitText = mode === 'login' ? '登入' : '註冊';
-	$: loadingText = mode === 'login' ? '登入中...' : '註冊中...';
-	$: footerText = mode === 'login' ? '還沒有帳號？點此註冊' : '已有帳號？點此登入';
+	$: title = mode === 'login' ? $t.auth.login : $t.auth.register;
+	$: submitText = mode === 'login' ? $t.auth.login : $t.auth.register;
+	$: loadingText = mode === 'login' ? $t.auth.loggingIn : $t.auth.registering;
+	$: footerText = mode === 'login' ? $t.auth.toRegister : $t.auth.toLogin;
 	$: footerLink = mode === 'login' ? '/auth/register' : '/auth/login';
 
 	// 檢查用戶是否已經登入（統一透過 session cookie，不依賴 localStorage JWT）
@@ -47,19 +52,19 @@
 
 		// 註冊時檢查使用者條款
 		if (mode === 'register' && !acceptTerms) {
-			error = '請閱讀並同意使用者條款';
+			error = (m) => m.auth.termsRequired;
 			return;
 		}
 
 		// 註冊時檢查密碼確認
 		if (mode === 'register' && password !== confirmPassword) {
-			error = '密碼確認不一致';
+			error = (m) => m.auth.passwordMismatch;
 			return;
 		}
 
 		// 註冊時檢查暱稱長度
 		if (mode === 'register' && nickname.length < 2) {
-			error = '暱稱至少需要 2 個字元';
+			error = (m) => m.auth.nicknameTooShort;
 			return;
 		}
 
@@ -82,7 +87,7 @@
 			if (response.ok) {
 				// 註冊成功但需要驗證 email
 				if (result.requiresVerification) {
-					successMessage = result.message || '註冊成功！請檢查您的信箱以驗證 Email 地址';
+					successMessage = result.message || ((m: Messages) => m.auth.registeredCheckEmail);
 					// 清空表單
 					email = '';
 					password = '';
@@ -101,11 +106,13 @@
 				window.location.href = successRedirectUrl;
 			} else {
 				console.error('API 錯誤回應:', result);
-				error = result.message || `${mode === 'login' ? '登入' : '註冊'}失敗，請檢查輸入資料`;
+				error =
+					result.message ||
+					((m: Messages) => (mode === 'login' ? m.auth.loginFailed : m.auth.registerFailed));
 			}
 		} catch (err) {
 			console.error('請求錯誤:', err);
-			error = '網路錯誤，請稍後再試';
+			error = (m) => m.auth.networkError;
 		} finally {
 			isLoading = false;
 		}
@@ -136,19 +143,19 @@
 						fill="#EA4335"
 					/>
 				</svg>
-				<span>使用 Google 帳號{mode === 'login' ? '登入' : '註冊'}</span>
+				<span>{mode === 'login' ? $t.auth.loginWithGoogle : $t.auth.registerWithGoogle}</span>
 			</span>
 		</a>
 	</div>
 
 	<div class="divider">
-		<span>或</span>
+		<span>{$t.auth.or}</span>
 	</div>
 
 	<form on:submit|preventDefault={handleSubmit} class="auth-form">
 		{#if mode === 'register'}
 			<div class="form-group">
-				<label for="nickname">暱稱</label>
+				<label for="nickname">{$t.auth.nickname}</label>
 				<input
 					id="nickname"
 					type="text"
@@ -156,13 +163,13 @@
 					required
 					disabled={isLoading}
 					autocomplete="nickname"
-					placeholder="請輸入暱稱"
+					placeholder={$t.auth.nicknamePlaceholder}
 				/>
 			</div>
 		{/if}
 
 		<div class="form-group">
-			<label for="email">Email</label>
+			<label for="email">{$t.auth.email}</label>
 			<input
 				id="email"
 				type="email"
@@ -170,15 +177,17 @@
 				required
 				disabled={isLoading}
 				autocomplete="email"
-				placeholder="請輸入Email"
+				placeholder={$t.auth.emailPlaceholder}
 			/>
 		</div>
 
 		<PasswordInput
 			id="password"
 			bind:value={password}
-			label="密碼"
-			placeholder={mode === 'register' ? '請輸入密碼（至少 6 個字元）' : '請輸入密碼'}
+			label={$t.auth.password}
+			placeholder={mode === 'register'
+				? $t.auth.newAccountPasswordPlaceholder
+				: $t.auth.passwordPlaceholder}
 			disabled={isLoading}
 			autocomplete={mode === 'login' ? 'current-password' : 'new-password'}
 		/>
@@ -187,8 +196,8 @@
 			<PasswordInput
 				id="confirmPassword"
 				bind:value={confirmPassword}
-				label="確認密碼"
-				placeholder="請再次輸入密碼以確認"
+				label={$t.auth.confirmPassword}
+				placeholder={$t.auth.confirmPasswordPlaceholder}
 				disabled={isLoading}
 				autocomplete="new-password"
 			/>
@@ -197,23 +206,25 @@
 				<label class="checkbox-label">
 					<input type="checkbox" bind:checked={acceptTerms} disabled={isLoading} required />
 					<span class="checkbox-text">
-						我已閱讀並同意<a href="/terms" target="_blank" rel="noopener noreferrer">使用者條款</a>
+						{$t.auth.agreeToTermsPrefix}<a href="/terms" target="_blank" rel="noopener noreferrer"
+							>{$t.auth.termsLink}</a
+						>
 					</span>
 				</label>
 			</div>
 		{/if}
 
 		{#if error}
-			<div class="error-message">{error}</div>
+			<div class="error-message">{resolveText(error, $t)}</div>
 		{/if}
 
 		{#if successMessage}
-			<div class="success-message">{successMessage}</div>
+			<div class="success-message">{resolveText(successMessage, $t)}</div>
 		{/if}
 
 		{#if mode === 'login'}
 			<div class="forgot-password-link">
-				<a href="/auth/forgot-password">忘記密碼？</a>
+				<a href="/auth/forgot-password">{$t.auth.forgotPasswordLink}</a>
 			</div>
 		{/if}
 

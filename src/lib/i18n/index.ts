@@ -8,6 +8,11 @@ const dictionaries: Record<Locale, Messages> = {
 	'zh-TW': zhTW
 };
 
+/** 直接取得指定語言的字典，供提供語言的根 layout 使用；其他元件使用 `useI18n`。 */
+export function getMessages(locale: Locale): Messages {
+	return dictionaries[locale];
+}
+
 const I18N_CONTEXT = Symbol('i18n');
 
 /**
@@ -17,7 +22,7 @@ const I18N_CONTEXT = Symbol('i18n');
 export function provideLocale(getLocale: () => Locale): void {
 	setContext(
 		I18N_CONTEXT,
-		toStore(() => dictionaries[getLocale()])
+		toStore(() => getMessages(getLocale()))
 	);
 }
 
@@ -28,6 +33,6 @@ export function provideLocale(getLocale: () => Locale): void {
 export function useI18n(): Readable<Messages> {
 	return (
 		getContext<Readable<Messages> | undefined>(I18N_CONTEXT) ??
-		readable(dictionaries[DEFAULT_LOCALE])
+		readable(getMessages(DEFAULT_LOCALE))
 	);
 }

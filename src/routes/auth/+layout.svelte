@@ -1,15 +1,18 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
 	import '../../app.css';
+
+	const t = useI18n();
 	let { children } = $props();
 </script>
 
 <div class="auth-layout">
 	<div class="background-blur"></div>
-	<nav class="auth-navigation" aria-label="返回網站">
-		<a href="/" class="back-home"><span aria-hidden="true">←</span> 返回首頁</a>
+	<nav class="auth-navigation" aria-label={$t.auth.backNavigation}>
+		<a href="/" class="back-home"><span aria-hidden="true">←</span> {$t.auth.backToHome}</a>
 	</nav>
 	<div class="header">
-		<h1 class="main-title">古董局中局</h1>
+		<h1 class="main-title">{$t.common.siteName}</h1>
 		<div class="gradient-line"></div>
 	</div>
 	<div class="content">
