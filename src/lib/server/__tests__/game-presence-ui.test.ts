@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { zhTW } from '$lib/i18n/messages/zh-TW';
 
 describe('遊戲頁房間離開狀態', () => {
 	const source = readFileSync(
@@ -10,8 +11,8 @@ describe('遊戲頁房間離開狀態', () => {
 
 	it('只有明確離開房間的玩家才顯示等待重新加入狀態', () => {
 		expect(source).toContain('leftRoomPlayers');
-		expect(source).toContain('已離開房間');
-		expect(source).toContain('等待玩家重新加入');
+		expect(source).toContain('$t.game.leftRoom');
+		expect(zhTW.game.leftRoom).toBe('已離開房間，等待玩家重新加入');
 		expect(source).not.toContain('offlinePlayers');
 		expect(source).not.toContain('遊戲暫停');
 	});
