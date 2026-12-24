@@ -1,8 +1,9 @@
+import type { DisplayText } from '$lib/i18n/display-text';
 import { writable } from 'svelte/store';
 
 export interface Notification {
 	id: string;
-	message: string;
+	message: DisplayText;
 	type: 'success' | 'info' | 'warning' | 'error';
 	duration?: number;
 }
@@ -13,7 +14,7 @@ export const notifications = writable<Notification[]>([]);
 export const currentGameStatus = writable<string>('waiting');
 
 export function addNotification(
-	message: string,
+	message: DisplayText,
 	type: 'success' | 'info' | 'warning' | 'error' = 'info',
 	duration: number = 3000
 ) {

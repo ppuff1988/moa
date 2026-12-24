@@ -1,5 +1,9 @@
 <script lang="ts">
-	export let message: string = '載入中...';
+	import { useI18n } from '$lib/i18n';
+
+	const t = useI18n();
+
+	export let message: string | undefined = undefined;
 </script>
 
 <div class="loading-container">
@@ -7,7 +11,7 @@
 		<div class="loading-spinner"></div>
 		<div class="loading-pulse"></div>
 	</div>
-	<p class="loading-message">{message}</p>
+	<p class="loading-message">{message ?? $t.common.loading}</p>
 </div>
 
 <style>

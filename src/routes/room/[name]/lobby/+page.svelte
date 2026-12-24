@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { onMount, onDestroy } from 'svelte';
 	import { useRoomLobby } from '$lib/composables/useRoomLobby';
+	import { useI18n } from '$lib/i18n';
 	import LoadingSpinner from '$lib/components/ui/LoadingSpinner.svelte';
 	import RoomHeader from '$lib/components/room/RoomHeader.svelte';
 	import SeatingSetup from '$lib/components/room/SeatingSetup.svelte';
@@ -10,12 +11,14 @@
 	import NotificationManager from '$lib/components/notification/NotificationManager.svelte';
 	import { addNotification, currentGameStatus } from '$lib/stores/notifications';
 
+	const t = useI18n();
+
 	const minPlayers = 6;
 	const maxPlayers = 8;
 	let seatingReady = false;
 	function withConfirmedSeats(action: () => void) {
 		if (!seatingReady) {
-			addNotification('請先確認並儲存下方的座位安排', 'warning');
+			addNotification((m) => m.lobby.confirmSeatsFirst, 'warning');
 			return;
 		}
 		action();
@@ -40,10 +43,10 @@
 	// 計算底部裝飾文字
 	$: footerText =
 		$players.length < minPlayers
-			? '等待更多玩家加入'
+			? $t.lobby.waitingForPlayers
 			: $autoAssignRolesAndColors && !$allPlayersReady
-				? '等待所有玩家準備'
-				: '等待房主開始遊戲';
+				? $t.lobby.waitingForReady
+				: $t.lobby.waitingForHost;
 
 	// 同步遊戲狀態到通知系統
 	$: if ($gameStatus) {
@@ -75,7 +78,7 @@
 </script>
 
 {#if $isLoading}
-	<LoadingSpinner message="載入房間中..." />
+	<LoadingSpinner message={$t.lobby.loadingRoom} />
 {:else}
 	<div class="lobby-container" data-testid="lobby-container">
 		<RoomHeader
@@ -95,8 +98,8 @@
 
 		{#if $onlineVotingEnabled}
 			<div class="online-voting-notice" role="note">
-				<strong>本房間採線上投票</strong>
-				<span>每輪每人獲得 2 枚籌碼，未使用可累積；第三輪必須全部投出。</span>
+				<strong>{$t.lobby.onlineVotingNotice}</strong>
+				<span>{$t.lobby.onlineVotingRules}</span>
 			</div>
 		{/if}
 

@@ -1,7 +1,10 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { useI18n } from '$lib/i18n';
+	import { resolveText, type DisplayText } from '$lib/i18n/display-text';
 	import { discussionRequest } from '$lib/services/discussionService';
 	import type { SeatingMode } from '$lib/types/discussion';
+	const t = useI18n();
 	let {
 		roomName,
 		currentUserId,
@@ -23,10 +26,10 @@
 	let order: number[] = $state([]);
 	let dirty = $state(false);
 	let saving = $state(false);
-	let message = $state('');
+	let message = $state<DisplayText>('');
 	let stopped = false;
 	let sequence = 0;
-	const name = (id: number) => data?.players.find((p) => p.id === id)?.nickname ?? '玩家';
+	const name = (id: number) => data?.players.find((p) => p.id === id)?.nickname ?? $t.common.player;
 	const myId = $derived(data?.players.find((p) => p.userId === currentUserId)?.id);
 	const myIndex = $derived(data?.seatOrder?.indexOf(myId ?? -1) ?? -1);
 	$effect(() => {
@@ -46,9 +49,9 @@
 				dirty = false;
 			}
 			data = next;
-			if (changedRoster) message = '玩家名單已變動，請重新確認座位';
+			if (changedRoster) message = (m) => m.seating.rosterChanged;
 		} catch (err) {
-			if (!stopped) message = err instanceof Error ? err.message : '座位載入失敗';
+			if (!stopped) message = err instanceof Error ? err.message : (m) => m.seating.loadFailed;
 		}
 	}
 	function move(index: number, direction: number) {
@@ -64,10 +67,10 @@
 		try {
 			await discussionRequest(roomName, 'seating', { seatOrder: order });
 			dirty = false;
-			message = '座位已儲存，請大家核對左右鄰居';
+			message = (m) => m.seating.saved;
 			await refresh();
 		} catch (err) {
-			message = err instanceof Error ? err.message : '儲存失敗';
+			message = err instanceof Error ? err.message : (m) => m.seating.saveFailed;
 		} finally {
 			saving = false;
 		}
@@ -84,42 +87,43 @@
 	});
 </script>
 
-<section class="seating" aria-label="座位安排">
-	<h2>座位安排</h2>
+<section class="seating" aria-label={$t.seating.heading}>
+	<h2>{$t.seating.heading}</h2>
 	{#if data?.seatingMode === 'random'}
-		<p>隨機座位・開局時抽出一圈座位，三輪固定。</p>
+		<p>{$t.seating.randomDescription}</p>
 	{:else if data}
-		<p>依現場座位・從房主開始，依左手邊的方向排一圈，最後回到第一位。</p>
+		<p>{$t.seating.manualDescription}</p>
 		{#if isHost && data.editable}
 			<ol>
 				{#each order as id, index (id)}<li>
 						<span>{index + 1}. {name(id)}</span>
 						<button
 							type="button"
-							aria-label={`將${name(id)}往前移`}
+							aria-label={$t.seating.moveForward(name(id))}
 							disabled={index === 0 || saving}
 							onclick={() => move(index, -1)}>↑</button
 						>
 						<button
 							type="button"
-							aria-label={`將${name(id)}往後移`}
+							aria-label={$t.seating.moveBackward(name(id))}
 							disabled={index === order.length - 1 || saving}
 							onclick={() => move(index, 1)}>↓</button
 						>
 					</li>{/each}
 			</ol>
 			<button type="button" class="save" disabled={saving || order.length < 2} onclick={save}
-				>{saving ? '儲存中…' : '確認現場座位'}</button
+				>{saving ? $t.seating.saving : $t.seating.confirmSeats}</button
 			>
-			{#if dirty}<p>有尚未儲存的調整</p>{/if}
+			{#if dirty}<p>{$t.seating.unsavedChanges}</p>{/if}
 		{:else if data.seatOrder}
-			<p>{data.seatOrder.map(name).join(' → ')} → 回到第一位</p>
-		{:else}<p>等待房主依現場位置確認座位。</p>{/if}
+			<p>{$t.seating.circle(data.seatOrder.map(name).join(' → '))}</p>
+		{:else}<p>{$t.seating.waitingForHost}</p>{/if}
 		{#if data.seatOrder && myIndex >= 0}
 			<p class="neighbours">
-				你的左邊：<strong>{name(data.seatOrder[(myIndex + 1) % data.seatOrder.length])}</strong><br
-				/>
-				你的右邊：<strong
+				{$t.seating.yourLeft}<strong
+					>{name(data.seatOrder[(myIndex + 1) % data.seatOrder.length])}</strong
+				><br />
+				{$t.seating.yourRight}<strong
 					>{name(
 						data.seatOrder[(myIndex - 1 + data.seatOrder.length) % data.seatOrder.length]
 					)}</strong
@@ -127,7 +131,7 @@
 			</p>
 		{/if}
 	{/if}
-	{#if message}<p role="status">{message}</p>{/if}
+	{#if message}<p role="status">{resolveText(message, $t)}</p>{/if}
 </section>
 
 <style>

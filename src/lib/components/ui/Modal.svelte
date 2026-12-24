@@ -1,5 +1,8 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
+	import { useI18n } from '$lib/i18n';
+
+	const t = useI18n();
 
 	export let isOpen = false;
 	export let title = '';
@@ -59,7 +62,7 @@
 			<div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="modal-title">
 				<div class="modal-header">
 					<h2 id="modal-title" class="modal-title">{title}</h2>
-					<button class="close-button" on:click={handleClose} aria-label="關閉">
+					<button class="close-button" on:click={handleClose} aria-label={$t.common.close}>
 						<svg
 							width="24"
 							height="24"
