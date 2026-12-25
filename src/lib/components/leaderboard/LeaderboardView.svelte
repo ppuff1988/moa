@@ -120,7 +120,8 @@
 			{#each leaderboard.roles as role (role.id)}<a
 					href={`/leaderboard/roles/${role.id}`}
 					class:active={selectedRole?.id === role.id}
-					aria-current={selectedRole?.id === role.id ? 'page' : undefined}>{role.name}</a
+					aria-current={selectedRole?.id === role.id ? 'page' : undefined}
+					>{$t.names.role(role.name)}</a
 				>{/each}
 		</nav>
 		<div class="rankings-layout">
@@ -227,7 +228,7 @@
 							>{role.camp === 'good' ? $t.common.camps.good : $t.common.camps.bad}</span
 						><span class="award-arrow" aria-hidden="true">↗</span>
 					</div>
-					<p class="award-role">{role.name}</p>
+					<p class="award-role">{$t.names.role(role.name)}</p>
 					<h3>{award.title}</h3>
 					<p class="award-comment">{award.comment}</p>
 					<div class="award-winners">

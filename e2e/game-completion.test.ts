@@ -1,5 +1,10 @@
 import { expect, test, type APIResponse, type BrowserContext, type Page } from '@playwright/test';
-import { createTestUser, createTestUsersInDatabase, type TestUser } from './helpers';
+import {
+	createTestUser,
+	createTestUsersInDatabase,
+	switchLanguage,
+	type TestUser
+} from './helpers';
 
 interface Participant extends TestUser {
 	page: Page;
@@ -230,6 +235,13 @@ test('8 人遊戲完成三輪、鑑人並向所有玩家顯示最終結果', asy
 				.filter({ hasText: participants[1].nickname })
 				.click();
 			await notebookPage.getByLabel('備註（選填）').fill(`第 ${round} 輪的私人推理`);
+			if (round === 1) {
+				// 備註尚未送出時切換語言：草稿與展開的玩家保留，之後仍會正常儲存
+				await switchLanguage(notebookPage, '简体中文');
+				await expect(notebookPage.getByText('私人笔记・只有你看得到')).toBeVisible();
+				await expect(notebookPage.getByLabel('备注（选填）')).toHaveValue('第 1 輪的私人推理');
+				await switchLanguage(notebookPage, '繁體中文');
+			}
 			await expect
 				.poll(async () => {
 					const own = await getJson<{ notes: Array<{ memo: string }> }>(
@@ -279,6 +291,14 @@ test('8 人遊戲完成三輪、鑑人並向所有玩家顯示最終結果', asy
 			await notebookPage.goto(`/room/${roomName}/game`);
 			const allocation = notebookPage.locator('.vote-input').first();
 			await allocation.fill('3');
+			if (round === 1) {
+				// 籌碼尚未提交時切換語言：已填的數量保留
+				await switchLanguage(notebookPage, '简体中文');
+				await expect(notebookPage.getByRole('button', { name: '提交投票结果' })).toBeVisible();
+				await expect(allocation).toHaveValue('3');
+				await switchLanguage(notebookPage, '繁體中文');
+				await expect(allocation).toHaveValue('3');
+			}
 			await notebookPage.getByRole('button', { name: /私人筆記/ }).click();
 			await notebookPage
 				.locator('.player-heading')

@@ -194,7 +194,7 @@
 
 			case 'blocked_by_attack':
 				if (action.data.reason) {
-					details.push(String(action.data.reason));
+					details.push(resolveText(String(action.data.reason), messages));
 				}
 				break;
 		}
@@ -243,12 +243,12 @@
 					<div class="player-info">
 						<div class="info-row">
 							<span class="label">{$t.history.playerColor}</span>
-							<span class="value">{actionHistory.playerInfo.nickname}</span>
+							<span class="value">{$t.names.color(actionHistory.playerInfo.nickname)}</span>
 						</div>
 						{#if actionHistory.playerInfo.role}
 							<div class="info-row">
 								<span class="label">{$t.history.role}</span>
-								<span class="value">{actionHistory.playerInfo.role.name}</span>
+								<span class="value">{$t.names.role(actionHistory.playerInfo.role.name)}</span>
 								<span
 									class="camp-badge"
 									class:camp-good={actionHistory.playerInfo.role.camp === 'good'}

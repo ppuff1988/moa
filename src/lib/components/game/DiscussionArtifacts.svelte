@@ -21,7 +21,9 @@
 			>
 				<div class="animal">
 					<img src={zodiacImage(artifact.animal)} alt="" /><span
-						>{artifact.animal}<span class="suffix">{$t.discussion.artifactSuffix}</span></span
+						>{$t.names.animal(artifact.animal)}<span class="suffix"
+							>{$t.discussion.artifactSuffix}</span
+						></span
 					>
 				</div>
 				<span

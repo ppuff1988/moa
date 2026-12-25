@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LanguageSwitcher from '$lib/components/ui/LanguageSwitcher.svelte';
 	import { useI18n } from '$lib/i18n';
 	import '../../app.css';
 
@@ -10,6 +11,7 @@
 	<div class="background-blur"></div>
 	<nav class="auth-navigation" aria-label={$t.auth.backNavigation}>
 		<a href="/" class="back-home"><span aria-hidden="true">←</span> {$t.auth.backToHome}</a>
+		<LanguageSwitcher />
 	</nav>
 	<div class="header">
 		<h1 class="main-title">{$t.common.siteName}</h1>
@@ -37,6 +39,10 @@
 	.auth-navigation {
 		position: relative;
 		z-index: 1;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
 		width: 100%;
 		max-width: 72rem;
 		margin-bottom: 1.5rem;

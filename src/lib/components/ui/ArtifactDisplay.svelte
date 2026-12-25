@@ -196,9 +196,13 @@
 							<div class="crown-badge">{getCrownIcon(beast.voteRank)}</div>
 						{/if}
 						<div class="beast-icon">
-							<img src={getZodiacImagePath(beast.animal)} alt={beast.animal} class="zodiac-image" />
+							<img
+								src={getZodiacImagePath(beast.animal)}
+								alt={$t.names.animal(beast.animal)}
+								class="zodiac-image"
+							/>
 						</div>
-						<div class="beast-name">{beast.animal}</div>
+						<div class="beast-name">{$t.names.animal(beast.animal)}</div>
 						{#if shouldShowGenuine(beast)}
 							<div class="beast-status" class:is-real={beast.identifiedIsGenuine}>
 								{beast.identifiedIsGenuine ? $t.common.genuine : $t.common.fake}

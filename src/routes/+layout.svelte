@@ -6,17 +6,26 @@
 	import { SITE_NAME, SITE_URL, SOCIAL_IMAGE, websiteSchema } from '$lib/content/site';
 	import { getMessages, provideLocale } from '$lib/i18n';
 	import { resolveText } from '$lib/i18n/display-text';
-	import { parseLocale } from '$lib/i18n/locale';
+	import { localeCookie, parseLocale, type Locale } from '$lib/i18n/locale';
 	import type { Snippet } from 'svelte';
 	import '../app.css';
 	import type { LayoutData } from './$types';
 
 	let { children, data }: { children: Snippet; data: LayoutData } = $props();
 
-	// 瀏覽器端載入失敗而顯示錯誤頁時，data 可能沒有 locale
-	let locale = $derived(parseLocale(data?.locale));
+	// 使用者在這個頁面選擇的語言；直接更新文字，不重新載入資料，也不影響 Socket 連線
+	let selectedLocale = $state<Locale | null>(null);
 
-	provideLocale(() => locale);
+	// 瀏覽器端載入失敗而顯示錯誤頁時，data 可能沒有 locale
+	let locale = $derived(selectedLocale ?? parseLocale(data?.locale));
+
+	provideLocale(
+		() => locale,
+		(next) => {
+			selectedLocale = next;
+			document.cookie = localeCookie(next, location.protocol === 'https:');
+		}
+	);
 
 	$effect(() => {
 		document.documentElement.lang = locale;

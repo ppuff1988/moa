@@ -245,7 +245,7 @@
 									{#each stats.roleStats as role, roleIndex (role.name)}
 										<li class="role-row">
 											<span class="role-rank">{String(roleIndex + 1).padStart(2, '0')}</span>
-											<span class="role-name">{role.name}</span>
+											<span class="role-name">{$t.names.role(role.name)}</span>
 											<div
 												class="role-bar-bg"
 												aria-label={$t.userStats.roleAppearances(role.name, role.count)}
@@ -281,16 +281,16 @@
 											data-faction={game.camp === '許愿陣營' ? 'red' : 'black'}
 										>
 											<span class="result-badge" class:victory={game.result === '勝利'}
-												>{game.result}</span
+												>{$t.names.gameResult(game.result)}</span
 											>
 											<div class="game-details">
 												<div class="game-role">
-													<strong>{game.roleName}</strong><span
+													<strong>{$t.names.role(game.roleName)}</strong><span
 														>{$t.userStats.points(game.score)}</span
 													>
 												</div>
 												<div class="game-meta">
-													<span class="game-camp">{game.camp}</span>
+													<span class="game-camp">{$t.names.camp(game.camp)}</span>
 												</div>
 											</div>
 											<time class="game-date" datetime={game.finishedAt || undefined}

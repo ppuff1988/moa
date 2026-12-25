@@ -1,10 +1,29 @@
 import { chineseNumeral } from '$lib/utils/round';
 
+import type { Locale } from '../locale';
+
 /**
  * 繁體中文字典，也是其他語言的型別基準。
  * 含變數的文字使用函式，參數型別同樣會約束其他語言。
  */
 export const zhTW = {
+	locale: 'zh-TW' as Locale,
+	/** 資料庫與 API 原始值的顯示名稱；原始值就是繁體中文，直接顯示。 */
+	names: {
+		role: (role: string) => role,
+		animal: (animal: string) => animal,
+		/** 伺服器的獸首名稱，例如「鼠首」 */
+		artifact: (artifact: string) => artifact,
+		color: (color: string) => color,
+		camp: (camp: string) => camp,
+		gameResult: (result: string) => result,
+		/** 鑑人結果的玩家暱稱；沒有對象時伺服器回傳「無」或「未知」 */
+		identifiedPlayer: (nickname: string) => nickname
+	},
+	language: {
+		label: '語言',
+		current: (name: string) => `語言：${name}`
+	},
 	common: {
 		siteName: '古董局中局',
 		close: '關閉',

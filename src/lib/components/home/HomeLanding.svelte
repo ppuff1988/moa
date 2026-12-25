@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import LanguageSwitcher from '$lib/components/ui/LanguageSwitcher.svelte';
 	import { homeSchema } from '$lib/content/home';
 	import { useI18n } from '$lib/i18n';
 
@@ -48,6 +49,7 @@
 				/>
 				<span>{$t.common.siteName}<small>{$t.landing.tagline}</small></span>
 			</a>
+			<div class="language-slot"><LanguageSwitcher /></div>
 			<button
 				class="menu-button"
 				bind:this={menuButton}
@@ -388,6 +390,7 @@
 	.nav-links {
 		display: flex;
 		align-items: center;
+		margin-left: auto;
 		gap: 2rem;
 		font-size: 0.8125rem;
 		color: var(--home-muted);
@@ -405,6 +408,10 @@
 	}
 	.nav-login:hover {
 		background: hsl(var(--secondary) / 0.1);
+	}
+	/* 桌面版排在導覽連結之後，手機版在選單按鈕左側 */
+	.language-slot {
+		order: 1;
 	}
 	.menu-button {
 		display: none;
@@ -955,6 +962,13 @@
 		}
 		.nav-logo small {
 			font-size: 0.5625rem;
+		}
+		.language-slot {
+			order: 0;
+			margin-left: auto;
+		}
+		.landing-nav {
+			gap: 0.75rem;
 		}
 		.menu-button {
 			display: flex;
