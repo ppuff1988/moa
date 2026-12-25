@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { resolveText } from '../display-text';
+import { zhCN } from '../messages/zh-CN';
 import { zhTW } from '../messages/zh-TW';
 
 describe('resolveText', () => {
@@ -12,7 +13,11 @@ describe('resolveText', () => {
 		expect(resolveText(message, other)).toBe('Passwords do not match');
 	});
 
-	it('伺服器回傳的字串維持原文', () => {
+	it('伺服器回傳的字串依目前語言顯示', () => {
+		expect(resolveText('Email 或密碼錯誤', zhCN)).toBe('邮箱或密码错误');
+	});
+
+	it('繁體中文顯示伺服器原文', () => {
 		expect(resolveText('Email 或密碼錯誤', zhTW)).toBe('Email 或密碼錯誤');
 	});
 });

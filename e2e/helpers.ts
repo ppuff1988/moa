@@ -825,3 +825,14 @@ export async function createRoomWithPlayers(
 
 	return { contexts, pages, roomCode };
 }
+
+/** 用頁首的語言按鈕切換語言，並確認頁面沒有重新載入。 */
+export async function switchLanguage(page: Page, language: '繁體中文' | '简体中文'): Promise<void> {
+	await page.evaluate(() => document.documentElement.setAttribute('data-not-reloaded', ''));
+	await page.locator('.language-switcher select').selectOption({ label: language });
+	await expect(page.locator('html')).toHaveAttribute(
+		'lang',
+		language === '简体中文' ? 'zh-CN' : 'zh-TW'
+	);
+	await expect(page.locator('html')).toHaveAttribute('data-not-reloaded', '');
+}

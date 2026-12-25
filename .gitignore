@@ -58,3 +58,6 @@ localhost.pem
 
 # PWA
 dev-dist/
+
+# Claude Code 的 git worktree（各自是完整的專案副本，不納入檢查）
+.claude/worktrees/

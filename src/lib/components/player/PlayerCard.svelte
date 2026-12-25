@@ -334,7 +334,7 @@
 								>{isLoadingRoles ? $t.common.loading : $t.playerCard.rolePlaceholder}</option
 							>
 							{#each availableRoles as role (role.id)}
-								<option value={role.id}>{role.name}</option>
+								<option value={role.id}>{$t.names.role(role.name)}</option>
 							{/each}
 						</select>
 					</label>
@@ -351,7 +351,7 @@
 							>
 								<option value="未選顏色" disabled>{$t.playerCard.colorPlaceholder}</option>
 								{#each availableColors as color (color)}
-									<option value={color}>{color}</option>
+									<option value={color}>{$t.names.color(color)}</option>
 								{/each}
 							</select>
 							{#if selectedColor !== '未選顏色'}
@@ -374,7 +374,7 @@
 					{#if player.color && colorMap[player.color]}
 						<span class="color-display">
 							<span class="color-dot" style="background-color: {colorMap[player.color]};"></span>
-							<span style="color: {colorMap[player.color]}">{player.color}</span>
+							<span style="color: {colorMap[player.color]}">{$t.names.color(player.color)}</span>
 						</span>
 					{:else}
 						<span style="color: #888">{$t.playerCard.noColor}</span>
@@ -386,7 +386,9 @@
 			{#if player.role}
 				<div class="player-role">
 					{$t.playerCard.roleLabel}
-					<span class="role-color" style="color: {player.color || '#888'}">{player.role}</span>
+					<span class="role-color" style="color: {player.color || '#888'}"
+						>{$t.names.role(player.role)}</span
+					>
 				</div>
 			{/if}
 		{/if}

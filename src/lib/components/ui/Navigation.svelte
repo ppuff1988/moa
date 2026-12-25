@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LanguageSwitcher from './LanguageSwitcher.svelte';
 	import { useI18n } from '$lib/i18n';
 
 	const t = useI18n();
@@ -24,6 +25,8 @@
 <header class="landing-header">
 	<nav class="landing-nav">
 		<a href="/" class="nav-logo">{$t.common.siteName}</a>
+
+		<div class="language-slot"><LanguageSwitcher /></div>
 
 		<!-- 漢堡選單按鈕 (僅手機版顯示) -->
 		<button
@@ -93,6 +96,7 @@
 		display: flex;
 		align-items: center;
 		gap: 1.5rem;
+		margin-left: auto;
 	}
 
 	.nav-link {
@@ -126,6 +130,11 @@
 	.nav-btn-primary:hover {
 		background: hsl(var(--primary) / 0.9);
 		transform: translateY(-1px);
+	}
+
+	.language-slot {
+		order: 1;
+		margin-left: 1.5rem;
 	}
 
 	/* 漢堡選單按鈕 */
@@ -183,6 +192,11 @@
 			padding: 1rem 1.5rem;
 		}
 
+		.language-slot {
+			order: 0;
+			margin: 0 0.75rem 0 auto;
+		}
+
 		/* 顯示漢堡選單按鈕 */
 		.hamburger {
 			display: flex;
@@ -190,6 +204,7 @@
 
 		/* 手機版選單樣式 */
 		.nav-links {
+			margin-left: 0;
 			position: fixed;
 			left: -100%;
 			top: 0;

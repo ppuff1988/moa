@@ -1,5 +1,6 @@
 <script lang="ts">
 	import ActionButton from '$lib/components/ui/ActionButton.svelte';
+	import LanguageSwitcher from '$lib/components/ui/LanguageSwitcher.svelte';
 	import Modal from '$lib/components/ui/Modal.svelte';
 	import { useLeaveRoom } from '$lib/composables/useLeaveRoom';
 	import { useI18n } from '$lib/i18n';
@@ -27,6 +28,8 @@
 </script>
 
 <div class="header-actions">
+	<div class="language-slot"><LanguageSwitcher /></div>
+
 	<!-- 查看行動歷史按鈕（僅在遊戲中顯示） -->
 	{#if onOpenHistory && (gameStatus === 'playing' || gameStatus === 'finished')}
 		<button class="history-btn" on:click={onOpenHistory}> 📜 {$t.roomHeader.viewHistory} </button>
@@ -186,6 +189,14 @@
 	}
 
 	@media (max-width: 768px) {
+		/* 手機放在頁首右上角，與左上角的返回按鈕對稱，不佔用下方按鈕的寬度 */
+		.language-slot {
+			position: absolute;
+			top: 0.5rem;
+			right: 0.75rem;
+			z-index: 10;
+		}
+
 		.header-actions {
 			width: 100%;
 			flex-wrap: wrap;

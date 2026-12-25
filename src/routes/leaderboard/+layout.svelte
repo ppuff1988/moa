@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LanguageSwitcher from '$lib/components/ui/LanguageSwitcher.svelte';
 	import { useI18n } from '$lib/i18n';
 	import type { Snippet } from 'svelte';
 	const t = useI18n();
@@ -13,7 +14,11 @@
 				><img src="/pwa-icon-192.png" alt={$t.leaderboard.logoAlt} width="44" height="44" /><span
 					>{$t.common.siteName}<small>{$t.leaderboard.brandTagline}</small></span
 				></a
-			><a href="/" class="home-link"><span aria-hidden="true">←</span> {$t.common.backToHome}</a>
+			>
+			<div class="nav-actions">
+				<a href="/" class="home-link"><span aria-hidden="true">←</span> {$t.common.backToHome}</a>
+				<LanguageSwitcher />
+			</div>
 		</nav>
 	</header>
 	{@render children()}
@@ -72,6 +77,11 @@
 		font: 0.625rem sans-serif;
 		letter-spacing: 0.13em;
 		margin-top: 0.3rem;
+	}
+	.nav-actions {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
 	}
 	.home-link {
 		font-size: 0.75rem;

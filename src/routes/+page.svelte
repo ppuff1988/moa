@@ -3,6 +3,7 @@
 	import RoomForm from '$lib/components/room/RoomForm.svelte';
 	import ActionButton from '$lib/components/ui/ActionButton.svelte';
 	import ConfirmModal from '$lib/components/ui/ConfirmModal.svelte';
+	import LanguageSwitcher from '$lib/components/ui/LanguageSwitcher.svelte';
 	import MainTitle from '$lib/components/ui/MainTitle.svelte';
 	import UserArea from '$lib/components/ui/UserArea.svelte';
 	import { useLeaveRoom } from '$lib/composables/useLeaveRoom';
@@ -121,6 +122,8 @@
 		onCancel={closeLeaveConfirmModal}
 	/>
 
+	<div class="language-slot"><LanguageSwitcher /></div>
+
 	<UserArea
 		userId={user.id}
 		nickname={user.nickname}
@@ -183,6 +186,13 @@
 	.leaderboard-link:focus-visible {
 		outline: 2px solid hsl(var(--secondary));
 		outline-offset: 4px;
+	}
+	/* 左上角，與右上角的使用者選單對稱 */
+	.language-slot {
+		position: absolute;
+		top: 2rem;
+		left: 2rem;
+		z-index: 100;
 	}
 	/* 已登入用戶的樣式（保持原有） */
 	.main-content {
@@ -249,8 +259,13 @@
 	}
 
 	@media (max-width: 768px) {
+		.language-slot {
+			top: 1rem;
+			left: 1rem;
+		}
 		.main-content {
-			padding: 2rem 1rem;
+			/* 上方保留語言與使用者選單的空間，避免矮螢幕上壓到標題 */
+			padding: 5rem 1rem 2rem;
 		}
 		.buttons-section {
 			flex-direction: column;

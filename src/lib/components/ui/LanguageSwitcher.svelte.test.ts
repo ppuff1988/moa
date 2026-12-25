@@ -1,0 +1,39 @@
+import { page } from '@vitest/browser/context';
+import { describe, expect, it, vi } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+
+import LanguageSwitcherHarness from './__tests__/LanguageSwitcherHarness.svelte';
+
+describe('LanguageSwitcher', () => {
+	it('切換後文字直接更新，輸入中的內容與元件都保留', async () => {
+		const onChange = vi.fn();
+		render(LanguageSwitcherHarness, { onChange });
+
+		const draft = page.getByRole('textbox');
+		await draft.fill('還沒儲存的筆記');
+		const element = draft.element();
+
+		await page.getByRole('combobox', { name: '語言' }).selectOptions('简体中文');
+
+		await expect.element(page.getByRole('button', { name: '关闭' })).toBeVisible();
+		await expect.element(page.getByText('邮箱或密码错误')).toBeVisible();
+		await expect.element(draft).toHaveValue('還沒儲存的筆記');
+		expect(draft.element()).toBe(element);
+		expect(onChange).toHaveBeenCalledExactlyOnceWith('zh-CN');
+
+		await page.getByRole('combobox', { name: '语言' }).selectOptions('繁體中文');
+		await expect.element(page.getByRole('button', { name: '關閉' })).toBeVisible();
+	});
+
+	it('觸控範圍至少 44px，並以各語言自己的名稱列出', async () => {
+		render(LanguageSwitcherHarness);
+
+		const select = page.getByRole('combobox', { name: '語言' }).element();
+		const { width, height } = select.closest('label')!.getBoundingClientRect();
+		const options = [...select.querySelectorAll('option')].map((option) => option.textContent);
+
+		expect(width).toBeGreaterThanOrEqual(44);
+		expect(height).toBeGreaterThanOrEqual(44);
+		expect(options).toEqual(['繁體中文', '简体中文']);
+	});
+});

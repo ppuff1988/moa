@@ -5,3 +5,4 @@
 </script>
 
 <p>{$t.common.siteName}</p>
+<button>{$t.common.close}</button>

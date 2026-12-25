@@ -148,7 +148,7 @@
 					.finalResult.heading}
 			</p>
 			<h2 id="settlement-title" class="winner-title">
-				<span>{winner}</span>
+				<span>{$t.names.camp(winner)}</span>
 				<strong>{$t.finalResult.wins}</strong>
 			</h2>
 			<p class="winner-note">{$t.finalResult.note}</p>
@@ -255,11 +255,13 @@
 						<dl class="id-facts">
 							<div>
 								<dt>{$t.finalResult.target}</dt>
-								<dd>{entry.result.targetName || $t.finalResult.none}</dd>
+								<dd>{$t.names.identifiedPlayer(entry.result.targetName || $t.finalResult.none)}</dd>
 							</div>
 							<div>
 								<dt>{$t.finalResult.actual}</dt>
-								<dd>{entry.result.actualName || $t.finalResult.notRevealed}</dd>
+								<dd>
+									{$t.names.identifiedPlayer(entry.result.actualName || $t.finalResult.notRevealed)}
+								</dd>
 							</div>
 							{#if entry.result.votes !== undefined && entry.result.required !== undefined}
 								<div>
@@ -290,7 +292,10 @@
 													class="player-color-dot"
 													style={`--player-color: ${vote.voterColorCode || '#8f877b'}`}
 												></span>
-												<span><strong>{vote.voterName}</strong><small>{vote.voterRole}</small></span
+												<span
+													><strong>{$t.names.identifiedPlayer(vote.voterName)}</strong><small
+														>{$t.names.role(vote.voterRole)}</small
+													></span
 												>
 											</div>
 											<span class="vote-arrow" aria-hidden="true">→</span>
@@ -300,7 +305,9 @@
 													style={`--player-color: ${vote.votedColorCode || '#8f877b'}`}
 												></span>
 												<span
-													><strong>{vote.votedFor}</strong><small>{vote.votedForRole}</small></span
+													><strong>{$t.names.identifiedPlayer(vote.votedFor)}</strong><small
+														>{$t.names.role(vote.votedForRole)}</small
+													></span
 												>
 											</div>
 										</div>
@@ -345,7 +352,8 @@
 						<article class="player-item" style={`--player-color: ${player.colorCode || '#8f877b'}`}>
 							<span class="player-color-dot" aria-hidden="true"></span>
 							<div>
-								<strong class="role-text">{player.roleName || $t.finalResult.unknownRole}</strong
+								<strong class="role-text"
+									>{$t.names.role(player.roleName || $t.finalResult.unknownRole)}</strong
 								><span class="player-text">{player.nickname}</span>
 							</div>
 						</article>
@@ -374,7 +382,8 @@
 						<article class="player-item" style={`--player-color: ${player.colorCode || '#8f877b'}`}>
 							<span class="player-color-dot" aria-hidden="true"></span>
 							<div>
-								<strong class="role-text">{player.roleName || $t.finalResult.unknownRole}</strong
+								<strong class="role-text"
+									>{$t.names.role(player.roleName || $t.finalResult.unknownRole)}</strong
 								><span class="player-text">{player.nickname}</span>
 							</div>
 						</article>
