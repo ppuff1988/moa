@@ -3,9 +3,10 @@ import { db } from '$lib/server/db';
 import { user } from '$lib/server/db/schema';
 import { eq } from 'drizzle-orm';
 import { generateVerificationToken } from '$lib/server/auth';
+import { LOCALE_COOKIE, parseLocale } from '$lib/i18n/locale';
 import { queueEmailVerification } from '$lib/server/email';
 
-export async function POST({ request, url }: RequestEvent) {
+export async function POST({ request, url, cookies }: RequestEvent) {
 	try {
 		const { email } = await request.json();
 
@@ -53,7 +54,12 @@ export async function POST({ request, url }: RequestEvent) {
 
 		// 發送驗證郵件（使用隊列）
 		const baseUrl = url.origin;
-		const jobId = await queueEmailVerification(email, verificationToken, baseUrl);
+		const jobId = await queueEmailVerification(
+			email,
+			verificationToken,
+			baseUrl,
+			parseLocale(cookies.get(LOCALE_COOKIE))
+		);
 
 		if (jobId) {
 			console.log(`✅ 重新發送驗證郵件已加入隊列 [${jobId}]，收件者: ${email}`);

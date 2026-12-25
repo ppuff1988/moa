@@ -4,13 +4,110 @@ import { db } from '$lib/server/db';
 import { user } from '$lib/server/db/schema';
 import { eq, and, gt } from 'drizzle-orm';
 import { generateUserJWT } from '$lib/server/auth';
+import { LOCALE_COOKIE, parseLocale, type Locale } from '$lib/i18n/locale';
+
+interface ResultText {
+	title: string;
+	heading: string;
+	messages: string[];
+	button?: string;
+}
+
+interface VerifyEmailText {
+	fontFamily: string;
+	invalid: ResultText;
+	alreadyVerified: ResultText;
+	success: ResultText;
+}
+
+/** 結果頁由伺服器直接產生，文字放在這裡，不增加網站字典的下載量。 */
+const verifyEmailTexts: Record<Locale, VerifyEmailText> = {
+	'zh-TW': {
+		fontFamily: "'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', sans-serif",
+		invalid: {
+			title: '驗證失敗 - 古董局中局',
+			heading: '驗證連結無效或已過期',
+			messages: [
+				'此驗證連結可能已經失效或已被使用。',
+				'如需重新發送驗證郵件，請聯繫客服或重新註冊。'
+			],
+			button: '返回登入頁面'
+		},
+		alreadyVerified: {
+			title: '已驗證 - 古董局中局',
+			heading: 'Email 已驗證',
+			messages: ['您的 Email 已經通過驗證，可以直接登入使用。'],
+			button: '前往登入'
+		},
+		success: {
+			title: '驗證成功 - 古董局中局',
+			heading: 'Email 驗證成功！',
+			messages: [
+				'恭喜您，您的帳號已經啟用。',
+				'<span class="loading">正在自動登入並跳轉至首頁...</span>'
+			]
+		}
+	},
+	'zh-CN': {
+		fontFamily: "'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif",
+		invalid: {
+			title: '验证失败 - 古董局中局',
+			heading: '验证链接无效或已过期',
+			messages: [
+				'此验证链接可能已经失效或已被使用。',
+				'如需重新发送验证邮件，请联系客服或重新注册。'
+			],
+			button: '返回登录页面'
+		},
+		alreadyVerified: {
+			title: '已验证 - 古董局中局',
+			heading: '邮箱已验证',
+			messages: ['您的邮箱已经通过验证，可以直接登录使用。'],
+			button: '前往登录'
+		},
+		success: {
+			title: '验证成功 - 古董局中局',
+			heading: '邮箱验证成功！',
+			messages: [
+				'恭喜您，您的账号已经启用。',
+				'<span class="loading">正在自动登录并跳转至首页...</span>'
+			]
+		}
+	},
+	en: {
+		fontFamily: 'Arial, Helvetica, sans-serif',
+		invalid: {
+			title: 'Verification failed - The Deception of Antiques',
+			heading: 'This link is invalid or has expired',
+			messages: [
+				'This verification link may have expired or already been used.',
+				'To get a new verification email, please contact support or register again.'
+			],
+			button: 'Back to login'
+		},
+		alreadyVerified: {
+			title: 'Already verified - The Deception of Antiques',
+			heading: 'Email already verified',
+			messages: ['Your email address is already verified. You can log in now.'],
+			button: 'Go to login'
+		},
+		success: {
+			title: 'Email verified - The Deception of Antiques',
+			heading: 'Email verified!',
+			messages: [
+				'Your account is now active.',
+				'<span class="loading">Logging you in and taking you to the home page...</span>'
+			]
+		}
+	}
+};
 
 /**
  * 響應頁面共用樣式
  */
-const pageStyles = `
+const getPageStyles = (fontFamily: string): string => `
 	body {
-		font-family: 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', sans-serif;
+		font-family: ${fontFamily};
 		background-color: #f5f5f5;
 		display: flex;
 		justify-content: center;
@@ -72,37 +169,36 @@ const pageStyles = `
  * 生成響應頁面
  */
 function generateResponsePage(config: {
-	title: string;
+	locale: Locale;
+	result: 'invalid' | 'alreadyVerified' | 'success';
 	icon: string;
-	heading: string;
 	headingClass: 'success-title' | 'error-title';
-	messages: string[];
-	buttonText?: string;
 	buttonLink?: string;
 	script?: string;
 }): Response {
+	const { fontFamily, [config.result]: text } = verifyEmailTexts[config.locale];
 	const buttonHtml =
-		config.buttonText && config.buttonLink
-			? `<a href="${config.buttonLink}" class="button">${config.buttonText}</a>`
+		text.button && config.buttonLink
+			? `<a href="${config.buttonLink}" class="button">${text.button}</a>`
 			: '';
 
 	const scriptTag = config.script ? `<script>${config.script}</script>` : '';
 
 	const html = `
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="${config.locale}">
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>${config.title}</title>
-	<style>${pageStyles}</style>
+	<title>${text.title}</title>
+	<style>${getPageStyles(fontFamily)}</style>
 	${scriptTag}
 </head>
 <body>
 	<div class="container">
 		<div class="icon">${config.icon}</div>
-		<h1 class="${config.headingClass}">${config.heading}</h1>
-		${config.messages.map((msg) => `<p>${msg}</p>`).join('\n\t\t')}
+		<h1 class="${config.headingClass}">${text.heading}</h1>
+		${text.messages.map((msg) => `<p>${msg}</p>`).join('\n\t\t')}
 		${buttonHtml}
 	</div>
 </body>
@@ -121,8 +217,9 @@ function generateResponsePage(config: {
  * GET /api/auth/verify-email?token=xxx
  * 驗證用戶的 Email 地址
  */
-export const GET: RequestHandler = async ({ url }) => {
+export const GET: RequestHandler = async ({ url, cookies }) => {
 	try {
+		const locale = parseLocale(cookies.get(LOCALE_COOKIE));
 		const token = url.searchParams.get('token');
 
 		if (!token) {
@@ -142,15 +239,10 @@ export const GET: RequestHandler = async ({ url }) => {
 		if (foundUsers.length === 0) {
 			// Token 無效或已過期
 			return generateResponsePage({
-				title: '驗證失敗 - 古董局中局',
+				locale,
+				result: 'invalid',
 				icon: '❌',
-				heading: '驗證連結無效或已過期',
 				headingClass: 'error-title',
-				messages: [
-					'此驗證連結可能已經失效或已被使用。',
-					'如需重新發送驗證郵件，請聯繫客服或重新註冊。'
-				],
-				buttonText: '返回登入頁面',
 				buttonLink: '/auth/login'
 			});
 		}
@@ -160,12 +252,10 @@ export const GET: RequestHandler = async ({ url }) => {
 		// 如果已經驗證過，直接重定向
 		if (userData.emailVerified) {
 			return generateResponsePage({
-				title: '已驗證 - 古董局中局',
+				locale,
+				result: 'alreadyVerified',
 				icon: '✅',
-				heading: 'Email 已驗證',
 				headingClass: 'success-title',
-				messages: ['您的 Email 已經通過驗證，可以直接登入使用。'],
-				buttonText: '前往登入',
 				buttonLink: '/auth/login'
 			});
 		}
@@ -191,14 +281,10 @@ export const GET: RequestHandler = async ({ url }) => {
 
 		// 返回成功頁面，並自動設定 token 和重定向
 		return generateResponsePage({
-			title: '驗證成功 - 古董局中局',
+			locale,
+			result: 'success',
 			icon: '✅',
-			heading: 'Email 驗證成功！',
 			headingClass: 'success-title',
-			messages: [
-				'恭喜您，您的帳號已經啟用。',
-				'<span class="loading">正在自動登入並跳轉至首頁...</span>'
-			],
 			script: `
 				localStorage.setItem('jwt_token', '${jwtToken}');
 				document.cookie = 'jwt=${jwtToken}; path=/; max-age=${60 * 60 * 24 * 30}; SameSite=Lax';
