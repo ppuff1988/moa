@@ -827,12 +827,14 @@ export async function createRoomWithPlayers(
 }
 
 /** 用頁首的語言按鈕切換語言，並確認頁面沒有重新載入。 */
-export async function switchLanguage(page: Page, language: '繁體中文' | '简体中文'): Promise<void> {
+const LANGUAGE_CODES = { 繁體中文: 'zh-TW', 简体中文: 'zh-CN', English: 'en' } as const;
+
+export async function switchLanguage(
+	page: Page,
+	language: keyof typeof LANGUAGE_CODES
+): Promise<void> {
 	await page.evaluate(() => document.documentElement.setAttribute('data-not-reloaded', ''));
 	await page.locator('.language-switcher select').selectOption({ label: language });
-	await expect(page.locator('html')).toHaveAttribute(
-		'lang',
-		language === '简体中文' ? 'zh-CN' : 'zh-TW'
-	);
+	await expect(page.locator('html')).toHaveAttribute('lang', LANGUAGE_CODES[language]);
 	await expect(page.locator('html')).toHaveAttribute('data-not-reloaded', '');
 }

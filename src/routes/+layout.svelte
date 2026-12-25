@@ -84,7 +84,8 @@
 
 <GTM gtmId={data?.gtmId || ''} />
 
-<div class="layout">
+<!-- 伺服器渲染時 <html> 的語言固定，在此標示實際語言，英文版面調整才不會等到載入後才套用 -->
+<div class="layout" lang={locale}>
 	<div class="background-blur"></div>
 	{@render children?.()}
 </div>

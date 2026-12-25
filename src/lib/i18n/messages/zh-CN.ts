@@ -80,6 +80,7 @@ export const zhCN: Messages = {
 	},
 	common: {
 		siteName: '古董局中局',
+		shortName: '古董局中局',
 		close: '关闭',
 		confirm: '确认',
 		cancel: '取消',
@@ -103,7 +104,7 @@ export const zhCN: Messages = {
 		rank: (rank: number) => `第 ${rank} 名`,
 		playerCount: (count: number) => `${count} 位玩家`,
 		votes: (votes: number) => `${votes} 票`,
-		voteUnit: '票',
+		voteUnit: () => '票',
 		chips: (chips: number) => `${chips} 枚`,
 		notSelected: '未入选'
 	},
@@ -822,9 +823,9 @@ export const zhCN: Messages = {
 		rankedPlayers: '上榜玩家',
 		completedGames: '完成对局',
 		mostWins: '本榜最高胜场',
-		playerUnit: '位',
-		gameUnit: '场',
-		winUnit: '胜',
+		playerUnit: () => '位',
+		gameUnit: () => '场',
+		winUnit: () => '胜',
 		scope: '统计范围',
 		allTime: '历来累计',
 		rankingsEyebrow: '胜场见真章',
@@ -893,7 +894,7 @@ export const zhCN: Messages = {
 		games: (count: number) => `${count} 场`,
 		totalWins: '累计胜场',
 		wins: (count: number) => `${count} 胜`,
-		winUnit: '胜',
+		winUnit: () => '胜',
 		campsEyebrow: '红黑双方',
 		campWins: '阵营胜场',
 		appearances: '出场次数',
@@ -905,6 +906,14 @@ export const zhCN: Messages = {
 		records: '对局记录',
 		points: (score: number) => `${score} 分`,
 		unknownDate: '未知',
+		dateTime: (date) =>
+			date.toLocaleDateString('zh-CN', {
+				year: 'numeric',
+				month: '2-digit',
+				day: '2-digit',
+				hour: '2-digit',
+				minute: '2-digit'
+			}),
 		noGames: '尚无完成的游戏记录'
 	},
 	editProfile: {

@@ -34,6 +34,6 @@ describe('LanguageSwitcher', () => {
 
 		expect(width).toBeGreaterThanOrEqual(44);
 		expect(height).toBeGreaterThanOrEqual(44);
-		expect(options).toEqual(['繁體中文', '简体中文']);
+		expect(options).toEqual(['繁體中文', '简体中文', 'English']);
 	});
 });

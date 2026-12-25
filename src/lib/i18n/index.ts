@@ -2,12 +2,14 @@ import { getContext, setContext } from 'svelte';
 import { readable, toStore, type Readable } from 'svelte/store';
 
 import { DEFAULT_LOCALE, type Locale } from './locale';
+import { en } from './messages/en';
 import { zhCN } from './messages/zh-CN';
 import { zhTW, type Messages } from './messages/zh-TW';
 
 const dictionaries: Record<Locale, Messages> = {
 	'zh-TW': zhTW,
-	'zh-CN': zhCN
+	'zh-CN': zhCN,
+	en
 };
 
 /** 直接取得指定語言的字典，供提供語言的根 layout 使用；其他元件使用 `useI18n`。 */

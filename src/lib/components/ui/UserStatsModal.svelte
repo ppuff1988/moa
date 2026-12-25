@@ -104,18 +104,6 @@
 		}
 	}
 
-	function formatDate(dateString: string | null, unknown: string): string {
-		if (!dateString) return unknown;
-		const date = new Date(dateString);
-		return date.toLocaleDateString('zh-TW', {
-			year: 'numeric',
-			month: '2-digit',
-			day: '2-digit',
-			hour: '2-digit',
-			minute: '2-digit'
-		});
-	}
-
 	function handleBackdropClick(event: MouseEvent) {
 		if (event.target === event.currentTarget) {
 			onClose();
@@ -219,7 +207,9 @@
 										<small>{$t.finalResult.redSide}</small>
 										<h4>{$t.common.camps.good}</h4>
 									</div>
-									<strong>{stats.xuYuanWins}<span>{$t.userStats.winUnit}</span></strong>
+									<strong
+										>{stats.xuYuanWins}<span>{$t.userStats.winUnit(stats.xuYuanWins)}</span></strong
+									>
 								</article>
 								<article class="camp-item" data-faction-color="black">
 									<span class="camp-emblem" aria-hidden="true">😈</span>
@@ -227,7 +217,11 @@
 										<small>{$t.finalResult.blackSide}</small>
 										<h4>{$t.common.camps.bad}</h4>
 									</div>
-									<strong>{stats.laoChaoFengWins}<span>{$t.userStats.winUnit}</span></strong>
+									<strong
+										>{stats.laoChaoFengWins}<span
+											>{$t.userStats.winUnit(stats.laoChaoFengWins)}</span
+										></strong
+									>
 								</article>
 							</div>
 						</section>
@@ -294,7 +288,9 @@
 												</div>
 											</div>
 											<time class="game-date" datetime={game.finishedAt || undefined}
-												>{formatDate(game.finishedAt, $t.userStats.unknownDate)}</time
+												>{game.finishedAt
+													? $t.userStats.dateTime(new Date(game.finishedAt))
+													: $t.userStats.unknownDate}</time
 											>
 										</li>
 									{/each}

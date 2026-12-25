@@ -983,4 +983,13 @@
 			justify-content: center;
 		}
 	}
+
+	/* 英文說明較長：空間不足時，狀態移到下一行 */
+	.skill-info:lang(en) {
+		flex-basis: 10rem;
+	}
+
+	.skill-status:lang(en) {
+		margin-left: auto;
+	}
 </style>

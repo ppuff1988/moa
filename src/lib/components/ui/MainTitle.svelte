@@ -58,4 +58,17 @@
 			font-size: 1rem;
 		}
 	}
+
+	/* 英文較長，縮小字距並平均換行 */
+	.main-title:lang(en) {
+		letter-spacing: 0.02em;
+		line-height: 1.25;
+		text-wrap: balance;
+	}
+
+	@media (max-width: 768px) {
+		.main-title:lang(en) {
+			font-size: 2.4rem;
+		}
+	}
 </style>

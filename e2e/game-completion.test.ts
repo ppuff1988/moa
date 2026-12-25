@@ -293,8 +293,8 @@ test('8 人遊戲完成三輪、鑑人並向所有玩家顯示最終結果', asy
 			await allocation.fill('3');
 			if (round === 1) {
 				// 籌碼尚未提交時切換語言：已填的數量保留
-				await switchLanguage(notebookPage, '简体中文');
-				await expect(notebookPage.getByRole('button', { name: '提交投票结果' })).toBeVisible();
+				await switchLanguage(notebookPage, 'English');
+				await expect(notebookPage.getByRole('button', { name: 'Submit result' })).toBeVisible();
 				await expect(allocation).toHaveValue('3');
 				await switchLanguage(notebookPage, '繁體中文');
 				await expect(allocation).toHaveValue('3');
