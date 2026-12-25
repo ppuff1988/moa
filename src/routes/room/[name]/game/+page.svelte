@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
+	import { useI18n } from '$lib/i18n';
+	import type { Messages } from '$lib/i18n/messages/zh-TW';
 	import { GameService } from '$lib/services/gameService';
 	import { createGameState } from '$lib/stores/gameState';
 	import { addNotification, currentGameStatus } from '$lib/stores/notifications';
@@ -29,6 +31,8 @@
 	import VotingResultPanel from '$lib/components/ui/VotingResultPanel.svelte';
 
 	import type { ActionedPlayer, Player, PublishedVotingResult, User } from '$lib/types/game';
+
+	const t = useI18n();
 
 	// Game state
 	const gameState = createGameState();
@@ -143,7 +147,7 @@
 				gamePhase.set('skill');
 			} else {
 				gamePhase.set('assign-next');
-				addNotification('請指派下一位玩家', 'info', 3000);
+				addNotification((m) => m.game.assignNext, 'info', 3000);
 			}
 		}
 	});
@@ -491,14 +495,14 @@
 		// 鑑定次數用完後，根據其他技能使用情況決定階段
 		if (hasUsedSkills) {
 			gamePhase.set('assign-next');
-			addNotification('請指派下一位玩家', 'info', 3000);
+			addNotification((m) => m.game.assignNext, 'info', 3000);
 		} else if (identifyActions.length > 0) {
 			// 已完成鑑定但沒有其他技能使用記錄
 			if ($hasActualSkills) {
 				gamePhase.set('skill');
 			} else {
 				gamePhase.set('assign-next');
-				addNotification('請指派下一位玩家', 'info', 3000);
+				addNotification((m) => m.game.assignNext, 'info', 3000);
 			}
 		} else if ($skillActions.checkArtifact === 0) {
 			// 沒有鑑定能力，直接進入技能階段
@@ -511,18 +515,18 @@
 	function openIdentifyConfirm(beastId: number) {
 		if (!isMyTurn || $gamePhase !== 'identification') return;
 		if (!$skillActions || $skillActions.checkArtifact === 0) {
-			addNotification('你的角色無法鑑定獸首', 'error');
+			addNotification((m) => m.artifacts.roleCannotIdentify, 'error');
 			return;
 		}
 
 		if ($usedSkills.checkArtifact >= $skillActions.checkArtifact) {
-			addNotification('你已經用完所有鑑定次數', 'warning');
+			addNotification((m) => m.game.noIdentificationsLeft, 'warning');
 			return;
 		}
 
 		const beast = $beastHeads.find((b) => b.id === beastId);
 		if (!beast || $blockedArtifacts.includes(beastId)) {
-			addNotification('此獸首無法鑑定', 'error');
+			addNotification((m) => m.game.artifactUnavailable, 'error');
 			return;
 		}
 
@@ -577,7 +581,11 @@
 				]);
 
 				addNotification(
-					`你鑑定了${beast.animal}首，結果：${data.result.isGenuine ? '真品' : '贗品'}`,
+					(m) =>
+						m.game.identified(
+							m.common.artifactName(beast.animal),
+							data.result.isGenuine ? m.common.genuine : m.common.fake
+						),
 					data.result.isGenuine ? 'success' : 'info',
 					4000
 				);
@@ -592,11 +600,8 @@
 						}
 					}, 1500);
 				} else if ($skillActions) {
-					addNotification(
-						`你還可以再鑑定 ${$skillActions.checkArtifact - $usedSkills.checkArtifact} 次`,
-						'info',
-						3000
-					);
+					const remaining = $skillActions.checkArtifact - $usedSkills.checkArtifact;
+					addNotification((m) => m.game.identificationsLeft(remaining), 'info', 3000);
 				}
 			} else {
 				failedIdentifications.update((list) => [...list, beastId]);
@@ -615,7 +620,11 @@
 					}
 				]);
 
-				addNotification(`${beast.animal}首無法鑑定`, 'warning', 3000);
+				addNotification(
+					(m) => m.game.unableToIdentify(m.common.artifactName(beast.animal)),
+					'warning',
+					3000
+				);
 
 				if ($skillActions && $usedSkills.checkArtifact >= $skillActions.checkArtifact) {
 					setTimeout(() => {
@@ -627,16 +636,13 @@
 						}
 					}, 1500);
 				} else if ($skillActions) {
-					addNotification(
-						`你還可以再鑑定 ${$skillActions.checkArtifact - $usedSkills.checkArtifact} 次`,
-						'info',
-						3000
-					);
+					const remaining = $skillActions.checkArtifact - $usedSkills.checkArtifact;
+					addNotification((m) => m.game.identificationsLeft(remaining), 'info', 3000);
 				}
 			}
 		} catch (error) {
 			console.error('鑑定獸首錯誤:', error);
-			addNotification('鑑定獸首失敗，請檢查網路連接', 'error');
+			addNotification((m) => m.game.identifyNetworkError, 'error');
 		} finally {
 			showIdentifyConfirmModal = false;
 			pendingIdentifyBeastId = null;
@@ -668,7 +674,7 @@
 
 					if (!hasOtherSkills) {
 						gamePhase.set('assign-next');
-						addNotification('請指派下一位玩家', 'info', 3000);
+						addNotification((m) => m.game.assignNext, 'info', 3000);
 					}
 				}
 			}, delayMs);
@@ -682,7 +688,7 @@
 
 	async function checkPlayer(playerId: number | string) {
 		if (!$remainingSkills || $remainingSkills.checkPeople <= 0) {
-			addNotification('你沒有剩餘的鑑人次數', 'error');
+			addNotification((m) => m.game.noPlayerChecksLeft, 'error');
 			return;
 		}
 
@@ -692,7 +698,7 @@
 		const alreadyIdentified = $identifiedPlayers.find((ip) => ip.playerId === playerId);
 		if (alreadyIdentified) {
 			addNotification(
-				`你已經鑑定過 ${targetPlayer.nickname}，陣營：${alreadyIdentified.camp}`,
+				(m) => m.game.alreadyIdentified(targetPlayer.nickname, alreadyIdentified.camp),
 				'info',
 				4000
 			);
@@ -726,14 +732,14 @@
 					}
 				]);
 
-				const campText =
+				const campText = (m: Messages): string =>
 					data.result.camp === 'good'
-						? '許愿陣營'
+						? m.common.camps.good
 						: data.result.camp === 'bad'
-							? '老朝奉陣營'
+							? m.common.camps.bad
 							: data.result.camp;
 				addNotification(
-					`你鑑定了 ${targetPlayer.nickname}，陣營：${campText}`,
+					(m) => m.game.identifiedPlayer(targetPlayer.nickname, campText(m)),
 					data.result.camp === 'good' ? 'success' : 'warning',
 					5000
 				);
@@ -743,7 +749,11 @@
 				handlePostIdentifyTransition(hasRemainingCheckPeople, 3000);
 			} else if (data.blocked) {
 				usedSkills.update((s) => ({ ...s, checkPeople: s.checkPeople + 1 }));
-				addNotification(data.message || '無法鑑定此玩家', 'warning', 3000);
+				addNotification(
+					data.message || ((m: Messages) => m.game.playerUnavailable),
+					'warning',
+					3000
+				);
 
 				performedActions.update((list) => [
 					...list,
@@ -761,17 +771,17 @@
 				const hasRemainingCheckPeople = $remainingSkills && $remainingSkills.checkPeople > 0;
 				handlePostIdentifyTransition(hasRemainingCheckPeople, 2000);
 			} else {
-				addNotification(data.message || '鑑定失敗', 'error');
+				addNotification(data.message || ((m: Messages) => m.game.identifyPlayerFailed), 'error');
 			}
 		} catch (error) {
 			console.error('鑑定玩家錯誤:', error);
-			addNotification('鑑定玩家失敗，請檢查網路連接', 'error');
+			addNotification((m) => m.game.identifyPlayerNetworkError, 'error');
 		}
 	}
 
 	async function blockArtifact(beastId: number) {
 		if (!$remainingSkills || $remainingSkills.block <= 0) {
-			addNotification('你沒有剩餘的封鎖次數', 'error');
+			addNotification((m) => m.game.noBlocksLeft, 'error');
 			return;
 		}
 
@@ -784,7 +794,10 @@
 			if (ok) {
 				blockedArtifacts.update((list) => [...list, beastId]);
 				usedSkills.update((s) => ({ ...s, block: s.block + 1 }));
-				addNotification(data.message || `成功封鎖 ${beast.animal}首`, 'success');
+				addNotification(
+					data.message || ((m: Messages) => m.game.blocked(m.common.artifactName(beast.animal))),
+					'success'
+				);
 
 				performedActions.update((list) => [
 					...list,
@@ -796,17 +809,17 @@
 
 				await fetchArtifacts();
 			} else {
-				addNotification(data.message || '封鎖獸首失敗', 'error');
+				addNotification(data.message || ((m: Messages) => m.game.blockFailed), 'error');
 			}
 		} catch (error) {
 			console.error('封鎖獸首錯誤:', error);
-			addNotification('封鎖獸首失敗，請檢查網路連接', 'error');
+			addNotification((m) => m.game.blockNetworkError, 'error');
 		}
 	}
 
 	async function attackPlayer(playerId: number | string) {
 		if (!$remainingSkills || $remainingSkills.attack <= 0) {
-			addNotification('你沒有剩餘的攻擊次數', 'error');
+			addNotification((m) => m.game.noAttacksLeft, 'error');
 			return;
 		}
 
@@ -818,7 +831,10 @@
 
 			if (ok) {
 				usedSkills.update((s) => ({ ...s, attack: s.attack + 1 }));
-				addNotification(data.message || `成功攻擊 ${targetPlayer.nickname}`, 'success');
+				addNotification(
+					data.message || ((m: Messages) => m.game.attacked(targetPlayer.nickname)),
+					'success'
+				);
 
 				performedActions.update((list) => [
 					...list,
@@ -832,17 +848,17 @@
 					}
 				]);
 			} else {
-				addNotification(data.message || '攻擊失敗', 'error');
+				addNotification(data.message || ((m: Messages) => m.game.attackFailed), 'error');
 			}
 		} catch (error) {
 			console.error('攻擊玩家錯誤:', error);
-			addNotification('攻擊玩家失敗，請檢查網路連接', 'error');
+			addNotification((m) => m.game.attackNetworkError, 'error');
 		}
 	}
 
 	async function swapArtifact() {
 		if (!$remainingSkills || $remainingSkills.swap <= 0) {
-			addNotification('你沒有剩餘的交換次數', 'error');
+			addNotification((m) => m.game.noSwapsLeft, 'error');
 			return;
 		}
 
@@ -851,7 +867,7 @@
 
 			if (ok) {
 				usedSkills.update((s) => ({ ...s, swap: s.swap + 1 }));
-				addNotification(data.message || '交換真偽成功', 'success');
+				addNotification(data.message || ((m: Messages) => m.game.swapped), 'success');
 
 				performedActions.update((list) => [
 					...list,
@@ -861,11 +877,11 @@
 					}
 				]);
 			} else {
-				addNotification(data.message || '交換真偽失敗', 'error');
+				addNotification(data.message || ((m: Messages) => m.game.swapFailed), 'error');
 			}
 		} catch (error) {
 			console.error('交換真偽錯誤:', error);
-			addNotification('交換真偽失敗，請檢查網路連接', 'error');
+			addNotification((m) => m.game.swapNetworkError, 'error');
 		}
 	}
 
@@ -885,15 +901,15 @@
 			const { ok, data } = await gameService.assignNextPlayer(Number(playerId));
 
 			if (ok) {
-				addNotification(`你指派了 ${nextPlayer.nickname} 作為下一位玩家`, 'success');
+				addNotification((m) => m.game.assigned(nextPlayer.nickname), 'success');
 				gameState.resetSkillsForNewTurn();
 				await updatePlayersAndRound();
 			} else {
-				addNotification(data.message || '指派下一位玩家失敗', 'error');
+				addNotification(data.message || ((m: Messages) => m.game.assignFailed), 'error');
 			}
 		} catch (error) {
 			console.error('指派下一位玩家錯誤:', error);
-			addNotification('指派下一位玩家失敗，請檢查網路連接', 'error');
+			addNotification((m) => m.game.assignNetworkError, 'error');
 		}
 	}
 
@@ -902,15 +918,15 @@
 			const { ok, data } = await gameService.startDiscussion();
 
 			if (ok) {
-				addNotification('已進入討論階段', 'success');
+				addNotification((m) => m.game.discussionStarted, 'success');
 				roundPhase.set('discussion');
 				await fetchRoundStatus();
 			} else {
-				addNotification(data.message || '進入討論階段失敗', 'error');
+				addNotification(data.message || ((m: Messages) => m.game.discussionFailed), 'error');
 			}
 		} catch (error) {
 			console.error('進入討論階段錯誤:', error);
-			addNotification('進入討論階段失敗，請檢查網路連接', 'error');
+			addNotification((m) => m.game.discussionNetworkError, 'error');
 		}
 	}
 
@@ -919,14 +935,14 @@
 			const { ok, data } = await gameService.startVoting();
 
 			if (ok) {
-				addNotification('投票階段已開始', 'success');
+				addNotification((m) => m.game.votingStarted, 'success');
 				roundPhase.set('voting');
 			} else {
-				addNotification(data.message || '開始投票失敗', 'error');
+				addNotification(data.message || ((m: Messages) => m.game.votingFailed), 'error');
 			}
 		} catch (error) {
 			console.error('開始投票錯誤:', error);
-			addNotification('開始投票失敗，請檢查網路連接', 'error');
+			addNotification((m) => m.game.votingNetworkError, 'error');
 		}
 	}
 
@@ -972,7 +988,7 @@
 						finalResult.set(finalResultData);
 						roundPhase.set('finished');
 						isGameFinished.set(true);
-						addNotification(`遊戲已結束！${finalResultData.winner}獲勝！`, 'info', 5000);
+						addNotification((m) => m.game.alreadyFinished(finalResultData.winner), 'info', 5000);
 					}
 				} else {
 					// 遊戲進行中，正常載入遊戲資料
@@ -1014,7 +1030,11 @@
 							if (finalResultData && finalResultData.success) {
 								finalResult.set(finalResultData);
 								isGameFinished.set(true);
-								addNotification(`遊戲已結束！${finalResultData.winner}獲勝！`, 'info', 3000);
+								addNotification(
+									(m) => m.game.alreadyFinished(finalResultData.winner),
+									'info',
+									3000
+								);
 							}
 						}
 
@@ -1048,7 +1068,7 @@
 					// Listen for voting-completed event
 					socket.on('voting-completed', async (data) => {
 						console.log('[voting-completed] 收到投票完成事件:', data);
-						addNotification('投票結果已公布', 'info', 3000);
+						addNotification((m) => m.game.resultPublished, 'info', 3000);
 
 						if (data.votingResult) {
 							applyPublishedVotingResult(data.votingResult);
@@ -1063,7 +1083,7 @@
 
 					// Listen for round-started event
 					socket.on('round-started', async (data) => {
-						addNotification(`第 ${data.round} 回合已開始`, 'success', 3000);
+						addNotification((m) => m.game.roundStarted(data.round), 'success', 3000);
 
 						// Update current round
 						if (data.round) {
@@ -1119,7 +1139,11 @@
 
 					// Listen for enter-identification-phase event
 					socket.on('enter-identification-phase', async (data) => {
-						addNotification(data.message || '進入鑑人階段', 'info', 4000);
+						addNotification(
+							data.message || ((m: Messages) => m.game.identificationStarted),
+							'info',
+							4000
+						);
 
 						// Update phase
 						roundPhase.set('identification');
@@ -1130,7 +1154,7 @@
 
 					// Listen for identification-completed event
 					socket.on('identification-completed', async (data) => {
-						addNotification(`遊戲結束！${data.winner}獲勝！`, 'success', 5000);
+						addNotification((m) => m.game.finished(data.winner), 'success', 5000);
 
 						// Update final result
 						finalResult.set(data);
@@ -1143,7 +1167,7 @@
 
 					// Listen for game-finished event
 					socket.on('game-finished', async (data) => {
-						addNotification(`遊戲結束！${data.winner}獲勝！`, 'success', 5000);
+						addNotification((m) => m.game.finished(data.winner), 'success', 5000);
 
 						// Update final result
 						finalResult.set(data);
@@ -1164,8 +1188,8 @@
 					// 移除 fetchArtifacts() - 獸首資料只在特定事件時更新，不需要輪詢
 				}, 3000);
 			} else {
-				const error = await roomResponse.json().catch(() => ({ message: '載入房間失敗' }));
-				addNotification(error.message || '載入房間失敗', 'error');
+				const error = await roomResponse.json().catch(() => ({ message: '' }));
+				addNotification(error.message || ((m: Messages) => m.game.roomLoadFailed), 'error');
 				setTimeout(() => {
 					window.location.href = '/';
 				}, 2000);
@@ -1173,7 +1197,7 @@
 			}
 		} catch (error) {
 			console.error('載入遊戲錯誤:', error);
-			addNotification('載入遊戲失敗，請檢查網路連接', 'error');
+			addNotification((m) => m.game.loadNetworkError, 'error');
 			setTimeout(() => {
 				window.location.href = '/';
 			}, 2000);
@@ -1212,7 +1236,7 @@
 				if (finalResultData && finalResultData.success) {
 					finalResult.set(finalResultData);
 					isGameFinished.set(true);
-					addNotification(`遊戲已結束！${finalResultData.winner}獲勝！`, 'info', 3000);
+					addNotification((m) => m.game.alreadyFinished(finalResultData.winner), 'info', 3000);
 				}
 			}
 
@@ -1236,7 +1260,7 @@
 {#if isLoading}
 	<div class="loading-container">
 		<div class="loading-spinner"></div>
-		<p>載入遊戲中...</p>
+		<p>{$t.game.loading}</p>
 	</div>
 {:else}
 	<div class="game-container">
@@ -1265,9 +1289,9 @@
 				<span class="left-room-status-icon" aria-hidden="true">○</span>
 				<span>
 					{#each leftRoomPlayers as player, index (player.id)}
-						{#if index > 0}、{/if}{player.nickname}
+						{#if index > 0}{$t.game.nameSeparator}{/if}{player.nickname}
 					{/each}
-					已離開房間，等待玩家重新加入
+					{$t.game.leftRoom}
 				</span>
 			</div>
 		{/if}
@@ -1300,9 +1324,11 @@
 					</div>
 					<p class="waiting-text">
 						{#if $currentActionPlayer}
-							等待 <span class="highlight-player">{$currentActionPlayer.nickname}</span> 行動中...
+							{$t.game.waitingForPlayer.before}
+							<span class="highlight-player">{$currentActionPlayer.nickname}</span>
+							{$t.game.waitingForPlayer.after}
 						{:else}
-							等待其他玩家行動中...
+							{$t.game.waitingForOthers}
 						{/if}
 					</p>
 				</div>
@@ -1365,10 +1391,10 @@
 					{#if $isHost}
 						<div class="discussion-host-actions">
 							<button class="start-voting-btn" onclick={startVoting}>
-								<span>開始投票</span><span class="voting-arrow">→</span>
+								<span>{$t.game.startVoting}</span><span class="voting-arrow">→</span>
 							</button>
 						</div>
-					{:else}<p class="skills-description">討論完畢後，由房主開始投票。</p>{/if}
+					{:else}<p class="skills-description">{$t.game.waitForHost}</p>{/if}
 				{:else if $roundPhase === 'voting'}
 					<div class="action-area">
 						<div class="action-content">
@@ -1425,7 +1451,7 @@
 							{:else}
 								<div class="loading-result">
 									<div class="loading-spinner"></div>
-									<p>載入最終結果中...</p>
+									<p>{$t.game.loadingResult}</p>
 								</div>
 							{/if}
 						</div>
@@ -1478,22 +1504,26 @@
 	/>
 	<ConfirmModal
 		isOpen={showIdentifyConfirmModal}
-		title="確認鑑定"
+		title={$t.game.confirmIdentifyTitle}
 		message={pendingIdentifyBeastId !== null
-			? `確定要鑑定 ${$beastHeads.find((b) => b.id === pendingIdentifyBeastId)?.animal}首 嗎？`
-			: '確定要鑑定此獸首嗎？'}
-		confirmText="確認"
-		cancelText="取消"
+			? $t.game.confirmIdentify(
+					$t.common.artifactName(
+						$beastHeads.find((b) => b.id === pendingIdentifyBeastId)?.animal ?? ''
+					)
+				)
+			: $t.game.confirmIdentifyFallback}
+		confirmText={$t.common.confirm}
+		cancelText={$t.common.cancel}
 		isProcessing={isIdentifying}
 		onConfirm={confirmIdentifyBeastHead}
 		onCancel={closeIdentifyConfirmModal}
 	/>
 	<ConfirmModal
 		isOpen={showStaleDataModal}
-		title="數據已過期"
-		message="獸首數據還停留在上一回合，請重新整理頁面以獲取最新數據。"
-		confirmText="重新整理"
-		cancelText="取消"
+		title={$t.game.staleTitle}
+		message={$t.game.staleMessage}
+		confirmText={$t.game.reload}
+		cancelText={$t.common.cancel}
 		onConfirm={handleRefreshPage}
 		onCancel={() => {
 			showStaleDataModal = false;
