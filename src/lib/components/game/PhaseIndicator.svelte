@@ -1,23 +1,27 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
+	import type { Messages } from '$lib/i18n/messages/zh-TW';
 	import type { GamePhase } from '$lib/types/game';
+
+	const t = useI18n();
 
 	export let isMyTurn: boolean;
 	export let gamePhase: GamePhase;
 
-	function getPhaseTitle(phase: GamePhase): string {
+	function getPhaseTitle(phase: GamePhase, messages: Messages['actionPhase']): string {
 		switch (phase) {
 			case 'identification':
-				return '階段一：鑑定獸首';
+				return messages.identificationTitle;
 			case 'skill':
-				return '階段二：使用技能';
+				return messages.skillTitle;
 			case 'assign-next':
-				return '階段三：指派玩家';
+				return messages.assignTitle;
 			default:
 				return '';
 		}
 	}
 
-	$: currentPhaseTitle = getPhaseTitle(gamePhase);
+	$: currentPhaseTitle = getPhaseTitle(gamePhase, $t.actionPhase);
 	$: phaseNumber = gamePhase === 'identification' ? 1 : gamePhase === 'skill' ? 2 : 3;
 </script>
 
@@ -32,15 +36,15 @@
 				class:active={gamePhase === 'identification'}
 				class:completed={phaseNumber > 1}
 			>
-				<span class="step-label">鑑定</span>
+				<span class="step-label">{$t.actionPhase.identificationStep}</span>
 			</div>
 			<div class="step-arrow" class:active={phaseNumber >= 2}>→</div>
 			<div class="step" class:active={gamePhase === 'skill'} class:completed={phaseNumber > 2}>
-				<span class="step-label">技能</span>
+				<span class="step-label">{$t.actionPhase.skillStep}</span>
 			</div>
 			<div class="step-arrow" class:active={phaseNumber >= 3}>→</div>
 			<div class="step" class:active={gamePhase === 'assign-next'}>
-				<span class="step-label">指派</span>
+				<span class="step-label">{$t.actionPhase.assignStep}</span>
 			</div>
 		</div>
 	</div>

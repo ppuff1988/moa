@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
 	import type {
 		Player,
 		SkillActions,
@@ -6,6 +7,8 @@
 		UsedSkills,
 		BeastHead
 	} from '$lib/types/game';
+
+	const t = useI18n();
 
 	export let players: Player[];
 	export let currentUser: { nickname: string } | null;
@@ -47,18 +50,18 @@
 							</svg>
 						</div>
 						<div class="skill-info">
-							<h3 class="skill-title">鑑定玩家</h3>
-							<p class="skill-desc">查看一位玩家的陣營身份</p>
+							<h3 class="skill-title">{$t.skill.identifyPlayer}</h3>
+							<p class="skill-desc">{$t.skill.identifyPlayerDescription}</p>
 						</div>
 						{#if usedSkills.checkPeople > 0}
 							<div class="skill-status completed">
 								<span class="status-icon">✓</span>
-								<span class="status-text">已完成</span>
+								<span class="status-text">{$t.skill.completed}</span>
 							</div>
 						{:else if remainingSkills && remainingSkills.checkPeople > 0}
 							<div class="skill-status active">
 								<span class="status-icon">⚡</span>
-								<span class="status-text">可使用</span>
+								<span class="status-text">{$t.skill.available}</span>
 							</div>
 						{/if}
 					</div>
@@ -68,7 +71,7 @@
 							<div class="action-section">
 								<div class="section-title">
 									<span class="title-icon">👥</span>
-									<span>選擇目標玩家</span>
+									<span>{$t.skill.chooseTarget}</span>
 								</div>
 								<div class="player-selection-grid">
 									{#each players as player (player.id)}
@@ -88,7 +91,9 @@
 														class:good={identified.camp === 'good'}
 														class:bad={identified.camp === 'bad'}
 													>
-														{identified.camp === 'good' ? '✓ 好人' : '✗ 壞人'}
+														{identified.camp === 'good'
+															? `✓ ${$t.skill.good}`
+															: `✗ ${$t.skill.bad}`}
 													</span>
 												</div>
 											{:else}
@@ -109,7 +114,7 @@
 							<div class="result-section">
 								<div class="section-title">
 									<span class="title-icon">📋</span>
-									<span>鑑定結果</span>
+									<span>{$t.skill.identifyResults}</span>
 								</div>
 								<div class="player-selection-grid">
 									{#each identifiedPlayers as identified (identified.playerId)}
@@ -124,7 +129,7 @@
 													class:good={identified.camp === 'good'}
 													class:bad={identified.camp === 'bad'}
 												>
-													{identified.camp === 'good' ? '✓ 好人' : '✗ 壞人'}
+													{identified.camp === 'good' ? `✓ ${$t.skill.good}` : `✗ ${$t.skill.bad}`}
 												</span>
 											</div>
 										{/if}
@@ -134,7 +139,7 @@
 						{:else}
 							<div class="empty-state">
 								<span class="empty-icon">✓</span>
-								<p>本回合技能已使用</p>
+								<p>{$t.skill.usedThisRound}</p>
 							</div>
 						{/if}
 					</div>
@@ -162,18 +167,18 @@
 							</svg>
 						</div>
 						<div class="skill-info">
-							<h3 class="skill-title">封鎖獸首</h3>
-							<p class="skill-desc">阻止其他玩家獲取特定獸首</p>
+							<h3 class="skill-title">{$t.skill.block}</h3>
+							<p class="skill-desc">{$t.skill.blockDescription}</p>
 						</div>
 						{#if usedSkills.block > 0}
 							<div class="skill-status completed">
 								<span class="status-icon">✓</span>
-								<span class="status-text">已完成</span>
+								<span class="status-text">{$t.skill.completed}</span>
 							</div>
 						{:else if remainingSkills && remainingSkills.block > 0}
 							<div class="skill-status active">
 								<span class="status-icon">⚡</span>
-								<span class="status-text">可使用</span>
+								<span class="status-text">{$t.skill.available}</span>
 							</div>
 						{/if}
 					</div>
@@ -183,9 +188,9 @@
 							<div class="action-section">
 								<div class="section-title">
 									<span class="title-icon">🎯</span>
-									<span>選擇要封鎖的獸首</span>
+									<span>{$t.skill.chooseArtifactToBlock}</span>
 								</div>
-								<p class="hint-text">請點擊上方的獸首圖示進行選擇</p>
+								<p class="hint-text">{$t.skill.blockHint}</p>
 								<button
 									class="action-button primary"
 									disabled={selectedBeastHead === null}
@@ -198,17 +203,23 @@
 									{#if selectedBeastHead !== null}
 										{@const selectedBeast = beastHeads.find((b) => b.id === selectedBeastHead)}
 										<span class="button-icon">🔒</span>
-										<span>確認封鎖{selectedBeast?.animal || '獸'}首</span>
+										<span
+											>{$t.skill.confirmBlock(
+												selectedBeast?.animal
+													? $t.common.artifactName(selectedBeast.animal)
+													: $t.common.artifact
+											)}</span
+										>
 									{:else}
 										<span class="button-icon">⚠️</span>
-										<span>請先選擇獸首</span>
+										<span>{$t.skill.selectArtifactFirst}</span>
 									{/if}
 								</button>
 							</div>
 						{:else}
 							<div class="empty-state">
 								<span class="empty-icon">✓</span>
-								<p>本回合技能已使用</p>
+								<p>{$t.skill.usedThisRound}</p>
 							</div>
 						{/if}
 					</div>
@@ -237,18 +248,18 @@
 							</svg>
 						</div>
 						<div class="skill-info">
-							<h3 class="skill-title">偷襲玩家</h3>
-							<p class="skill-desc">使目標玩家下回合無法行動</p>
+							<h3 class="skill-title">{$t.skill.attack}</h3>
+							<p class="skill-desc">{$t.skill.attackDescription}</p>
 						</div>
 						{#if usedSkills.attack > 0}
 							<div class="skill-status completed">
 								<span class="status-icon">✓</span>
-								<span class="status-text">已完成</span>
+								<span class="status-text">{$t.skill.completed}</span>
 							</div>
 						{:else if remainingSkills && remainingSkills.attack > 0}
 							<div class="skill-status active">
 								<span class="status-icon">⚡</span>
-								<span class="status-text">可使用</span>
+								<span class="status-text">{$t.skill.available}</span>
 							</div>
 						{/if}
 					</div>
@@ -258,7 +269,7 @@
 							<div class="action-section">
 								<div class="section-title">
 									<span class="title-icon">🎯</span>
-									<span>選擇偷襲目標</span>
+									<span>{$t.skill.chooseAttackTarget}</span>
 								</div>
 								<div class="player-selection-grid">
 									{#each attackablePlayers as player (player.id)}
@@ -276,7 +287,7 @@
 						{:else}
 							<div class="empty-state">
 								<span class="empty-icon">✓</span>
-								<p>本回合技能已使用</p>
+								<p>{$t.skill.usedThisRound}</p>
 							</div>
 						{/if}
 					</div>
@@ -307,18 +318,18 @@
 							</svg>
 						</div>
 						<div class="skill-info">
-							<h3 class="skill-title">交換真偽</h3>
-							<p class="skill-desc">交換兩個獸首的真偽屬性</p>
+							<h3 class="skill-title">{$t.skill.swap}</h3>
+							<p class="skill-desc">{$t.skill.swapDescription}</p>
 						</div>
 						{#if usedSkills.swap > 0}
 							<div class="skill-status completed">
 								<span class="status-icon">✓</span>
-								<span class="status-text">已完成</span>
+								<span class="status-text">{$t.skill.completed}</span>
 							</div>
 						{:else if remainingSkills && remainingSkills.swap > 0}
 							<div class="skill-status active">
 								<span class="status-icon">⚡</span>
-								<span class="status-text">可使用</span>
+								<span class="status-text">{$t.skill.available}</span>
 							</div>
 						{/if}
 					</div>
@@ -326,16 +337,16 @@
 					<div class="skill-card-body">
 						{#if remainingSkills && remainingSkills.swap > 0}
 							<div class="action-section centered">
-								<p class="hint-text">點擊按鈕交換兩個隨機獸首的真偽屬性</p>
+								<p class="hint-text">{$t.skill.swapHint}</p>
 								<button class="action-button primary swap" on:click={onSwapArtifact}>
 									<span class="button-icon">🔄</span>
-									<span>執行交換技能</span>
+									<span>{$t.skill.performSwap}</span>
 								</button>
 							</div>
 						{:else}
 							<div class="empty-state">
 								<span class="empty-icon">✓</span>
-								<p>本回合技能已使用</p>
+								<p>{$t.skill.usedThisRound}</p>
 							</div>
 						{/if}
 					</div>
@@ -346,14 +357,14 @@
 		<!-- 完成按鈕 -->
 		<div class="phase-footer">
 			<button class="finish-button" on:click={onFinish}>
-				<span>完成技能階段</span>
+				<span>{$t.skill.finish}</span>
 				<span class="finish-arrow">→</span>
 			</button>
 		</div>
 	{:else}
 		<div class="loading-container">
 			<div class="loading-spinner"></div>
-			<p class="loading-text">載入技能資訊中...</p>
+			<p class="loading-text">{$t.skill.loading}</p>
 		</div>
 	{/if}
 </div>

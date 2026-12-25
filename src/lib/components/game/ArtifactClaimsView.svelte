@@ -1,7 +1,10 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
 	import type { DiscussionData } from '$lib/types/discussion';
 	import type { NoteEntry } from '$lib/stores/discussionNotes';
-	import { claimLabels, zodiacImage } from '$lib/utils/discussion';
+	import { zodiacImage } from '$lib/utils/discussion';
+
+	const t = useI18n();
 	let { data, entries }: { data: DiscussionData; entries: Record<string, NoteEntry> } = $props();
 	const players = $derived(
 		[...data.players].sort((a, b) => (a.actionPosition ?? 99) - (b.actionPosition ?? 99))
@@ -12,8 +15,9 @@
 	{#each data.artifacts as artifact, index (artifact.id)}
 		<details open={index === 0}>
 			<summary
-				><img src={zodiacImage(artifact.animal)} alt="" />{artifact.animal}首<span>說法對照</span
-				></summary
+				><img src={zodiacImage(artifact.animal)} alt="" />{$t.common.artifactName(
+					artifact.animal
+				)}<span>{$t.discussion.claimComparison}</span></summary
 			>
 			<ul>
 				{#each players as player (player.playerId)}
@@ -22,22 +26,29 @@
 					<li>
 						<div>
 							<strong>{player.nickname}</strong><small
-								>{player.actionPosition ? `第 ${player.actionPosition} 位行動` : '尚未行動'} · 發言 {player.speakingPosition ??
-									'—'}</small
+								>{player.actionPosition
+									? $t.discussion.actionPosition(player.actionPosition)
+									: $t.discussion.notActed} · {$t.discussion.speakingPosition(
+									player.speakingPosition ?? '—'
+								)}</small
 							>
 						</div>
 						<span class:genuine={claim === 'genuine'} class:fake={claim === 'fake'}
 							>{note?.claimedAttacked
-								? '被攻擊・無法鑑定'
+								? $t.discussion.attackedUnable
 								: claim
-									? claimLabels[claim]
-									: '未記錄'}</span
+									? $t.discussion.claims[claim]
+									: $t.discussion.notRecorded}</span
 						>
 					</li>
 				{/each}
 			</ul>
 			<p>
-				我的鑑定：{data.myClaims[artifact.id] ? claimLabels[data.myClaims[artifact.id]] : '未鑑定'}
+				{$t.discussion.myIdentificationResult(
+					data.myClaims[artifact.id]
+						? $t.discussion.claims[data.myClaims[artifact.id]]
+						: $t.discussion.notIdentified
+				)}
 			</p>
 		</details>
 	{/each}

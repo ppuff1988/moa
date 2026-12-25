@@ -1,3 +1,4 @@
+import type { DisplayText } from '$lib/i18n/display-text';
 import { writable } from 'svelte/store';
 import type { DiscussionNote, NoteChange, NotePatch } from '$lib/types/discussion';
 import { applyNoteChange, emptyNote, parseNotePatch } from '$lib/utils/discussion';
@@ -5,7 +6,7 @@ import { applyNoteChange, emptyNote, parseNotePatch } from '$lib/utils/discussio
 export interface NoteEntry {
 	note: DiscussionNote;
 	status: 'saved' | 'saving' | 'error' | 'conflict';
-	message?: string;
+	message?: DisplayText;
 	cloud?: DiscussionNote;
 }
 type DraftStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -73,7 +74,7 @@ export function createDiscussionNotes(scope: string, save: Save, storage?: Draft
 			entries[key] = {
 				...entries[key],
 				status: 'error',
-				message: err instanceof Error ? err.message : '尚未同步，請重試'
+				message: err instanceof Error ? err.message : (m) => m.notes.notSyncedRetry
 			};
 		} finally {
 			running.delete(key);
@@ -108,7 +109,7 @@ export function createDiscussionNotes(scope: string, save: Save, storage?: Draft
 					note: changes.reduce(applyNoteChange, { ...note, version: draft.version }),
 					status: draft.version === note.version ? 'error' : 'conflict',
 					cloud: note,
-					message: '有尚未同步的草稿，請重試'
+					message: (m) => m.notes.unsyncedDraft
 				};
 			} catch {
 				try {

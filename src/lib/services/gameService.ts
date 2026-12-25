@@ -39,13 +39,13 @@ export class GameService {
 				const data = await clone.json();
 
 				if (response.status === 403 && data.message === '您不在此房間中') {
-					addNotification('您不在此房間中', 'error');
+					addNotification((m) => m.lobby.notInRoom, 'error');
 					await goto('/', { replaceState: true, invalidateAll: true });
 				} else if (response.status === 404 && data.message === '房間不存在') {
-					addNotification('房間不存在', 'error');
+					addNotification((m) => m.lobby.roomNotFound, 'error');
 					await goto('/', { replaceState: true, invalidateAll: true });
 				} else if (response.status === 401) {
-					addNotification('認證失敗，請重新登入', 'error');
+					addNotification((m) => m.lobby.authFailed, 'error');
 					await goto('/auth/login', { replaceState: true, invalidateAll: true });
 				}
 			} catch {

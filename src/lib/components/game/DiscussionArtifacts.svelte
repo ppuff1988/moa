@@ -1,22 +1,27 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
 	import type { DiscussionData } from '$lib/types/discussion';
-	import { claimLabels, zodiacImage } from '$lib/utils/discussion';
+	import { zodiacImage } from '$lib/utils/discussion';
+
+	const t = useI18n();
 	let { artifacts, myClaims }: Pick<DiscussionData, 'artifacts' | 'myClaims'> = $props();
 </script>
 
-<section class="round-artifacts" aria-label="本輪獸首・我的鑑定">
+<section class="round-artifacts" aria-label={$t.discussion.roundArtifactsLabel}>
 	<header>
-		<h3>本輪獸首</h3>
-		<span>我的鑑定</span>
+		<h3>{$t.discussion.roundArtifacts}</h3>
+		<span>{$t.discussion.myIdentification}</span>
 	</header>
 	<ul>
 		{#each artifacts as artifact (artifact.id)}
 			{@const claim = myClaims[artifact.id]}
-			{@const result = claim ? claimLabels[claim] : '未鑑定'}
-			<li aria-label={`${artifact.animal}首：${result}`}>
+			{@const result = claim ? $t.discussion.claims[claim] : $t.discussion.notIdentified}
+			<li
+				aria-label={$t.discussion.artifactResult($t.common.artifactName(artifact.animal), result)}
+			>
 				<div class="animal">
 					<img src={zodiacImage(artifact.animal)} alt="" /><span
-						>{artifact.animal}<span class="suffix">首</span></span
+						>{artifact.animal}<span class="suffix">{$t.discussion.artifactSuffix}</span></span
 					>
 				</div>
 				<span

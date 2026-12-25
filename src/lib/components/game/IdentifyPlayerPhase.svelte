@@ -1,7 +1,11 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
+	import type { Messages } from '$lib/i18n/messages/zh-TW';
 	import { addNotification } from '$lib/stores/notifications';
 	import { getSocket } from '$lib/utils/socket';
 	import { onDestroy, onMount } from 'svelte';
+
+	const t = useI18n();
 
 	interface Player {
 		id: number | string;
@@ -91,14 +95,14 @@
 				hasVoted = true;
 				votedCount = data.votedCount;
 				totalEligibleVoters = data.totalEligibleVoters;
-				addNotification('已提交鑑人投票', 'success');
+				addNotification((m) => m.identifyPhase.submitted, 'success');
 			} else {
 				const error = await response.json();
-				addNotification(error.message || '提交失敗', 'error');
+				addNotification(error.message || ((m: Messages) => m.identifyPhase.submitFailed), 'error');
 			}
 		} catch (error) {
 			console.error('提交鑑人投票錯誤:', error);
-			addNotification('提交失敗，請檢查網路連接', 'error');
+			addNotification((m) => m.identifyPhase.submitNetworkError, 'error');
 		}
 	};
 
@@ -119,12 +123,12 @@
 
 			if (!response.ok) {
 				const error = await response.json();
-				addNotification(error.message || '公布失敗', 'error');
+				addNotification(error.message || ((m: Messages) => m.identifyPhase.publishFailed), 'error');
 				isPublishing = false;
 			}
 		} catch (error) {
 			console.error('公布結果錯誤:', error);
-			addNotification('公布失敗，請檢查網路連接', 'error');
+			addNotification((m) => m.identifyPhase.publishNetworkError, 'error');
 			isPublishing = false;
 		}
 	};
@@ -155,7 +159,7 @@
 				}
 
 				addNotification(
-					`有玩家完成投票 (${data.votedCount}/${data.totalEligibleVoters})`,
+					(m) => m.identifyPhase.playerVoted(data.votedCount, data.totalEligibleVoters),
 					'info',
 					2000
 				);
@@ -182,12 +186,12 @@
 
 <div class="identification-phase" bind:this={phaseElement}>
 	<div class="phase-header">
-		<h3>🔍 鑑人階段</h3>
-		<p class="phase-description">並未找出全部真品，投票找出目標角色</p>
+		<h3>🔍 {$t.identifyPhase.heading}</h3>
+		<p class="phase-description">{$t.identifyPhase.description}</p>
 		<div class="vote-progress">
-			<span>投票進度: {votedCount} / {totalEligibleVoters}</span>
+			<span>{$t.identifyPhase.progress(votedCount, totalEligibleVoters)}</span>
 			{#if allPlayersVoted && isHost}
-				<span class="all-voted-badge">✓ 全員已投票</span>
+				<span class="all-voted-badge">✓ {$t.identifyPhase.allVoted}</span>
 			{/if}
 		</div>
 	</div>
@@ -197,8 +201,8 @@
 			{#if canVoteLaoChaoFeng}
 				<div class="vote-group">
 					<div class="vote-header">
-						<h4>許愿陣營：找出老朝奉</h4>
-						<p class="vote-hint">需過半數票選才能成功找出 (+1分)</p>
+						<h4>{$t.identifyPhase.findLaoChaoFeng}</h4>
+						<p class="vote-hint">{$t.identifyPhase.findLaoChaoFengHint}</p>
 					</div>
 					<div class="player-selection">
 						{#each otherPlayers as player (player.id)}
@@ -219,8 +223,8 @@
 			{#if canVoteXuYuan}
 				<div class="vote-group">
 					<div class="vote-header">
-						<h4>老朝奉：找出許愿</h4>
-						<p class="vote-hint">找出許愿則老朝奉不失分，否則許愿陣營 +2分</p>
+						<h4>{$t.identifyPhase.findXuYuan}</h4>
+						<p class="vote-hint">{$t.identifyPhase.findXuYuanHint}</p>
 					</div>
 					<div class="player-selection">
 						{#each otherPlayers as player (player.id)}
@@ -241,8 +245,8 @@
 			{#if canVoteFangZhen}
 				<div class="vote-group">
 					<div class="vote-header">
-						<h4>藥不然：找出方震</h4>
-						<p class="vote-hint">找出方震則藥不然不失分，否則許愿陣營 +1分</p>
+						<h4>{$t.identifyPhase.findFangZhen}</h4>
+						<p class="vote-hint">{$t.identifyPhase.findFangZhenHint}</p>
 					</div>
 					<div class="player-selection">
 						{#each otherPlayers as player (player.id)}
@@ -263,9 +267,11 @@
 			<!-- 如果沒有任何投票權限，顯示提示 -->
 			{#if !canVoteLaoChaoFeng && !canVoteXuYuan && !canVoteFangZhen}
 				<div class="no-vote-rights">
-					<p>⚠️ 您的角色在鑑人階段沒有投票權</p>
-					<p class="hint-text">當前角色: {currentPlayerRole || '未分配角色'}</p>
-					<p class="hint-text">請等待其他玩家完成投票...</p>
+					<p>⚠️ {$t.identifyPhase.noVoteRights}</p>
+					<p class="hint-text">
+						{$t.identifyPhase.currentRole(currentPlayerRole || $t.identifyPhase.noRole)}
+					</p>
+					<p class="hint-text">{$t.identifyPhase.pleaseWait}</p>
 				</div>
 			{/if}
 
@@ -274,27 +280,27 @@
 				on:click={submitIdentification}
 				disabled={!selectedLaoChaoFeng && !selectedXuYuan && !selectedFangZhen}
 			>
-				提交鑑人投票
+				{$t.identifyPhase.submit}
 			</button>
 		</div>
 	{:else if zhengGuoQuRole}
 		<div class="waiting-message">
-			<p>🎭 鄭國渠在鑑人階段沒有投票權</p>
-			<p class="hint-text">等待其他玩家完成投票...</p>
+			<p>🎭 {$t.identifyPhase.zhengGuoQuNoVote}</p>
+			<p class="hint-text">{$t.identifyPhase.waitingForOthers}</p>
 		</div>
 	{:else}
 		<div class="waiting-message">
-			<p>✅ 已提交投票，等待其他玩家...</p>
-			<p class="vote-status">當前進度: {votedCount} / {totalEligibleVoters}</p>
+			<p>✅ {$t.identifyPhase.submittedWaiting}</p>
+			<p class="vote-status">{$t.identifyPhase.currentProgress(votedCount, totalEligibleVoters)}</p>
 		</div>
 	{/if}
 
 	{#if isHost && allPlayersVoted}
 		<div class="host-actions">
 			<button class="publish-btn" on:click={publishResults} disabled={isPublishing}>
-				{isPublishing ? '公布中...' : '🎉 公布鑑人結果'}
+				{isPublishing ? $t.identifyPhase.publishing : `🎉 ${$t.identifyPhase.publish}`}
 			</button>
-			<p class="host-hint">所有玩家已完成投票，點擊按鈕公布最終結果</p>
+			<p class="host-hint">{$t.identifyPhase.publishHint}</p>
 		</div>
 	{/if}
 </div>
