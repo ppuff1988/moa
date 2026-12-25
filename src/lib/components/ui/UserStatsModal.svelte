@@ -1,5 +1,9 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
+	import { resolveText, type DisplayText } from '$lib/i18n/display-text';
 	import { onMount, onDestroy } from 'svelte';
+
+	const t = useI18n();
 
 	export let isOpen: boolean = false;
 	export let onClose: () => void;
@@ -23,7 +27,7 @@
 
 	let stats: UserStats | null = null;
 	let isLoading = true;
-	let error = '';
+	let error: DisplayText = '';
 	let portalTarget: HTMLElement | null = null;
 	let modalContainer: HTMLDivElement | null = null;
 
@@ -39,11 +43,11 @@
 			if (response.ok) {
 				stats = await response.json();
 			} else {
-				error = '無法載入戰績資料';
+				error = (m) => m.userStats.loadFailed;
 			}
 		} catch (err) {
 			console.error('載入戰績失敗:', err);
-			error = '載入戰績時發生錯誤';
+			error = (m) => m.userStats.loadError;
 		} finally {
 			isLoading = false;
 		}
@@ -100,8 +104,8 @@
 		}
 	}
 
-	function formatDate(dateString: string | null): string {
-		if (!dateString) return '未知';
+	function formatDate(dateString: string | null, unknown: string): string {
+		if (!dateString) return unknown;
 		const date = new Date(dateString);
 		return date.toLocaleDateString('zh-TW', {
 			year: 'numeric',
@@ -137,10 +141,10 @@
 			<div class="modal-container" role="dialog" aria-modal="true" aria-labelledby="history-title">
 				<header class="modal-header">
 					<div>
-						<p class="modal-eyebrow">個人檔案</p>
-						<h2 id="history-title">歷史戰績</h2>
+						<p class="modal-eyebrow">{$t.userStats.eyebrow}</p>
+						<h2 id="history-title">{$t.userStats.title}</h2>
 					</div>
-					<button class="close-btn" on:click={onClose} aria-label="關閉">
+					<button class="close-btn" on:click={onClose} aria-label={$t.common.close}>
 						<svg
 							width="20"
 							height="20"
@@ -157,30 +161,30 @@
 
 				<div class="modal-content">
 					{#if isLoading}
-						<div class="loading" role="status" aria-label="正在載入歷史戰績">
+						<div class="loading" role="status" aria-label={$t.userStats.loadingLabel}>
 							<div class="skeleton skeleton-hero"></div>
 							<div class="skeleton skeleton-line"></div>
 							<div class="skeleton skeleton-line short"></div>
-							<span>載入戰績中</span>
+							<span>{$t.userStats.loading}</span>
 						</div>
 					{:else if error}
 						<div class="error-message" role="alert">
 							<span aria-hidden="true">×</span>
-							<p>{error}</p>
-							<button on:click={loadStats}>重新載入</button>
+							<p>{resolveText(error, $t)}</p>
+							<button on:click={loadStats}>{$t.userStats.reload}</button>
 						</div>
 					{:else if stats}
 						<section class="performance-overview" aria-labelledby="performance-title">
-							<div class="win-rate-panel" aria-label={`整體勝率 ${stats.winRate}%`}>
+							<div class="win-rate-panel" aria-label={$t.userStats.winRateLabel(stats.winRate)}>
 								<div>
-									<p>整體勝率</p>
-									<h3 id="performance-title">生涯表現</h3>
+									<p>{$t.userStats.overallWinRate}</p>
+									<h3 id="performance-title">{$t.userStats.career}</h3>
 								</div>
 								<strong>{stats.winRate}<span>%</span></strong>
 								<div
 									class="win-rate-track"
 									role="progressbar"
-									aria-label="勝率"
+									aria-label={$t.userStats.winRate}
 									aria-valuenow={stats.winRate}
 									aria-valuemin="0"
 									aria-valuemax="100"
@@ -190,12 +194,12 @@
 							</div>
 							<dl class="record-ledger">
 								<div>
-									<dt>完成對局</dt>
-									<dd>{stats.totalGames} 場</dd>
+									<dt>{$t.userStats.completedGames}</dt>
+									<dd>{$t.userStats.games(stats.totalGames)}</dd>
 								</div>
 								<div>
-									<dt>累計勝場</dt>
-									<dd>{stats.totalWins} 勝</dd>
+									<dt>{$t.userStats.totalWins}</dt>
+									<dd>{$t.userStats.wins(stats.totalWins)}</dd>
 								</div>
 							</dl>
 						</section>
@@ -204,26 +208,26 @@
 							<header class="section-heading">
 								<span>01</span>
 								<div>
-									<p>紅黑雙方</p>
-									<h3 id="camp-record-title">陣營勝場</h3>
+									<p>{$t.userStats.campsEyebrow}</p>
+									<h3 id="camp-record-title">{$t.userStats.campWins}</h3>
 								</div>
 							</header>
 							<div class="camp-grid">
 								<article class="camp-item" data-faction-color="red">
 									<span class="camp-emblem" aria-hidden="true">👼</span>
 									<div>
-										<small>紅方</small>
-										<h4>許愿陣營</h4>
+										<small>{$t.finalResult.redSide}</small>
+										<h4>{$t.common.camps.good}</h4>
 									</div>
-									<strong>{stats.xuYuanWins}<span>勝</span></strong>
+									<strong>{stats.xuYuanWins}<span>{$t.userStats.winUnit}</span></strong>
 								</article>
 								<article class="camp-item" data-faction-color="black">
 									<span class="camp-emblem" aria-hidden="true">😈</span>
 									<div>
-										<small>黑方</small>
-										<h4>老朝奉陣營</h4>
+										<small>{$t.finalResult.blackSide}</small>
+										<h4>{$t.common.camps.bad}</h4>
 									</div>
-									<strong>{stats.laoChaoFengWins}<span>勝</span></strong>
+									<strong>{stats.laoChaoFengWins}<span>{$t.userStats.winUnit}</span></strong>
 								</article>
 							</div>
 						</section>
@@ -232,8 +236,8 @@
 							<header class="section-heading">
 								<span>02</span>
 								<div>
-									<p>出場次數</p>
-									<h3 id="role-record-title">角色使用</h3>
+									<p>{$t.userStats.appearances}</p>
+									<h3 id="role-record-title">{$t.userStats.roleUsage}</h3>
 								</div>
 							</header>
 							{#if stats.roleStats.length > 0}
@@ -242,17 +246,20 @@
 										<li class="role-row">
 											<span class="role-rank">{String(roleIndex + 1).padStart(2, '0')}</span>
 											<span class="role-name">{role.name}</span>
-											<div class="role-bar-bg" aria-label={`${role.name}出場 ${role.count} 次`}>
+											<div
+												class="role-bar-bg"
+												aria-label={$t.userStats.roleAppearances(role.name, role.count)}
+											>
 												<span style:width={`${(role.count / stats.totalGames) * 100}%`}></span>
 											</div>
-											<span class="role-count">{role.count} 次</span>
+											<span class="role-count">{$t.userStats.times(role.count)}</span>
 										</li>
 									{/each}
 								</ol>
 							{:else}
 								<div class="empty">
 									<span aria-hidden="true">—</span>
-									<p>尚無角色使用資料</p>
+									<p>{$t.userStats.noRoles}</p>
 								</div>
 							{/if}
 						</section>
@@ -261,8 +268,8 @@
 							<header class="section-heading">
 								<span>03</span>
 								<div>
-									<p>最近五場</p>
-									<h3 id="recent-record-title">對局紀錄</h3>
+									<p>{$t.userStats.recentFive}</p>
+									<h3 id="recent-record-title">{$t.userStats.records}</h3>
 								</div>
 							</header>
 							{#if stats.recentGames.length > 0}
@@ -278,14 +285,16 @@
 											>
 											<div class="game-details">
 												<div class="game-role">
-													<strong>{game.roleName}</strong><span>{game.score} 分</span>
+													<strong>{game.roleName}</strong><span
+														>{$t.userStats.points(game.score)}</span
+													>
 												</div>
 												<div class="game-meta">
 													<span class="game-camp">{game.camp}</span>
 												</div>
 											</div>
 											<time class="game-date" datetime={game.finishedAt || undefined}
-												>{formatDate(game.finishedAt)}</time
+												>{formatDate(game.finishedAt, $t.userStats.unknownDate)}</time
 											>
 										</li>
 									{/each}
@@ -293,7 +302,7 @@
 							{:else}
 								<div class="empty">
 									<span aria-hidden="true">—</span>
-									<p>尚無完成的遊戲記錄</p>
+									<p>{$t.userStats.noGames}</p>
 								</div>
 							{/if}
 						</section>
