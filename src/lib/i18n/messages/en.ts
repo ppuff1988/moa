@@ -766,9 +766,7 @@ export const en: Messages = {
 		unableToIdentify: (artifact) => `The ${artifact} can't be appraised`,
 		identifyNetworkError: "Couldn't appraise. Please check your connection.",
 		noPlayerChecksLeft: 'You have no player checks left',
-		// 伺服器資料中的陣營是 good／bad
-		alreadyIdentified: (nickname, value) =>
-			`You already checked ${nickname}: ${camps[value as keyof typeof camps] ?? value}`,
+		alreadyIdentified: (nickname, value) => `You already checked ${nickname}: ${value}`,
 		identifiedPlayer: (nickname, value) => `You checked ${nickname}: ${value}`,
 		playerUnavailable: "This player can't be checked",
 		identifyPlayerFailed: 'The check failed',

@@ -962,6 +962,19 @@
 			font-size: 0.875rem;
 		}
 
+		/* 兩欄排列時放不下名字與結果，結果移到名字下方 */
+		.player-btn-inline.identified {
+			flex-wrap: wrap;
+		}
+
+		.player-btn-inline.identified .player-name {
+			flex-basis: calc(100% - 12px - 0.5rem);
+		}
+
+		.player-btn-inline.identified .camp-tag {
+			margin-left: calc(12px + 0.5rem);
+		}
+
 		.select-arrow {
 			font-size: 1rem;
 		}

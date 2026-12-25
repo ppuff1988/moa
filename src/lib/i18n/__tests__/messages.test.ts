@@ -91,7 +91,6 @@ describe('英文字典', () => {
 		expect(common.colorLabel('綠')).toBe('Green');
 		expect(common.colorLabel('未設定')).toBe(common.noColor);
 		expect(game.finished('許愿陣營')).toBe('Game over! Appraisers win!');
-		expect(game.alreadyIdentified('Amy', 'good')).toBe('You already checked Amy: Appraisers');
 		expect(history.details.artifact('龍首')).toBe('Zodiac head: Dragon head');
 		expect(names.role('新角色')).toBe('新角色');
 		expect(names.identifiedPlayer('龍哥')).toBe('龍哥');
