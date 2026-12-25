@@ -190,12 +190,13 @@ jobs:
               ? `*PR:* ${pr.html_url}`
               : '＊PR：目前沒有開啟的同步 PR');
 
+            // 以反引號包住變動值，避免 workflow_dispatch 等底線被 Telegram 當成斜體而拒收。
             const body = [
               `${process.env.RESULT === 'success' ? '🔄 *Sync Main → Dev 完成*' : '❌ *Sync Main → Dev 失敗*'}`,
               '',
-              `*專案:* ${context.repo.owner}/${context.repo.repo}`,
-              `*版本:* v${version}`,
-              `*觸發:* ${context.payload.action || context.eventName}`,
+              `*專案:* \`${context.repo.owner}/${context.repo.repo}\``,
+              `*版本:* \`v${version}\``,
+              `*觸發:* \`${context.payload.action || context.eventName}\``,
               statusLine
             ].join('\n');
 

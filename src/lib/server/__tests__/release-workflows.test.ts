@@ -253,6 +253,45 @@ describe('release workflow contracts', () => {
 		expect(autoMerge).toContain('等待 AI Review');
 	});
 
+	it.each([
+		['手動執行', 'workflow_dispatch', { action: undefined }],
+		['PR 合併', 'pull_request', { action: 'closed' }]
+	])('sends a sync notification Telegram can parse：%s', async (_name, eventName, payload) => {
+		const script = readGithubScript('sync-main-to-dev.yml', 'compose');
+		const github = {
+			rest: {
+				repos: {
+					getContent: vi.fn(async () => ({
+						data: {
+							content: Buffer.from(JSON.stringify({ version: '1.4.2' })).toString('base64')
+						}
+					}))
+				},
+				pulls: {
+					list: vi.fn(async () => ({
+						data: [{ html_url: 'https://github.com/ppuff1988/moa/pull/166' }]
+					}))
+				}
+			}
+		};
+		const core = { setOutput: vi.fn() };
+		const context = { repo: { owner: 'ppuff1988', repo: 'moa_app' }, eventName, payload };
+		const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+
+		await new AsyncFunction('github', 'context', 'core', 'Buffer', 'process', script)(
+			github,
+			context,
+			core,
+			Buffer,
+			{ env: { RESULT: 'success' } }
+		);
+
+		const text = core.setOutput.mock.calls.find(([name]) => name === 'text')?.[1] as string;
+		// Telegram 會把反引號以外的底線視為斜體開頭；不成對就拒收整則訊息。
+		expect(text).toContain(`\`${payload.action ?? eventName}\``);
+		expect(text.replace(/`[^`]*`/g, '')).not.toContain('_');
+	});
+
 	it('reconciles every merged version and marks completion only after deployment', () => {
 		const workflow = readWorkflow('ci-release.yml');
 		const buildDockerJob = workflow.slice(
