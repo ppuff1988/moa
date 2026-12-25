@@ -4,11 +4,12 @@ import { db } from '$lib/server/db';
 import { user } from '$lib/server/db/schema';
 import { hashPassword } from '$lib/server/password';
 import { eq } from 'drizzle-orm';
+import { LOCALE_COOKIE, parseLocale } from '$lib/i18n/locale';
 import { queueEmailVerification } from '$lib/server/email';
 import { generateVerificationToken } from '$lib/server/auth';
 import { env } from '$env/dynamic/private';
 
-export const POST: RequestHandler = async ({ request }) => {
+export const POST: RequestHandler = async ({ request, cookies }) => {
 	try {
 		// 檢查 Content-Type
 		const contentType = request.headers.get('content-type');
@@ -115,7 +116,12 @@ export const POST: RequestHandler = async ({ request }) => {
 
 		// 將驗證郵件加入隊列（非阻塞）
 		const baseUrl = env.DEPLOY_URL || `${request.url.split('/api')[0]}`;
-		const jobId = await queueEmailVerification(normalizedEmail, verificationToken, baseUrl);
+		const jobId = await queueEmailVerification(
+			normalizedEmail,
+			verificationToken,
+			baseUrl,
+			parseLocale(cookies.get(LOCALE_COOKIE))
+		);
 
 		if (!jobId && process.env.NODE_ENV !== 'test') {
 			console.error('❌ 驗證郵件加入隊列失敗');

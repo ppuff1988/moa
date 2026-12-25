@@ -3,6 +3,7 @@ import type { RequestHandler } from './$types';
 import { db } from '$lib/server/db';
 import { user, passwordResetToken, oauthAccount } from '$lib/server/db/schema';
 import { eq } from 'drizzle-orm';
+import { LOCALE_COOKIE, parseLocale } from '$lib/i18n/locale';
 import { queuePasswordResetEmail } from '$lib/server/email';
 import crypto from 'crypto';
 import { env } from '$env/dynamic/private';
@@ -11,7 +12,7 @@ import { env } from '$env/dynamic/private';
  * POST /api/auth/forgot-password
  * 請求重置密碼
  */
-export const POST: RequestHandler = async ({ request }) => {
+export const POST: RequestHandler = async ({ request, cookies }) => {
 	try {
 		const { email } = await request.json();
 
@@ -65,7 +66,12 @@ export const POST: RequestHandler = async ({ request }) => {
 
 		// 將郵件加入隊列（非阻塞，立即返回）
 		const baseUrl = env.DEPLOY_URL || `${request.url.split('/api')[0]}`;
-		const jobId = await queuePasswordResetEmail(email, resetToken, baseUrl);
+		const jobId = await queuePasswordResetEmail(
+			email,
+			resetToken,
+			baseUrl,
+			parseLocale(cookies.get(LOCALE_COOKIE))
+		);
 
 		if (!jobId && process.env.NODE_ENV !== 'test') {
 			// 郵件隊列失敗，但 token 已創建，仍然返回成功
