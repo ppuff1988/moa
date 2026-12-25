@@ -1,0 +1,150 @@
+name: AI Review
+
+# 產生必過項目 ai-review：Codex 或 Claude 至少一個完成審查，且兩者都沒有發現問題。
+# workflow_run 一律使用 main 上的 workflow 與 .github/ai-review，PR 無法改寫自己的審查規則。
+on:
+  workflow_run:
+    workflows: ['CI Test']
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: ai-review-${{ github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.id }}-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    name: 確認審查對象
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # 只審查本 repository 的分支，外部 fork 的 PR 不會使用 Claude 額度。
+    if: |
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: write
+    outputs:
+      pull_number: ${{ steps.target.outputs.pull_number }}
+      head_sha: ${{ steps.target.outputs.head_sha }}
+      base_sha: ${{ steps.target.outputs.base_sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: 找出 PR 並標示等待中
+        id: target
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const { prepareReview } = require('./.github/ai-review/gate.cjs');
+            await prepareReview({ github, context, core });
+
+  claude:
+    name: Claude 審查
+    runs-on: ubuntu-latest
+    needs: prepare
+    if: needs.prepare.outputs.pull_number != ''
+    timeout-minutes: 30
+    # 這個 job 會讀取 PR 內容，因此只有唯讀權限，寫入留給 decide。
+    permissions:
+      contents: read
+    outputs:
+      review: ${{ steps.result.outputs.review }}
+    env:
+      CLAUDE_CODE_VERSION: '2.1.358'
+      HEAD_SHA: ${{ needs.prepare.outputs.head_sha }}
+      BASE_SHA: ${{ needs.prepare.outputs.base_sha }}
+      RESULT_FILE: ${{ github.workspace }}/claude-result.json
+    steps:
+      - name: 取得 main 上的審查規則
+        uses: actions/checkout@v6
+        with:
+          path: trusted
+          persist-credentials: false
+      - name: 取得 PR 程式碼
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare.outputs.head_sha }}
+          path: review/head
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 準備審查資料
+        run: |
+          cp trusted/AGENTS.md review/rules.md
+          git -C review/head diff --stat=200 "$BASE_SHA...$HEAD_SHA" > review/files.txt
+          git -C review/head diff "$BASE_SHA...$HEAD_SHA" -- . ':!package-lock.json' > review/pr.diff
+          git -C review/head log --reverse --format='%h %s%n%n%b' "$BASE_SHA..$HEAD_SHA" > review/commits.txt
+          rm -rf review/head/.git
+          tail -n 1 review/files.txt
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: npm install --global "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
+      # restricted + 唯讀工具：沒有 shell 與網路工具，也讀不到 review/ 以外的檔案；
+      # safe-mode 不載入 PR 內的 CLAUDE.md、hooks、skills 與 MCP 設定。
+      - name: 執行 Claude 審查
+        continue-on-error: true
+        timeout-minutes: 25
+        working-directory: review
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          claude -p \
+            --model claude-opus-5-6 \
+            --effort high \
+            --restricted \
+            --safe-mode \
+            --strict-mcp-config \
+            --tools "Read,Grep,Glob" \
+            --permission-mode dontAsk \
+            --no-session-persistence \
+            --output-format json \
+            --json-schema "$(cat ../trusted/.github/ai-review/schema.json)" \
+            < ../trusted/.github/ai-review/prompt.md \
+            > "$RESULT_FILE"
+      - name: 整理審查結果
+        id: result
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const { readFileSync } = require('node:fs');
+            const { readClaudeResult } = require('./trusted/.github/ai-review/gate.cjs');
+            const review = readClaudeResult(readFileSync(process.env.RESULT_FILE, 'utf8'));
+            core.setOutput('review', JSON.stringify(review));
+
+  decide:
+    name: 判定 ai-review
+    runs-on: ubuntu-latest
+    needs: [prepare, claude]
+    if: ${{ !cancelled() && needs.prepare.outputs.pull_number != '' }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      statuses: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: 合併 Codex 與 Claude 的結果
+        uses: actions/github-script@v8
+        env:
+          CLAUDE_REVIEW: ${{ needs.claude.outputs.review }}
+          HEAD_SHA: ${{ needs.prepare.outputs.head_sha }}
+          PULL_NUMBER: ${{ needs.prepare.outputs.pull_number }}
+        with:
+          script: |
+            const { finishReview, parseClaudeOutput } = require('./.github/ai-review/gate.cjs');
+            await finishReview({
+              github,
+              context,
+              core,
+              claude: parseClaudeOutput(process.env.CLAUDE_REVIEW),
+              pullNumber: Number(process.env.PULL_NUMBER),
+              headSha: process.env.HEAD_SHA
+            });

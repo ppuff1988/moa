@@ -1,0 +1,33 @@
+{
+	"type": "object",
+	"additionalProperties": false,
+	"required": ["review_completed", "summary", "findings"],
+	"properties": {
+		"review_completed": {
+			"type": "boolean",
+			"description": "只有讀完 pr.diff 全部內容才可為 true"
+		},
+		"summary": {
+			"type": "string",
+			"description": "用繁體中文以一到三句說明這次變更與審查結論"
+		},
+		"findings": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["file", "line", "severity", "title", "detail"],
+				"properties": {
+					"file": { "type": "string", "description": "從 repository 根目錄起算的路徑" },
+					"line": { "type": "integer", "description": "PR 版本檔案中的行號" },
+					"severity": { "type": "string", "enum": ["high", "medium"] },
+					"title": { "type": "string", "description": "繁體中文，一句話說明問題" },
+					"detail": {
+						"type": "string",
+						"description": "繁體中文，說明觸發條件、錯誤結果與修正方向"
+					}
+				}
+			}
+		}
+	}
+}

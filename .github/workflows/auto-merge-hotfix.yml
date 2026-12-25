@@ -16,34 +16,20 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
-      statuses: write
+      statuses: read
     if: |
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'pull_request' &&
       startsWith(github.event.workflow_run.head_branch, 'hotfix/')
     steps:
-      - name: 等待版本、Codex Review 並啟用 Hotfix 自動合併
+      - name: 等待版本、AI Review 並啟用 Hotfix 自動合併
         uses: actions/github-script@v8
         with:
           # PAT 讓 Hotfix merge 產生的 main push／PR closed 能觸發
           # CI Release、main → dev 同步與下一輪版本協調。
           github-token: ${{ secrets.PAT }}
           script: |
-            const CODEX_BOT = 'chatgpt-codex-connector[bot]';
-            const CODEX_SUMMARY_MARKER = 'codex-pull-request-review-summary';
             const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
-
-            async function setCodexStatus(sha, state, description) {
-              await github.rest.repos.createCommitStatus({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                sha,
-                state,
-                context: 'codex-review',
-                description,
-                target_url: `${process.env.GITHUB_SERVER_URL}/${context.repo.owner}/${context.repo.repo}/commit/${sha}`
-              });
-            }
 
             async function getPackageVersion(ref) {
               const { data } = await github.rest.repos.getContent({
@@ -55,67 +41,37 @@ jobs:
               return JSON.parse(Buffer.from(data.content, 'base64').toString('utf8')).version;
             }
 
-            async function waitForCodexReview(pr) {
+            // ai-review 由 AI Review workflow 回報。只接受這次 CI 完成後的結果，
+            // 避免採用同一個 commit 先前執行留下的舊狀態。
+            async function waitForAiReview(pr) {
               const shortSha = pr.head.sha.slice(0, 7);
-              const maxAttempts = 30;
-              await setCodexStatus(pr.head.sha, 'pending', `等待 Codex Review (${shortSha})`);
+              const ciCompletedAt = Date.parse(context.payload.workflow_run.updated_at);
+              const maxAttempts = 150;
 
               for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-                const [issueComments, reviews, reviewComments] = await Promise.all([
-                  github.paginate(github.rest.issues.listComments, {
-                    owner: context.repo.owner,
-                    repo: context.repo.repo,
-                    issue_number: pr.number,
-                    per_page: 100
-                  }),
-                  github.paginate(github.rest.pulls.listReviews, {
-                    owner: context.repo.owner,
-                    repo: context.repo.repo,
-                    pull_number: pr.number,
-                    per_page: 100
-                  }),
-                  github.paginate(github.rest.pulls.listReviewComments, {
-                    owner: context.repo.owner,
-                    repo: context.repo.repo,
-                    pull_number: pr.number,
-                    per_page: 100
-                  })
-                ]);
-
-                const currentReviews = reviews.filter(
-                  (review) => review.user?.login === CODEX_BOT && review.commit_id === pr.head.sha
-                );
-                const currentReviewIds = new Set(currentReviews.map((review) => review.id));
-                const findings = reviewComments.filter(
-                  (comment) =>
-                    comment.user?.login === CODEX_BOT &&
-                    currentReviewIds.has(comment.pull_request_review_id)
-                );
-                const completedSummary = issueComments.some((comment) => {
-                  const body = comment.body || '';
-                  return (
-                    comment.user?.login === CODEX_BOT &&
-                    body.includes(CODEX_SUMMARY_MARKER) &&
-                    body.includes('✅ **Completed**') &&
-                    body.includes(`\`${shortSha}\``)
-                  );
+                const { data: statuses } = await github.rest.repos.listCommitStatusesForRef({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  ref: pr.head.sha,
+                  per_page: 100
                 });
+                const review = statuses.find(
+                  (status) =>
+                    status.context === 'ai-review' &&
+                    status.creator?.login === 'github-actions[bot]' &&
+                    Date.parse(status.created_at) >= ciCompletedAt
+                );
 
-                if (findings.length > 0) {
-                  await setCodexStatus(pr.head.sha, 'failure', `Codex 發現 ${findings.length} 個問題`);
-                  throw new Error(`Codex Review 在 commit ${shortSha} 發現問題，停止自動合併`);
-                }
-                if (completedSummary) {
-                  await setCodexStatus(pr.head.sha, 'success', `Codex Review 通過 (${shortSha})`);
-                  return;
+                if (review?.state === 'success') return;
+                if (review && review.state !== 'pending') {
+                  throw new Error(`AI Review 未通過 commit ${shortSha}：${review.description}`);
                 }
 
-                core.info(`等待 Codex Review (${attempt}/${maxAttempts})，commit ${shortSha}`);
+                core.info(`等待 AI Review (${attempt}/${maxAttempts})，commit ${shortSha}`);
                 if (attempt < maxAttempts) await sleep(20_000);
               }
 
-              await setCodexStatus(pr.head.sha, 'failure', `等待 Codex Review 逾時 (${shortSha})`);
-              throw new Error(`等待 Codex Review 逾時，停止自動合併 commit ${shortSha}`);
+              throw new Error(`等待 AI Review 逾時，停止自動合併 commit ${shortSha}`);
             }
 
             async function getHotfixQueue() {
@@ -195,7 +151,7 @@ jobs:
               const reviewedSha = pr.head.sha;
               const reviewedBaseSha = pr.base.sha;
               const reviewedBaseRef = pr.base.ref;
-              await waitForCodexReview(pr);
+              await waitForAiReview(pr);
 
               ({ data: pr } = await github.rest.pulls.get({
                 owner: context.repo.owner,
@@ -204,17 +160,17 @@ jobs:
               }));
 
               if (pr.head.sha !== reviewedSha) {
-                throw new Error('PR 在 Codex Review 期間有新 commit，必須重新執行 CI 與 Review');
+                throw new Error('PR 在 AI Review 期間有新 commit，必須重新執行 CI 與 Review');
               }
               if (pr.state !== 'open' || pr.draft) {
-                throw new Error('PR 在 Codex Review 期間已關閉或轉為 draft，停止自動合併');
+                throw new Error('PR 在 AI Review 期間已關閉或轉為 draft，停止自動合併');
               }
               if (pr.base.sha !== reviewedBaseSha || pr.base.ref !== reviewedBaseRef) {
-                throw new Error('PR 在 Codex Review 期間 base 已改變，必須重新執行 CI 與 Review');
+                throw new Error('PR 在 AI Review 期間 base 已改變，必須重新執行 CI 與 Review');
               }
               const refreshedQueueHead = (await getHotfixQueue())[0];
               if (!refreshedQueueHead || refreshedQueueHead.number !== pr.number) {
-                throw new Error(`Hotfix PR #${pr.number} 在 Codex Review 後已不是版本佇列首項`);
+                throw new Error(`Hotfix PR #${pr.number} 在 AI Review 後已不是版本佇列首項`);
               }
               if (pr.mergeable_state === 'dirty') {
                 throw new Error(`Hotfix PR #${pr.number} 有合併衝突`);
