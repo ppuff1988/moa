@@ -1,8 +1,10 @@
+import { zhTW } from '$lib/i18n/messages/zh-TW';
+
+// 搜尋引擎與分享用的資料固定使用繁中。
 export const SITE_NAME = '古董局中局';
 export const SITE_URL = 'https://moa.sportify.tw';
-export const HOME_TITLE = '古董局中局桌遊輔助工具｜MOA 非官方 App・免下載';
-export const HOME_DESCRIPTION =
-	'MOA 是《古董局中局》的免費非官方網頁桌遊輔助工具，支援 6–8 人使用手機、平板或電腦加入房間，協助鑑定、投票與遊戲流程。免下載，建議搭配實體桌遊使用。';
+export const HOME_TITLE = zhTW.home.pageTitle;
+export const HOME_DESCRIPTION = zhTW.home.description;
 export const SOCIAL_IMAGE = {
 	url: `${SITE_URL}/social-home.jpg`,
 	width: 1200,

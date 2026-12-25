@@ -848,6 +848,237 @@ export const zhTW = {
 		updateFailed: '更新失敗',
 		updateRetry: '更新失敗，請稍後再試'
 	},
+	navigation: {
+		menu: '選單',
+		home: '首頁',
+		tutorial: '教學影片',
+		terms: '使用者條款',
+		login: '登入/註冊'
+	},
+	userArea: {
+		editProfile: '編輯個人資料',
+		history: '歷史戰績',
+		logout: '登出'
+	},
+	home: {
+		pageTitle: '古董局中局桌遊輔助工具｜MOA 非官方 App・免下載',
+		description:
+			'MOA 是《古董局中局》的免費非官方網頁桌遊輔助工具，支援 6–8 人使用手機、平板或電腦加入房間，協助鑑定、投票與遊戲流程。免下載，建議搭配實體桌遊使用。',
+		subtitle: '在這個充滿神秘色彩的古董世界中，運用您的智慧與判斷力',
+		backToRoom: '回到房間',
+		backToRoomHint: '繼續您的遊戲旅程',
+		leaveRoomHint: '退出當前的遊戲房間',
+		createRoom: '創建房間',
+		createRoomHint: '邀請朋友一起體驗古董鑑賞的樂趣',
+		joinRoom: '加入房間',
+		joinRoomHint: '加入其他玩家已經創建的遊戲房間',
+		leaderboardLink: '玩家排行榜 · 八席名家',
+		footer: '傳承千年智慧，品鑑古董真偽'
+	},
+	landing: {
+		skipToContent: '跳至主要內容',
+		navLabel: '主要導覽',
+		brandLabel: '古董局中局首頁',
+		logoAlt: '古董局中局金色龍首 Logo',
+		tagline: '非官方桌遊輔助工具',
+		menu: '選單',
+		nav: {
+			features: '遊戲特色',
+			howToPlay: '如何開始',
+			faq: '常見問題',
+			leaderboard: '玩家排行榜',
+			login: '登入／註冊'
+		},
+		heroEyebrow: '以古董為引，以人心為局',
+		heroSubtitle: '一席古董，滿局人心。',
+		start: '立即開始遊戲',
+		watchTutorial: '觀看教學影片',
+		companionNote: 'MOA 非官方輔助工具 · 建議搭配實體桌遊使用',
+		sceneLabel: '十二獸首中的虎首、龍首與牛首藏品展示',
+		sceneCaption: '十二獸首 · 真偽待辨',
+		artifacts: {
+			tiger: { name: '虎首', note: '寅 · 藏品之三', alt: '虎首石雕，張口露齒的生肖藏品' },
+			ox: { name: '牛首', note: '丑 · 藏品之二', alt: '牛首石雕，帶有彎角的生肖藏品' },
+			dragon: {
+				name: '龍首',
+				note: '辰 · 藏品之五',
+				alt: '龍首石雕，刻有細緻鱗紋與龍角的生肖藏品'
+			}
+		},
+		seal: '待鑑',
+		figureCaption: '藏品有真偽，人心有深淺。',
+		factsLabel: '遊戲資訊',
+		facts: {
+			playersUnit: '人',
+			players: '好友同席，推理交鋒',
+			durationUnit: '分鐘',
+			duration: '一場真假難辨的對局',
+			noDownload: '免下載',
+			noDownloadText: '打開瀏覽器，即可入局'
+		},
+		explore: '往下，細看這一局',
+		featuresEyebrow: '局中有局 · 遊戲特色',
+		featuresHeading: ['鑑的是古董，', '讀的是人心。'] as [string, string],
+		featuresIntro: [
+			'一場好局，不只考驗眼力。',
+			'從藏品到同桌的每一個人，',
+			'都有值得細讀的線索。'
+		] as [string, string, string],
+		genuineMark: '真',
+		fakeMark: '偽',
+		features: {
+			artifacts: {
+				number: '壹',
+				title: '辨物，眼見未必為真。',
+				text: '十二獸首，真偽交錯。從每一次鑑定中尋找線索，拼出藏品背後的真相。'
+			},
+			people: {
+				number: '貳',
+				title: '識人，聽懂話外之音。',
+				text: '每個身份都有自己的能力與立場。交換情報、試探盟友，也留意那些刻意隱瞞的細節。'
+			},
+			decision: {
+				number: '參',
+				title: '破局，讓判斷成為勝負。',
+				text: '線索未必完整，選擇卻已在眼前。與朋友推理、辯論，為你相信的答案投下關鍵一票。'
+			}
+		},
+		howEyebrow: '入局指南 · 如何開始',
+		howHeading: '三步，入局。',
+		firstTime: '第一次玩？先看教學',
+		steps: {
+			signIn: { title: '登入，準備入席', text: '使用 Google 帳號或註冊登入，準備好你的玩家身份。' },
+			createRoom: {
+				title: '開房，邀友同局',
+				text: '由一位玩家建立房間，將房間名稱與密碼分享給朋友。'
+			},
+			start: {
+				title: '人齊，開始鑑寶',
+				text: '集合 6–8 位玩家，搭配實體桌遊，展開這一場推理對決。'
+			}
+		},
+		faqEyebrow: '入席之前 · 常見問題',
+		faqHeading: '先解惑，再破局。',
+		faqIntro: '把疑問留在這裡，把推理帶到桌上。',
+		// 以頁面錨點為鍵
+		faq: {
+			'faq-about-moa': {
+				question: 'MOA 是什麼？是古董局中局官方 App 嗎？',
+				answer:
+					'MOA 是《古董局中局》的免費非官方網頁桌遊輔助工具，不是官方 App。它協助玩家建立或加入房間、進行獸首鑑定與投票，以及記錄遊戲流程。'
+			},
+			'faq-about-game': {
+				question: '古董局中局是什麼遊戲？',
+				answer:
+					'《古董局中局》是一款結合身份推理、古董鑑定與策略博弈的多人桌遊。玩家扮演不同角色，在交流情報與辨別真偽的過程中，完成各自的陣營目標。'
+			},
+			'faq-players-duration': {
+				question: '古董局中局需要幾個人？一局要多久？',
+				answer:
+					'MOA 支援 6–8 位玩家，一局遊戲約 30–60 分鐘，實際時間依討論節奏而異。第一次遊玩時，建議多留一些時間熟悉角色與規則。'
+			},
+			'faq-devices': {
+				question: '需要下載 App 嗎？手機可以玩嗎？',
+				answer:
+					'不需要下載 App。MOA 可在手機、平板或電腦的瀏覽器中使用，需保持網路連線。每位玩家使用自己的裝置登入，即可加入同一個房間。'
+			},
+			'faq-invite-friends': {
+				question: '如何開局並邀請朋友加入房間？',
+				answer:
+					'先登入 MOA，由一位玩家建立房間，將房間名稱與密碼分享給朋友。其他玩家登入後選擇加入房間，輸入相同資訊；集合 6–8 人並完成房間內的準備流程後即可開始。'
+			},
+			'faq-price': {
+				question: 'MOA 需要付費嗎？',
+				answer: 'MOA 目前免費提供完整的桌遊輔助功能，註冊帳號或使用 Google 帳號登入即可使用。'
+			},
+			'faq-physical-game': {
+				question: '還需要準備實體桌遊嗎？',
+				answer:
+					'建議搭配《古董局中局》實體桌遊使用。MOA 是非官方輔助工具，協助進行遊戲流程與資訊記錄，讓大家更專注於桌上的交流與推理。'
+			},
+			'faq-back-home': {
+				question: '進入登入畫面後，如何回到首頁？',
+				answer:
+					'點選登入畫面左上角的「返回首頁」即可回到 MOA 公開首頁，不需要先登入。註冊與忘記密碼頁面也有相同的返回入口。'
+			}
+		},
+		needHelp: '使用時遇到問題？',
+		reportIssue: '到 GitHub 回報問題',
+		closingEyebrow: '好友已候，靜待開局',
+		closingHeading: '這一局，等你入席。',
+		closingText: '傳承千年智慧，品鑑古董真偽。',
+		register: '註冊，開始第一局',
+		footerNavLabel: '頁尾導覽',
+		terms: '使用者條款',
+		tutorial: '教學影片',
+		copyright: (year: number) => `© ${year} 古董局中局非官方APP`,
+		closingLine: '為每一場相聚，留一席好局。'
+	},
+	terms: {
+		pageTitle: '使用者條款｜古董局中局',
+		pageDescription: '古董局中局非官方APP的使用者條款、帳號規範、智慧財產權與服務說明。',
+		title: '使用者條款',
+		lastUpdated: '最後更新日期：2025年11月6日',
+		accept: {
+			heading: '1. 接受條款',
+			text: '歡迎使用古董局中局非官方APP（以下簡稱「本服務」）。使用本服務即表示您同意遵守以下使用者條款。如果您不同意這些條款，請勿使用本服務。'
+		},
+		service: {
+			heading: '2. 服務說明',
+			text: '本服務是一個古董局中局桌遊的線上輔助工具，提供玩家進行互動遊戲的輔助功能。我們保留隨時修改、暫停或終止服務的權利，恕不另行通知。'
+		},
+		account: {
+			heading: '3. 使用者帳號',
+			text: '註冊帳號時，您必須提供真實、準確的資訊。您有責任維護帳號的安全性，並對所有透過您的帳號進行的活動負責。',
+			rules: {
+				age: '您必須年滿 13 歲才能使用本服務',
+				single: '每位使用者僅能註冊一個帳號',
+				sharing: '不得與他人共用您的帳號',
+				report: '如發現帳號遭到未經授權的使用，請立即通知我們'
+			}
+		},
+		conduct: {
+			heading: '4. 使用規範',
+			text: '使用本服務時，您同意不會：',
+			rules: {
+				content: '發布任何違法、騷擾、誹謗、辱罵、威脅、有害、粗俗、淫穢或其他不當的內容',
+				impersonation: '冒充他人或虛報您與任何人或實體的關係',
+				malware: '上傳含有病毒、木馬程式或其他惡意代碼的檔案',
+				interference: '干擾或破壞本服務或與本服務相關的伺服器和網路',
+				automation: '使用任何自動化工具（如機器人、爬蟲）存取本服務',
+				harm: '進行任何可能損害本服務或其他使用者的行為'
+			}
+		},
+		property: {
+			heading: '5. 智慧財產權',
+			text: '本服務及其所有內容、功能和特色的所有權利、所有權和利益（包括但不限於軟體、文字、圖像、圖形、標誌和商標）均屬於本網站或其授權人所有。古董局中局原作版權歸原作者所有。'
+		},
+		privacy: {
+			heading: '6. 隱私政策',
+			text: '我們重視您的隱私。使用本服務時收集的個人資訊將按照我們的隱私政策處理。註冊即表示您同意我們收集和使用您的資訊。'
+		},
+		disclaimer: {
+			heading: '7. 免責聲明',
+			text: '本服務按「現狀」提供，不提供任何明示或暗示的保證。我們不保證服務不會中斷、及時、安全或無錯誤。'
+		},
+		liability: {
+			heading: '8. 責任限制',
+			text: '在法律允許的最大範圍內，本網站及其關聯公司、董事、員工或代理人對於因使用或無法使用本服務而產生的任何直接、間接、偶然、特殊或後果性損害概不負責。'
+		},
+		termination: {
+			heading: '9. 帳號終止',
+			text: '我們保留在不事先通知的情況下，因任何原因暫停或終止您的帳號和存取本服務權限的權利，包括但不限於違反這些條款的行為。'
+		},
+		changes: {
+			heading: '10. 條款變更',
+			text: '我們可能會不時更新這些條款。變更後的條款將在本頁面公布，並標註最後更新日期。繼續使用本服務即表示您接受修改後的條款。'
+		},
+		contact: {
+			heading: '11. 聯絡我們',
+			text: '如對本使用者條款有任何疑問，請聯絡客服信箱：'
+		},
+		backToRegister: '返回註冊頁面'
+	},
 	pwa: {
 		offlineReadyTitle: '離線模式已就緒',
 		offlineReadyDescription: '應用程式現在可以離線使用',

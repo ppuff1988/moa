@@ -3,14 +3,7 @@
 	import { page } from '$app/state';
 	import GTM from '$lib/components/GTM.svelte';
 	import PWAPrompt from '$lib/components/PWAPrompt.svelte';
-	import {
-		HOME_DESCRIPTION,
-		HOME_TITLE,
-		SITE_NAME,
-		SITE_URL,
-		SOCIAL_IMAGE,
-		websiteSchema
-	} from '$lib/content/site';
+	import { SITE_NAME, SITE_URL, SOCIAL_IMAGE, websiteSchema } from '$lib/content/site';
 	import { getMessages, provideLocale } from '$lib/i18n';
 	import { resolveText } from '$lib/i18n/display-text';
 	import { parseLocale } from '$lib/i18n/locale';
@@ -33,8 +26,10 @@
 	const INDEXABLE_ROLE_PATH = /^\/leaderboard\/roles\/[1-9]\d*$/;
 
 	let messages = $derived(getMessages(locale));
-	let title = $derived(resolveText(page.data.title || HOME_TITLE, messages));
-	let description = $derived(resolveText(page.data.description || HOME_DESCRIPTION, messages));
+	let title = $derived(resolveText(page.data.title || messages.home.pageTitle, messages));
+	let description = $derived(
+		resolveText(page.data.description || messages.home.description, messages)
+	);
 	let canonicalUrl = $derived(new URL(page.url.pathname, `${SITE_URL}/`).toString());
 	let robots = $derived(
 		page.status === 200 &&

@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
+
+	const t = useI18n();
 	let mobileMenuOpen = $state(false);
 
 	function toggleMobileMenu() {
@@ -20,14 +23,14 @@
 <!-- 導航選單 -->
 <header class="landing-header">
 	<nav class="landing-nav">
-		<a href="/" class="nav-logo">古董局中局</a>
+		<a href="/" class="nav-logo">{$t.common.siteName}</a>
 
 		<!-- 漢堡選單按鈕 (僅手機版顯示) -->
 		<button
 			class="hamburger"
 			class:active={mobileMenuOpen}
 			onclick={toggleMobileMenu}
-			aria-label="選單"
+			aria-label={$t.navigation.menu}
 		>
 			<span></span>
 			<span></span>
@@ -36,16 +39,18 @@
 
 		<!-- 導航選單 -->
 		<div class="nav-links" class:mobile-open={mobileMenuOpen}>
-			<a href="/" class="nav-link" onclick={closeMobileMenu}>首頁</a>
+			<a href="/" class="nav-link" onclick={closeMobileMenu}>{$t.navigation.home}</a>
 			<a
 				href="https://www.youtube.com/watch?v=a1scG0iv0cM"
 				target="_blank"
 				rel="noopener noreferrer"
 				class="nav-link"
-				onclick={closeMobileMenu}>教學影片</a
+				onclick={closeMobileMenu}>{$t.navigation.tutorial}</a
 			>
-			<a href="/terms" class="nav-link" onclick={closeMobileMenu}>使用者條款</a>
-			<a href="/auth/login" class="nav-btn nav-btn-primary" onclick={closeMobileMenu}>登入/註冊</a>
+			<a href="/terms" class="nav-link" onclick={closeMobileMenu}>{$t.navigation.terms}</a>
+			<a href="/auth/login" class="nav-btn nav-btn-primary" onclick={closeMobileMenu}
+				>{$t.navigation.login}</a
+			>
 		</div>
 	</nav>
 </header>

@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { faqItems, homeSchema } from '$lib/content/home';
-	import { HOME_DESCRIPTION } from '$lib/content/site';
+	import { homeSchema } from '$lib/content/home';
+	import { useI18n } from '$lib/i18n';
+
+	const t = useI18n();
 
 	let hydrated = $state(false);
 	let mobileMenuOpen = $state(false);
@@ -11,40 +13,6 @@
 		hydrated = true;
 	});
 	const tutorialUrl = 'https://www.youtube.com/watch?v=a1scG0iv0cM';
-	const features = [
-		{
-			number: '壹',
-			title: '辨物，眼見未必為真。',
-			text: '十二獸首，真偽交錯。從每一次鑑定中尋找線索，拼出藏品背後的真相。'
-		},
-		{
-			number: '貳',
-			title: '識人，聽懂話外之音。',
-			text: '每個身份都有自己的能力與立場。交換情報、試探盟友，也留意那些刻意隱瞞的細節。'
-		},
-		{
-			number: '參',
-			title: '破局，讓判斷成為勝負。',
-			text: '線索未必完整，選擇卻已在眼前。與朋友推理、辯論，為你相信的答案投下關鍵一票。'
-		}
-	];
-	const steps = [
-		{
-			number: '01',
-			title: '登入，準備入席',
-			text: '使用 Google 帳號或註冊登入，準備好你的玩家身份。'
-		},
-		{
-			number: '02',
-			title: '開房，邀友同局',
-			text: '由一位玩家建立房間，將房間名稱與密碼分享給朋友。'
-		},
-		{
-			number: '03',
-			title: '人齊，開始鑑寶',
-			text: '集合 6–8 位玩家，搭配實體桌遊，展開這一場推理對決。'
-		}
-	];
 
 	function closeMenu() {
 		mobileMenuOpen = false;
@@ -67,29 +35,29 @@
 />
 
 <div class="landing">
-	<a class="skip-link" href="#main-content">跳至主要內容</a>
+	<a class="skip-link" href="#main-content">{$t.landing.skipToContent}</a>
 	<header class="landing-header">
-		<nav class="landing-nav container" aria-label="主要導覽">
-			<a href="/" class="nav-logo" aria-label="古董局中局首頁" aria-current="page">
+		<nav class="landing-nav container" aria-label={$t.landing.navLabel}>
+			<a href="/" class="nav-logo" aria-label={$t.landing.brandLabel} aria-current="page">
 				<img
 					class="brand-logo"
 					src="/pwa-icon-192.png"
-					alt="古董局中局金色龍首 Logo"
+					alt={$t.landing.logoAlt}
 					width="48"
 					height="48"
 				/>
-				<span>古董局中局<small>非官方桌遊輔助工具</small></span>
+				<span>{$t.common.siteName}<small>{$t.landing.tagline}</small></span>
 			</a>
 			<button
 				class="menu-button"
 				bind:this={menuButton}
-				aria-label="選單"
+				aria-label={$t.landing.menu}
 				aria-expanded={mobileMenuOpen}
 				aria-controls="home-navigation"
 				disabled={!hydrated}
 				onclick={() => (mobileMenuOpen = !mobileMenuOpen)}
 			>
-				<span>{mobileMenuOpen ? '關閉' : '選單'}</span>
+				<span>{mobileMenuOpen ? $t.common.close : $t.landing.menu}</span>
 				<svg
 					viewBox="0 0 24 24"
 					fill="none"
@@ -103,12 +71,12 @@
 				</svg>
 			</button>
 			<div id="home-navigation" class="nav-links" class:mobile-open={mobileMenuOpen}>
-				<a href="#features" onclick={closeMenu}>遊戲特色</a>
-				<a href="#how-to-play" onclick={closeMenu}>如何開始</a>
-				<a href="#faq" onclick={closeMenu}>常見問題</a>
-				<a href="/leaderboard" onclick={closeMenu}>玩家排行榜</a>
+				<a href="#features" onclick={closeMenu}>{$t.landing.nav.features}</a>
+				<a href="#how-to-play" onclick={closeMenu}>{$t.landing.nav.howToPlay}</a>
+				<a href="#faq" onclick={closeMenu}>{$t.landing.nav.faq}</a>
+				<a href="/leaderboard" onclick={closeMenu}>{$t.landing.nav.leaderboard}</a>
 				<a href="/auth/login" class="nav-login" onclick={closeMenu}
-					>登入／註冊 <span aria-hidden="true">↗</span></a
+					>{$t.landing.nav.login} <span aria-hidden="true">↗</span></a
 				>
 			</div>
 		</nav>
@@ -119,64 +87,88 @@
 			<div class="hero-grid container">
 				<div class="hero-copy">
 					<p class="eyebrow">
-						<span class="short-rule" aria-hidden="true"></span>以古董為引，以人心為局
+						<span class="short-rule" aria-hidden="true"></span>{$t.landing.heroEyebrow}
 					</p>
-					<h1 id="hero-title">古董局中局</h1>
-					<p class="hero-subtitle">一席古董，滿局人心。</p>
+					<h1 id="hero-title">{$t.common.siteName}</h1>
+					<p class="hero-subtitle">{$t.landing.heroSubtitle}</p>
 					<p class="hero-description">
-						{HOME_DESCRIPTION}
+						{$t.home.description}
 					</p>
 					<div class="hero-actions">
 						<a href="/auth/login" class="primary-link"
-							>立即開始遊戲 <span aria-hidden="true">→</span></a
+							>{$t.landing.start} <span aria-hidden="true">→</span></a
 						>
 						<a href={tutorialUrl} target="_blank" rel="noopener noreferrer" class="text-link"
-							><span class="play-icon" aria-hidden="true">▷</span>觀看教學影片</a
+							><span class="play-icon" aria-hidden="true">▷</span>{$t.landing.watchTutorial}</a
 						>
 					</div>
-					<p class="companion-note">MOA 非官方輔助工具 · 建議搭配實體桌遊使用</p>
+					<p class="companion-note">{$t.landing.companionNote}</p>
 				</div>
-				<figure class="artifact-scene" aria-label="十二獸首中的虎首、龍首與牛首藏品展示">
+				<figure class="artifact-scene" aria-label={$t.landing.sceneLabel}>
 					<div class="collection-ring" aria-hidden="true"></div>
-					<span class="scene-label" aria-hidden="true">十二獸首 · 真偽待辨</span>
+					<span class="scene-label" aria-hidden="true">{$t.landing.sceneCaption}</span>
 					<div class="artifact artifact-tiger">
 						<img
 							src="/zodiac/zodiac_03.png"
-							alt="虎首石雕，張口露齒的生肖藏品"
+							alt={$t.landing.artifacts.tiger.alt}
 							width="342"
 							height="384"
 						/>
-						<div class="artifact-label"><span>虎首</span><small>寅 · 藏品之三</small></div>
+						<div class="artifact-label">
+							<span>{$t.landing.artifacts.tiger.name}</span><small
+								>{$t.landing.artifacts.tiger.note}</small
+							>
+						</div>
 					</div>
 					<div class="artifact artifact-ox">
 						<img
 							src="/zodiac/zodiac_02.png"
-							alt="牛首石雕，帶有彎角的生肖藏品"
+							alt={$t.landing.artifacts.ox.alt}
 							width="342"
 							height="384"
 						/>
-						<div class="artifact-label"><span>牛首</span><small>丑 · 藏品之二</small></div>
+						<div class="artifact-label">
+							<span>{$t.landing.artifacts.ox.name}</span><small
+								>{$t.landing.artifacts.ox.note}</small
+							>
+						</div>
 					</div>
 					<div class="artifact artifact-dragon">
 						<img
 							src="/zodiac/zodiac_05.png"
-							alt="龍首石雕，刻有細緻鱗紋與龍角的生肖藏品"
+							alt={$t.landing.artifacts.dragon.alt}
 							width="342"
 							height="384"
 							fetchpriority="high"
 						/>
-						<div class="artifact-label"><span>龍首</span><small>辰 · 藏品之五</small></div>
+						<div class="artifact-label">
+							<span>{$t.landing.artifacts.dragon.name}</span><small
+								>{$t.landing.artifacts.dragon.note}</small
+							>
+						</div>
 					</div>
-					<span class="appraisal-seal" aria-hidden="true">待鑑</span>
-					<figcaption>藏品有真偽，人心有深淺。</figcaption>
+					<span class="appraisal-seal" aria-hidden="true">{$t.landing.seal}</span>
+					<figcaption>{$t.landing.figureCaption}</figcaption>
 				</figure>
 			</div>
-			<div class="game-facts container" aria-label="遊戲資訊">
-				<div><strong>6–8 <small>人</small></strong><span>好友同席，推理交鋒</span></div>
-				<div><strong>30–60 <small>分鐘</small></strong><span>一場真假難辨的對局</span></div>
-				<div><strong>免下載</strong><span>打開瀏覽器，即可入局</span></div>
+			<div class="game-facts container" aria-label={$t.landing.factsLabel}>
+				<div>
+					<strong>6–8 <small>{$t.landing.facts.playersUnit}</small></strong><span
+						>{$t.landing.facts.players}</span
+					>
+				</div>
+				<div>
+					<strong>30–60 <small>{$t.landing.facts.durationUnit}</small></strong><span
+						>{$t.landing.facts.duration}</span
+					>
+				</div>
+				<div>
+					<strong>{$t.landing.facts.noDownload}</strong><span
+						>{$t.landing.facts.noDownloadText}</span
+					>
+				</div>
 				<a href="#features" class="explore-link"
-					>往下，細看這一局 <span aria-hidden="true">↓</span></a
+					>{$t.landing.explore} <span aria-hidden="true">↓</span></a
 				>
 			</div>
 		</section>
@@ -187,13 +179,20 @@
 			aria-labelledby="features-title"
 		>
 			<div class="section-intro">
-				<p class="eyebrow">局中有局 · 遊戲特色</p>
-				<h2 id="features-title">鑑的是古董，<br />讀的是人心。</h2>
-				<p>一場好局，不只考驗眼力。<br />從藏品到同桌的每一個人，<br />都有值得細讀的線索。</p>
-				<div class="editorial-mark" aria-hidden="true"><span>真</span><i></i><span>偽</span></div>
+				<p class="eyebrow">{$t.landing.featuresEyebrow}</p>
+				<h2 id="features-title">
+					{$t.landing.featuresHeading[0]}<br />{$t.landing.featuresHeading[1]}
+				</h2>
+				<p>
+					{$t.landing.featuresIntro[0]}<br />{$t.landing.featuresIntro[1]}<br />{$t.landing
+						.featuresIntro[2]}
+				</p>
+				<div class="editorial-mark" aria-hidden="true">
+					<span>{$t.landing.genuineMark}</span><i></i><span>{$t.landing.fakeMark}</span>
+				</div>
 			</div>
 			<div class="feature-list">
-				{#each features as feature (feature.number)}
+				{#each Object.entries($t.landing.features) as [id, feature] (id)}
 					<article class="feature-row">
 						<span class="feature-number" aria-hidden="true">{feature.number}</span>
 						<div>
@@ -209,17 +208,17 @@
 			<div class="section-space container">
 				<div class="section-heading">
 					<div>
-						<p class="eyebrow">入局指南 · 如何開始</p>
-						<h2 id="how-title">三步，入局。</h2>
+						<p class="eyebrow">{$t.landing.howEyebrow}</p>
+						<h2 id="how-title">{$t.landing.howHeading}</h2>
 					</div>
 					<a href={tutorialUrl} target="_blank" rel="noopener noreferrer" class="text-link"
-						>第一次玩？先看教學 <span aria-hidden="true">↗</span></a
+						>{$t.landing.firstTime} <span aria-hidden="true">↗</span></a
 					>
 				</div>
 				<ol class="steps">
-					{#each steps as step (step.number)}
+					{#each Object.entries($t.landing.steps) as [id, step], index (id)}
 						<li>
-							<span class="step-number" aria-hidden="true">{step.number}</span>
+							<span class="step-number" aria-hidden="true">0{index + 1}</span>
 							<h3>{step.title}</h3>
 							<p>{step.text}</p>
 						</li>
@@ -231,56 +230,56 @@
 		<section id="faq" class="faq-section section-space container" aria-labelledby="faq-title">
 			<div class="section-heading">
 				<div>
-					<p class="eyebrow">入席之前 · 常見問題</p>
-					<h2 id="faq-title">先解惑，再破局。</h2>
+					<p class="eyebrow">{$t.landing.faqEyebrow}</p>
+					<h2 id="faq-title">{$t.landing.faqHeading}</h2>
 				</div>
-				<p>把疑問留在這裡，把推理帶到桌上。</p>
+				<p>{$t.landing.faqIntro}</p>
 			</div>
 			<div class="faq-grid">
-				{#each faqItems as item (item.question)}
-					<article id={item.id} class="faq-item">
+				{#each Object.entries($t.landing.faq) as [id, item] (id)}
+					<article {id} class="faq-item">
 						<h3>{item.question}</h3>
 						<p>{item.answer}</p>
 					</article>
 				{/each}
 			</div>
 			<p class="help-note">
-				使用時遇到問題？<a
+				{$t.landing.needHelp}<a
 					href="https://github.com/ppuff1988/moa/issues"
 					target="_blank"
-					rel="noopener noreferrer">到 GitHub 回報問題 <span aria-hidden="true">↗</span></a
+					rel="noopener noreferrer">{$t.landing.reportIssue} <span aria-hidden="true">↗</span></a
 				>
 			</p>
 		</section>
 
 		<section class="closing-section container" aria-labelledby="closing-title">
 			<div>
-				<p class="eyebrow">好友已候，靜待開局</p>
-				<h2 id="closing-title">這一局，等你入席。</h2>
-				<p>傳承千年智慧，品鑑古董真偽。</p>
+				<p class="eyebrow">{$t.landing.closingEyebrow}</p>
+				<h2 id="closing-title">{$t.landing.closingHeading}</h2>
+				<p>{$t.landing.closingText}</p>
 			</div>
 			<a href="/auth/register" class="primary-link"
-				>註冊，開始第一局 <span aria-hidden="true">→</span></a
+				>{$t.landing.register} <span aria-hidden="true">→</span></a
 			>
 		</section>
 	</main>
 
 	<footer class="landing-footer container">
 		<div class="footer-top">
-			<a href="/" class="footer-brand">古董局中局 <span>MOA</span></a>
-			<nav class="footer-links" aria-label="頁尾導覽">
-				<a href="/terms">使用者條款</a><a
+			<a href="/" class="footer-brand">{$t.common.siteName} <span>MOA</span></a>
+			<nav class="footer-links" aria-label={$t.landing.footerNavLabel}>
+				<a href="/terms">{$t.landing.terms}</a><a
 					href={tutorialUrl}
 					target="_blank"
-					rel="noopener noreferrer">教學影片</a
+					rel="noopener noreferrer">{$t.landing.tutorial}</a
 				><a href="https://github.com/ppuff1988/moa" target="_blank" rel="noopener noreferrer"
 					>GitHub ↗</a
 				>
 			</nav>
 		</div>
 		<div class="footer-bottom">
-			<span class="footer-copyright">© {currentYear} 古董局中局非官方APP</span><span
-				>為每一場相聚，留一席好局。</span
+			<span class="footer-copyright">{$t.landing.copyright(currentYear)}</span><span
+				>{$t.landing.closingLine}</span
 			>
 		</div>
 	</footer>
