@@ -165,6 +165,20 @@ describe('Claude 審查結果', () => {
 		}
 	);
 
+	it('保留 SvelteKit 動態路由的中括號', () => {
+		const comment = gate.buildClaudeComment({
+			claude: {
+				...claudeFound,
+				findings: [{ ...finding, file: 'src/routes/room/[name]/+server.ts' }]
+			},
+			headSha: HEAD_SHA,
+			repositoryUrl: 'https://github.com/ppuff1988/moa'
+		});
+
+		expect(comment).toContain('[`src/routes/room/[name]/+server.ts:12`]');
+		expect(comment).toContain('/src/routes/room/%5Bname%5D/%2Bserver.ts#L12)');
+	});
+
 	it('留言附上固定 commit 的連結，且不會觸發通知或混入隱藏標記', () => {
 		const comment = gate.buildClaudeComment({
 			claude: {

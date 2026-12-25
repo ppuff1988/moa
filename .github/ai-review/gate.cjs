@@ -176,8 +176,8 @@ function buildClaudeComment({ claude, headSha, repositoryUrl }) {
 		sanitize(claude.summary, 2000)
 	);
 	for (const finding of claude.findings) {
-		const path = finding.file.replace(/^(?:\.\/)?head\//, '').replace(/[`\r\n[\]]/g, '');
-		const url = `${repositoryUrl}/blob/${headSha}/${encodeURI(path)}#L${finding.line}`;
+		const path = finding.file.replace(/^(?:\.\/)?head\//, '').replace(/[`\r\n]/g, '');
+		const url = `${repositoryUrl}/blob/${headSha}/${path.split('/').map(encodeURIComponent).join('/')}#L${finding.line}`;
 		const severity = finding.severity === 'high' ? '嚴重' : '中等';
 		lines.push(
 			'',
