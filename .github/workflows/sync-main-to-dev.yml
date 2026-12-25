@@ -153,7 +153,7 @@ jobs:
             core.setOutput('pr_number', String(pr.number));
             core.setOutput('pr_url', pr.html_url);
 
-            console.log('ℹ️ 等待 CI 與目前 commit 的 Codex Review 完成後，由 Auto Merge to Dev 合併');
+            console.log('ℹ️ 等待 CI 與目前 commit 的 AI Review 完成後，由 Auto Merge to Dev 合併');
   notify:
     name: TG 通知 - Sync Main→Dev
     runs-on: ubuntu-latest

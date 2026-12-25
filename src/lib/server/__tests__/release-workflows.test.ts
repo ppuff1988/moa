@@ -250,7 +250,7 @@ describe('release workflow contracts', () => {
 		expect(workflow).not.toContain('enablePullRequestAutoMerge');
 		expect(autoMerge).toContain("github.event.workflow_run.event == 'pull_request'");
 		expect(autoMerge).toContain("sourceBranch === 'main' ? 'merge' : 'squash'");
-		expect(autoMerge).toContain('等待 Codex Review');
+		expect(autoMerge).toContain('等待 AI Review');
 	});
 
 	it('reconciles every merged version and marks completion only after deployment', () => {
@@ -566,7 +566,7 @@ exit 0
 	});
 
 	it.each(['auto-merge-dev.yml', 'auto-merge-release.yml', 'auto-merge-hotfix.yml'])(
-		'binds CI and a finding-free Codex review to the current head in %s',
+		'binds CI and a passing AI review to the current head in %s',
 		(workflowName) => {
 			const workflow = readWorkflow(workflowName);
 
@@ -581,19 +581,14 @@ exit 0
 			expect(workflow).toContain(
 				'${{ github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.id }}-${{ github.event.workflow_run.head_sha }}'
 			);
-			expect(workflow).toContain('statuses: write');
-			expect(workflow).toContain('github.rest.repos.createCommitStatus');
-			expect(workflow).toContain("context: 'codex-review'");
-			expect(workflow).toContain("await setCodexStatus(pr.head.sha, 'pending'");
-			expect(workflow).toContain("await setCodexStatus(pr.head.sha, 'success'");
-			expect(workflow).toContain("await setCodexStatus(pr.head.sha, 'failure'");
-			expect(workflow).toContain('等待 Codex Review');
-			expect(workflow).toContain('chatgpt-codex-connector[bot]');
-			expect(workflow).toContain('codex-pull-request-review-summary');
-			expect(workflow).toContain('pulls.listReviewComments');
-			expect(workflow).not.toContain('findingReviews');
-			expect(workflow).toContain('if (findings.length > 0)');
-			expect(workflow).toContain('PR 在 Codex Review 期間有新 commit');
+			expect(workflow).toContain('await waitForAiReview(pr)');
+			expect(workflow).toContain("status.context === 'ai-review'");
+			expect(workflow).toContain("status.creator?.login === 'github-actions[bot]'");
+			expect(workflow).toContain('Date.parse(status.created_at) >= ciCompletedAt');
+			// 結果只能由 AI Review workflow 回報，自動合併流程不能自行寫入。
+			expect(workflow).not.toContain('createCommitStatus');
+			expect(workflow).not.toContain('codex-review');
+			expect(workflow).toContain('PR 在 AI Review 期間有新 commit');
 			expect(workflow).not.toContain("pr.mergeable_state === 'unstable'");
 		}
 	);
@@ -622,12 +617,94 @@ exit 0
 		expect(workflow).toContain('cancel-in-progress: true');
 	});
 
-	it('completes the required Codex check for manual main pull requests', () => {
+	it('leaves reviewed manual main pull requests for a person to merge', () => {
 		const workflow = readWorkflow('auto-merge-dev.yml');
 
 		expect(workflow).toContain("['dev', 'main'].includes(pr.base.ref)");
 		expect(workflow).toContain("pr.base.ref === 'main'");
-		expect(workflow).toContain('Codex Review 已完成，保留手動合併');
+		expect(workflow).toContain('AI Review 已完成，保留手動合併');
+	});
+
+	it('merges to dev only on an AI review reported after the current CI run', async () => {
+		const script = readGithubScript('auto-merge-dev.yml', 'merge');
+		const headSha = 'a'.repeat(40);
+		const pull = {
+			number: 7,
+			title: 'feat: example',
+			body: '',
+			state: 'open',
+			draft: false,
+			mergeable_state: 'clean',
+			head: { sha: headSha, ref: 'feature/example', repo: { full_name: 'ppuff1988/moa' } },
+			base: { sha: 'base-sha', ref: 'dev' }
+		};
+		const status = (state: string, createdAt: string, login = 'github-actions[bot]') => ({
+			context: 'ai-review',
+			state,
+			description: state,
+			created_at: createdAt,
+			creator: { login }
+		});
+		const before = '2026-12-25T00:00:00Z';
+		const completedAt = '2026-12-25T00:10:00Z';
+		const after = '2026-12-25T00:15:00Z';
+
+		async function run(polls: unknown[][]) {
+			let poll = 0;
+			const merge = vi.fn();
+			const github = {
+				rest: {
+					pulls: { get: vi.fn(async () => ({ data: pull })), merge },
+					repos: {
+						listCommitStatusesForRef: vi.fn(async () => ({
+							data: polls[Math.min(poll++, polls.length - 1)]
+						}))
+					},
+					git: { deleteRef: vi.fn() }
+				}
+			};
+			const context = {
+				repo: { owner: 'ppuff1988', repo: 'moa' },
+				payload: {
+					repository: { full_name: 'ppuff1988/moa' },
+					workflow_run: {
+						head_sha: headSha,
+						updated_at: completedAt,
+						pull_requests: [{ number: 7, base: { sha: 'base-sha', ref: 'dev' } }]
+					}
+				}
+			};
+			const core = { info: vi.fn(), notice: vi.fn(), setOutput: vi.fn() };
+			const immediate = (callback: () => void) => callback();
+			const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+			const result = new AsyncFunction(
+				'github',
+				'context',
+				'core',
+				'setTimeout',
+				'console',
+				script
+			)(github, context, core, immediate, { log: vi.fn() });
+			return { result, merge };
+		}
+
+		// 舊的失敗與等待中的狀態都不影響這次通過。
+		const passed = await run([
+			[status('failure', before)],
+			[status('pending', after), status('failure', before)],
+			[status('success', after), status('pending', after)]
+		]);
+		await passed.result;
+		expect(passed.merge).toHaveBeenCalledWith(expect.objectContaining({ sha: headSha }));
+
+		const failed = await run([[status('failure', after), status('success', before)]]);
+		await expect(failed.result).rejects.toThrow('AI Review 未通過');
+		expect(failed.merge).not.toHaveBeenCalled();
+
+		// 舊結果與其他帳號寫入的狀態不能放行。
+		const untrusted = await run([[status('success', after, 'someone'), status('success', before)]]);
+		await expect(untrusted.result).rejects.toThrow('等待 AI Review 逾時');
+		expect(untrusted.merge).not.toHaveBeenCalled();
 	});
 
 	it('requests a new Codex review after the automation changes a hotfix head', () => {
