@@ -1,6 +1,8 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
 	import VotingChip from '$lib/components/ui/VotingChip.svelte';
-	import { chineseNumeral } from '$lib/utils/round';
+
+	const t = useI18n();
 
 	interface BeastHead {
 		id: number;
@@ -161,11 +163,11 @@
 >
 	<div class="section-header">
 		<div class="spacer"></div>
-		<h3 class="section-title">第{chineseNumeral(currentRound)}回合</h3>
+		<h3 class="section-title">{$t.common.roundTitle(currentRound)}</h3>
 		<button
 			class="toggle-button"
 			onclick={toggleCollapse}
-			aria-label={isCollapsed ? '展開獸首' : '收起獸首'}
+			aria-label={isCollapsed ? $t.artifacts.expand : $t.artifacts.collapse}
 		>
 			{isCollapsed ? '▼' : '▲'}
 		</button>
@@ -199,18 +201,18 @@
 						<div class="beast-name">{beast.animal}</div>
 						{#if shouldShowGenuine(beast)}
 							<div class="beast-status" class:is-real={beast.identifiedIsGenuine}>
-								{beast.identifiedIsGenuine ? '真品' : '贗品'}
+								{beast.identifiedIsGenuine ? $t.common.genuine : $t.common.fake}
 							</div>
 						{:else if failedIdentifications.includes(beast.id)}
-							<div class="beast-status failed">無法鑑定</div>
+							<div class="beast-status failed">{$t.artifacts.unable}</div>
 						{:else}
-							<div class="beast-status unknown">未鑑定</div>
+							<div class="beast-status unknown">{$t.artifacts.notIdentified}</div>
 						{/if}
 						{#if blockedArtifacts.includes(beast.id)}
 							<div class="lock-indicator">🔒</div>
 						{/if}
 						{#if showVotingResults && beast.votes > 0}
-							<div class="vote-count">{beast.votes} 票</div>
+							<div class="vote-count">{$t.common.votes(beast.votes)}</div>
 						{/if}
 						{#if votingControls}
 							<div class="card-voting-controls">
@@ -224,7 +226,7 @@
 								<div class="chip-stepper">
 									<button
 										type="button"
-										aria-label={`減少投給${beast.animal}首的籌碼`}
+										aria-label={$t.artifacts.removeChip($t.common.artifactName(beast.animal))}
 										disabled={votingControls.locked ||
 											(votingControls.allocations[beast.id] ?? 0) === 0}
 										onclick={(event) => {
@@ -232,10 +234,12 @@
 											votingControls.onAdjust(beast.id, -1);
 										}}>−</button
 									>
-									<output aria-live="polite">{votingControls.allocations[beast.id] ?? 0} 枚</output>
+									<output aria-live="polite"
+										>{$t.common.chips(votingControls.allocations[beast.id] ?? 0)}</output
+									>
 									<button
 										type="button"
-										aria-label={`增加投給${beast.animal}首的籌碼`}
+										aria-label={$t.artifacts.addChip($t.common.artifactName(beast.animal))}
 										disabled={votingControls.locked || votingControls.remaining === 0}
 										onclick={(event) => {
 											event.stopPropagation();
@@ -255,23 +259,23 @@
 				{#if hasIdentifySkill}
 					<div class="identify-hint-content">
 						<div class="hint-icon">🔍</div>
-						<p class="hint-text">點擊上方的獸首進行鑑定</p>
+						<p class="hint-text">{$t.artifacts.tapToIdentify}</p>
 						{#if remainingIdentifyCount > 0}
 							<div class="remaining-badge">
-								<span class="badge-label">剩餘鑑定次數</span>
+								<span class="badge-label">{$t.artifacts.remaining}</span>
 								<span class="badge-count">{remainingIdentifyCount}</span>
 							</div>
 						{:else}
 							<div class="completed-badge">
 								<span>✓</span>
-								<span>已用完所有鑑定次數</span>
+								<span>{$t.artifacts.allUsed}</span>
 							</div>
 						{/if}
 					</div>
 				{:else}
 					<div class="no-skill-hint">
 						<div class="no-skill-icon">⊘</div>
-						<p class="no-skill-text">你的角色無法鑑定獸首</p>
+						<p class="no-skill-text">{$t.artifacts.roleCannotIdentify}</p>
 					</div>
 				{/if}
 			</div>

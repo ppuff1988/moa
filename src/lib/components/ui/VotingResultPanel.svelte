@@ -1,11 +1,14 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
+	import type { Messages } from '$lib/i18n/messages/zh-TW';
 	import SettlementButton from '$lib/components/game/SettlementButton.svelte';
 	import Portal from '$lib/components/ui/Portal.svelte';
 	import VotingChip from '$lib/components/ui/VotingChip.svelte';
 	import { addNotification } from '$lib/stores/notifications';
 	import type { PublishedVotingResult } from '$lib/types/game';
 	import { requestNextRound } from '$lib/utils/nextRound';
-	import { chineseNumeral } from '$lib/utils/round';
+
+	const t = useI18n();
 
 	export let roomName: string;
 	export let votingResult: PublishedVotingResult | null = null;
@@ -55,17 +58,17 @@
 				currentRound,
 				onNextRound,
 				onSynchronizationError: () => {
-					addNotification('下一回合已開始，但畫面同步失敗，請重新整理', 'warning');
+					addNotification((m) => m.voteResult.syncFailed, 'warning');
 				}
 			});
 
 			if (!response.ok) {
 				const error = await response.json();
-				addNotification(error.message || '開始下一回合失敗', 'error');
+				addNotification(error.message || ((m: Messages) => m.voteResult.startFailed), 'error');
 			}
 		} catch (error) {
 			console.error('開始下一回合錯誤:', error);
-			addNotification('開始下一回合失敗，請檢查網路連接', 'error');
+			addNotification((m) => m.voteResult.startNetworkError, 'error');
 		} finally {
 			isStartingNextRound = false;
 		}
@@ -77,13 +80,13 @@
 		<div class="modal-dialog">
 			<div class="voting-result-panel">
 				<div class="result-header">
-					<h4 class="result-title">投票結果公布</h4>
-					<p class="result-description">本回合投票已完成</p>
+					<h4 class="result-title">{$t.voteResult.title}</h4>
+					<p class="result-description">{$t.voteResult.description}</p>
 				</div>
 				<div class="result-content">
 					{#if votingResult && topTwo.length === 2}
 						{#if votingResult.artifacts?.length}
-							<div class="detailed-results" aria-label="四個獸首投票結果">
+							<div class="detailed-results" aria-label={$t.voteResult.resultsLabel}>
 								{#each votingResult.artifacts as beast (beast.id)}
 									<article
 										class="detailed-result-card"
@@ -95,7 +98,7 @@
 												<img
 													class="artifact-portrait-image"
 													src={getZodiacImagePath(beast.animal)}
-													alt={`${beast.animal}首雕像`}
+													alt={$t.common.artifactStatue($t.common.artifactName(beast.animal))}
 													width="341"
 													height="384"
 													decoding="async"
@@ -108,24 +111,33 @@
 														{#if beast.rank === 1 || beast.rank === 2}
 															<span
 																class="result-medal"
-																aria-label={beast.rank === 1 ? '第一名金牌' : '第二名銀牌'}
+																aria-label={beast.rank === 1
+																	? $t.voteResult.goldMedal
+																	: $t.voteResult.silverMedal}
 															>
 																{getRankBadge(beast.rank)}
 															</span>
 														{/if}
 														<div>
 															<span class="result-rank">
-																{beast.rank ? `第 ${beast.rank} 名` : '未入選'}
+																{beast.rank ? $t.common.rank(beast.rank) : $t.common.notSelected}
 															</span>
-															<h5>{beast.animal}首</h5>
+															<h5>{$t.common.artifactName(beast.animal)}</h5>
 														</div>
 													</div>
-													<strong class="detailed-vote-total">{beast.votes}<span>票</span></strong>
+													<strong class="detailed-vote-total"
+														>{beast.votes}<span>{$t.common.voteUnit}</span></strong
+													>
 												</div>
 
-												<div class="color-breakdown" aria-label={`${beast.animal}首顏色票數`}>
+												<div
+													class="color-breakdown"
+													aria-label={$t.voteResult.colorVotes(
+														$t.common.artifactName(beast.animal)
+													)}
+												>
 													{#if beast.colorBreakdown.length === 0}
-														<span class="zero-chip-result">本輪無籌碼</span>
+														<span class="zero-chip-result">{$t.voteResult.noChips}</span>
 													{:else}
 														{#each beast.colorBreakdown as item (`${beast.id}-${item.color}`)}
 															<div class="color-chip-row">
@@ -133,9 +145,12 @@
 																	colorCode={item.colorCode}
 																	layers={item.chips}
 																	size="small"
-																	label={`${item.color}色籌碼 ${item.chips} 枚`}
+																	label={$t.voteResult.chipLabel(
+																		$t.common.colorLabel(item.color),
+																		item.chips
+																	)}
 																/>
-																<span>{item.color}色</span>
+																<span>{$t.common.colorLabel(item.color)}</span>
 																<strong>×{item.chips}</strong>
 															</div>
 														{/each}
@@ -145,13 +160,15 @@
 										</div>
 
 										{#if beast.rank === 1}
-											<div class="detailed-status pending">第一名 · 真偽待揭曉</div>
+											<div class="detailed-status pending">{$t.voteResult.firstPlacePending}</div>
 										{:else if beast.rank === 2}
 											<div
 												class="detailed-status"
 												class:is-real={votingResult.secondPlace.isGenuine}
 											>
-												第二名 · {votingResult.secondPlace.isGenuine ? '真品' : '贗品'}
+												{$t.voteResult.secondPlace(
+													votingResult.secondPlace.isGenuine ? $t.common.genuine : $t.common.fake
+												)}
 											</div>
 										{/if}
 									</article>
@@ -163,18 +180,20 @@
 									<div class="result-card" class:top-one={index === 0} class:top-two={index === 1}>
 										<div class="rank-badge-large">{getRankBadge(index + 1)}</div>
 										<div class="beast-info">
-											<h5 class="beast-name">{beast.animal}首</h5>
-											<div class="vote-count">{beast.votes} 票</div>
+											<h5 class="beast-name">{$t.common.artifactName(beast.animal)}</h5>
+											<div class="vote-count">{$t.common.votes(beast.votes)}</div>
 										</div>
 										{#if index === 0}
-											<div class="beast-status-pending">待揭曉</div>
+											<div class="beast-status-pending">{$t.voteResult.pending}</div>
 										{:else if index === 1}
 											<!-- 第二名一定會公布真偽 -->
 											<div
 												class="beast-status-large"
 												class:is-real={votingResult.secondPlace.isGenuine}
 											>
-												{votingResult.secondPlace.isGenuine ? '真品 ✓' : '贗品 ✗'}
+												{votingResult.secondPlace.isGenuine
+													? `${$t.common.genuine} ✓`
+													: `${$t.common.fake} ✗`}
 											</div>
 										{/if}
 									</div>
@@ -183,7 +202,7 @@
 						{/if}
 					{:else}
 						<div class="no-votes-message">
-							<p>載入投票結果中...</p>
+							<p>{$t.voteResult.loading}</p>
 						</div>
 					{/if}
 
@@ -197,9 +216,9 @@
 								>
 									{#if isStartingNextRound}
 										<span class="spinner"></span>
-										<span>啟動中...</span>
+										<span>{$t.voteResult.starting}</span>
 									{:else}
-										開始第{chineseNumeral(currentRound + 1)}回合
+										{$t.voteResult.startRound(currentRound + 1)}
 									{/if}
 								</button>
 							{:else}

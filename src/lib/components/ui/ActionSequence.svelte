@@ -1,5 +1,10 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
+	import { resolveText, type DisplayText } from '$lib/i18n/display-text';
+	import type { Messages } from '$lib/i18n/messages/zh-TW';
 	import VotingChip from '$lib/components/ui/VotingChip.svelte';
+
+	const t = useI18n();
 
 	export let roomName: string;
 	export let isOpen: boolean = false;
@@ -68,7 +73,7 @@
 
 	let actionHistory: ActionHistory | null = null;
 	let isLoading = false; // 改為 false，避免阻擋初次調用
-	let error: string | null = null;
+	let error: DisplayText | null = null;
 
 	async function fetchActionHistory() {
 		isLoading = true;
@@ -84,119 +89,107 @@
 				if (data.success) {
 					actionHistory = data;
 				} else {
-					error = data.error || '獲取資料失敗';
+					error = data.error || ((m: Messages) => m.history.loadFailed);
 				}
 			} else {
-				error = '無法獲取行動歷史';
+				error = (m) => m.history.unavailable;
 			}
 		} catch (err) {
 			console.error('獲取行動歷史錯誤:', err);
-			error = '網路錯誤';
+			error = (m) => m.history.networkError;
 		} finally {
 			isLoading = false;
 		}
 	}
 
-	function getActionTypeText(type: string): string {
-		const typeMap: Record<string, string> = {
-			identify_artifact: '鑑定寶物',
-			identify_player: '鑑定玩家',
-			attack_player: '攻擊玩家',
-			block_artifact: '封鎖寶物',
-			swap_artifacts: '交換真偽',
-			fool_player: '迷惑玩家',
-			blocked_by_attack: '被攻擊無法行動',
-			skip: '跳過',
-			unknown: '未知行動'
-		};
+	function getActionTypeText(type: string, messages: Messages): string {
+		const typeMap: Record<string, string> = messages.history.actionTypes;
 		return typeMap[type] || type;
 	}
 
-	function getPhaseText(phase: string): string {
-		const phaseMap: Record<string, string> = {
-			action: '行動階段',
-			discussion: '討論階段',
-			voting: '投票階段',
-			result: '投票結果',
-			identification: '鑑人階段',
-			completed: '遊戲結束'
-		};
+	function getPhaseText(phase: string, messages: Messages): string {
+		const phaseMap: Record<string, string> = messages.history.phases;
 		return phaseMap[phase] || phase;
 	}
 
 	// 新增：格式化行動詳情
-	function getActionDetails(action: Action): string[] {
+	function getActionDetails(action: Action, messages: Messages): string[] {
+		const text = messages.history.details;
 		const details: string[] = [];
 
 		// 根據不同的行動類型顯示不同的詳情
 		switch (action.type) {
 			case 'identify_artifact':
 				if (action.data.artifactName) {
-					details.push(`寶物：${action.data.artifactName}`);
+					details.push(text.artifact(String(action.data.artifactName)));
 				}
 				if (action.data.blocked) {
-					details.push('❌ 無法鑑定');
+					details.push(`❌ ${text.unable}`);
 				} else if (action.data.result !== undefined) {
-					details.push(`結果：${action.data.result ? '真品 ✓' : '贗品 ✗'}`);
+					details.push(
+						text.result(
+							action.data.result ? `${messages.common.genuine} ✓` : `${messages.common.fake} ✗`
+						)
+					);
 				}
 				break;
 
 			case 'identify_player':
 				if (action.data.targetPlayerNickname) {
-					details.push(`目標玩家：${action.data.targetPlayerNickname}`);
+					details.push(text.targetPlayer(String(action.data.targetPlayerNickname)));
 				}
 				if (action.data.blocked) {
 					// 只有自己被攻擊才會無法鑑定
-					details.push('❌ 自己被攻擊無法鑑定');
+					details.push(`❌ ${text.attackedUnableToIdentify}`);
 				} else if (action.data.camp) {
 					const campText =
 						action.data.camp === 'good'
-							? '許愿陣營 👼'
+							? `${messages.common.camps.good} 👼`
 							: action.data.camp === 'bad'
-								? '老朝奉陣營 😈'
+								? `${messages.common.camps.bad} 😈`
 								: String(action.data.camp);
-					details.push(`鑑定結果：${campText}`);
+					details.push(text.identifyResult(campText));
 				}
 				break;
 
 			case 'attack_player':
 				if (action.data.targetPlayerNickname) {
-					details.push(`目標玩家：${action.data.targetPlayerNickname}`);
+					details.push(text.targetPlayer(String(action.data.targetPlayerNickname)));
 				}
 				if (action.data.attackedRound) {
-					details.push(`將在第 ${action.data.attackedRound} 回合受影響`);
+					details.push(text.affectedInRound(String(action.data.attackedRound)));
 				} else if (action.data.blockedRound) {
 					// 向後兼容舊的 blockedRound 欄位
-					details.push(`該玩家將在第 ${action.data.blockedRound} 回合無法行動`);
+					details.push(text.blockedInRound(String(action.data.blockedRound)));
 				}
 				break;
 
 			case 'block_artifact':
 				if (action.data.artifactName) {
-					details.push(`寶物：${action.data.artifactName}`);
+					details.push(text.artifact(String(action.data.artifactName)));
 				}
 				if (action.data.blocked) {
-					details.push('❌ 被攻擊無法封鎖');
+					details.push(`❌ ${text.attackedUnableToBlock}`);
 				} else {
-					details.push('該寶物已被封鎖');
+					details.push(text.artifactBlocked);
 				}
 				break;
 
 			case 'swap_artifacts':
 				if (action.data.blocked) {
-					details.push('❌ 被攻擊無法交換真偽');
+					details.push(`❌ ${text.attackedUnableToSwap}`);
 				} else if (action.data.artifactNames && Array.isArray(action.data.artifactNames)) {
-					details.push(`交換了 ${(action.data.artifactNames as unknown[]).length} 個寶物的真偽`);
+					details.push(text.swappedCount(action.data.artifactNames.length));
 				} else {
-					details.push('交換了本回合寶物的真偽');
+					details.push(text.swapped);
 				}
 				break;
 
 			case 'fool_player':
 				if (action.data.targetPlayerNickname) {
-					details.push(`目標玩家：${action.data.targetPlayerNickname}`);
+					details.push(text.targetPlayer(String(action.data.targetPlayerNickname)));
 				}
-				details.push('該玩家被迷惑');
+				details.push(text.playerFooled);
 				break;
 
 			case 'blocked_by_attack':
@@ -237,38 +230,40 @@
 			tabindex="0"
 		>
 			<div class="modal-header">
-				<h2>回合歷史</h2>
-				<button class="close-btn" on:click={closeModal} aria-label="關閉">✕</button>
+				<h2>{$t.history.title}</h2>
+				<button class="close-btn" on:click={closeModal} aria-label={$t.common.close}>✕</button>
 			</div>
 
 			<div class="modal-body">
 				{#if isLoading}
-					<div class="loading">載入中...</div>
+					<div class="loading">{$t.history.loading}</div>
 				{:else if error}
-					<div class="error">{error}</div>
+					<div class="error">{resolveText(error, $t)}</div>
 				{:else if actionHistory}
 					<div class="player-info">
 						<div class="info-row">
-							<span class="label">玩家顏色：</span>
+							<span class="label">{$t.history.playerColor}</span>
 							<span class="value">{actionHistory.playerInfo.nickname}</span>
 						</div>
 						{#if actionHistory.playerInfo.role}
 							<div class="info-row">
-								<span class="label">角色：</span>
+								<span class="label">{$t.history.role}</span>
 								<span class="value">{actionHistory.playerInfo.role.name}</span>
 								<span
 									class="camp-badge"
 									class:camp-good={actionHistory.playerInfo.role.camp === 'good'}
 									class:camp-bad={actionHistory.playerInfo.role.camp !== 'good'}
 								>
-									{actionHistory.playerInfo.role.camp === 'good' ? '許愿陣營 👼' : '老朝奉陣營 😈'}
+									{actionHistory.playerInfo.role.camp === 'good'
+										? `${$t.common.camps.good} 👼`
+										: `${$t.common.camps.bad} 😈`}
 								</span>
 							</div>
 						{/if}
 						{#if actionHistory.currentRound}
 							<div class="info-row">
-								<span class="label">當前回合：</span>
-								<span class="value highlight">第 {actionHistory.currentRound} 回合</span>
+								<span class="label">{$t.history.currentRound}</span>
+								<span class="value highlight">{$t.common.round(actionHistory.currentRound)}</span>
 							</div>
 						{/if}
 					</div>
@@ -281,23 +276,23 @@
 								class:round-completed={round.isCompleted}
 							>
 								<div class="round-header">
-									<h3>第 {round.roundNumber} 回合</h3>
-									<span class="phase-badge">{getPhaseText(round.phase)}</span>
+									<h3>{$t.common.round(round.roundNumber)}</h3>
+									<span class="phase-badge">{getPhaseText(round.phase, $t)}</span>
 									{#if round.roundNumber === actionHistory.currentRound}
-										<span class="current-badge">進行中</span>
+										<span class="current-badge">{$t.history.inProgress}</span>
 									{/if}
 								</div>
 
 								{#if round.playerOrder.length > 0}
 									<details class="round-summary-section player-order-disclosure">
 										<summary class="disclosure-summary">
-											<span>玩家行動順序</span>
-											<small>{round.playerOrder.length} 位玩家</small>
+											<span>{$t.history.playerOrder}</span>
+											<small>{$t.common.playerCount(round.playerOrder.length)}</small>
 											<span class="disclosure-icon" aria-hidden="true"></span>
 										</summary>
 										<ol
 											class="player-order-list disclosure-content"
-											aria-label={`第 ${round.roundNumber} 回合玩家順序`}
+											aria-label={$t.history.orderLabel(round.roundNumber)}
 										>
 											{#each round.playerOrder as orderedPlayer (orderedPlayer.playerId)}
 												<li class:is-me={orderedPlayer.playerId === actionHistory.playerInfo.id}>
@@ -309,11 +304,13 @@
 													<span class="ordered-player-identity">
 														<span class="ordered-player-name">{orderedPlayer.nickname}</span>
 														{#if orderedPlayer.playerId === actionHistory.playerInfo.id}
-															<span class="me-label">你</span>
+															<span class="me-label">{$t.history.you}</span>
 														{/if}
 													</span>
 													<span class="ordered-player-color"
-														>{orderedPlayer.color ?? '未設定'}色</span
+														>{orderedPlayer.color
+															? $t.common.colorLabel(orderedPlayer.color)
+															: $t.common.noColor}</span
 													>
 												</li>
 											{/each}
@@ -323,40 +320,48 @@
 
 								{#if round.myOrderIndex !== null}
 									<div class="order-info">
-										<span
-											>我的行動順序：第 {round.myOrderIndex} 位（共 {round.totalPlayers} 位玩家）</span
-										>
+										<span>{$t.history.myOrder(round.myOrderIndex, round.totalPlayers)}</span>
 									</div>
 								{/if}
 
 								{#if round.votingResult}
 									<section
 										class="round-summary-section voting-history"
-										aria-label={`第 ${round.roundNumber} 回合投票結果`}
+										aria-label={$t.history.voteResultLabel(round.roundNumber)}
 									>
-										<h4>投票結果</h4>
+										<h4>{$t.history.voteResult}</h4>
 										<div class="selected-artifacts">
 											<div class="selected-artifact first-place">
-												<span>🥇 第一名</span>
-												<strong>{round.votingResult.firstPlace.animal}首</strong>
-												<small>{round.votingResult.firstPlace.votes} 票 · 真偽未公開</small>
+												<span>🥇 {$t.history.firstPlace}</span>
+												<strong
+													>{$t.common.artifactName(round.votingResult.firstPlace.animal)}</strong
+												>
+												<small
+													>{$t.history.firstPlaceVotes(round.votingResult.firstPlace.votes)}</small
+												>
 											</div>
 											<div class="selected-artifact second-place">
-												<span>🥈 第二名</span>
-												<strong>{round.votingResult.secondPlace.animal}首</strong>
+												<span>🥈 {$t.history.secondPlace}</span>
+												<strong
+													>{$t.common.artifactName(round.votingResult.secondPlace.animal)}</strong
+												>
 												<small class:is-genuine={round.votingResult.secondPlace.isGenuine}>
-													{round.votingResult.secondPlace.votes} 票 · {round.votingResult
-														.secondPlace.isGenuine
-														? '真品'
-														: '贗品'}
+													{$t.history.secondPlaceVotes(
+														round.votingResult.secondPlace.votes,
+														round.votingResult.secondPlace.isGenuine
+															? $t.common.genuine
+															: $t.common.fake
+													)}
 												</small>
 											</div>
 										</div>
 
 										<details class="chip-breakdown-disclosure">
 											<summary class="disclosure-summary">
-												<span>四獸首票數與籌碼明細</span>
-												<small>{round.votingResult.artifacts.length} 個獸首</small>
+												<span>{$t.history.chipDetails}</span>
+												<small
+													>{$t.history.artifactCount(round.votingResult.artifacts.length)}</small
+												>
 												<span class="disclosure-icon" aria-hidden="true"></span>
 											</summary>
 											<div class="artifact-vote-grid disclosure-content">
@@ -369,22 +374,22 @@
 														<header>
 															<div>
 																{#if artifact.rank === 1}
-																	<span class="artifact-rank">🥇 入選</span>
+																	<span class="artifact-rank">🥇 {$t.history.selected}</span>
 																{:else if artifact.rank === 2}
-																	<span class="artifact-rank">🥈 入選</span>
+																	<span class="artifact-rank">🥈 {$t.history.selected}</span>
 																{:else}
-																	<span class="artifact-rank">未入選</span>
+																	<span class="artifact-rank">{$t.common.notSelected}</span>
 																{/if}
-																<strong>{artifact.animal}首</strong>
+																<strong>{$t.common.artifactName(artifact.animal)}</strong>
 															</div>
 															<span class="artifact-vote-total"
-																>{artifact.votes}<small>票</small></span
+																>{artifact.votes}<small>{$t.common.voteUnit}</small></span
 															>
 														</header>
 
 														<div class="history-chip-breakdown">
 															{#if artifact.colorBreakdown.length === 0}
-																<span class="no-chip-detail">無玩家籌碼明細</span>
+																<span class="no-chip-detail">{$t.history.noChipDetails}</span>
 															{:else}
 																{#each artifact.colorBreakdown as chip (`${artifact.id}-${chip.playerId}`)}
 																	<div class="history-chip-row">
@@ -392,11 +397,15 @@
 																			colorCode={chip.colorCode}
 																			layers={chip.chips}
 																			size="small"
-																			label={`${chip.nickname}的${chip.color}色籌碼 ${chip.chips} 枚`}
+																			label={$t.history.chipLabel(
+																				chip.nickname,
+																				$t.common.colorLabel(chip.color),
+																				chip.chips
+																			)}
 																		/>
 																		<span>
 																			<strong>{chip.nickname}</strong>
-																			<small>{chip.color}色</small>
+																			<small>{$t.common.colorLabel(chip.color)}</small>
 																		</span>
 																		<b>×{chip.chips}</b>
 																	</div>
@@ -414,23 +423,23 @@
 								{#if round.isAttacked && round.actions.length > 0}
 									<div class="attacked-warning">
 										<span class="warning-icon">⚠️</span>
-										<span>本回合你被攻擊了，無法執行任何行動！</span>
+										<span>{$t.history.attackedWarning}</span>
 									</div>
 								{/if}
 
 								{#if round.actions.length > 0}
 									<div class="actions-list">
-										<h4>已執行的行動：</h4>
+										<h4>{$t.history.actionsHeading}</h4>
 										{#each round.actions as action (action.id)}
 											<div class="action-item">
 												<div class="action-header">
-													<span class="action-type">{getActionTypeText(action.type)}</span>
+													<span class="action-type">{getActionTypeText(action.type, $t)}</span>
 													<!--													<span class="action-time">{formatTimestamp(action.timestamp)}</span>-->
 												</div>
 												<!-- 新增：顯示更詳細的行動資訊 -->
-												{#if getActionDetails(action).length > 0}
+												{#if getActionDetails(action, $t).length > 0}
 													<div class="action-full-details">
-														{#each getActionDetails(action) as detail, index (index)}
+														{#each getActionDetails(action, $t) as detail, index (index)}
 															<div class="detail-item">{detail}</div>
 														{/each}
 													</div>
@@ -440,9 +449,9 @@
 									</div>
 								{:else if round.isAttacked && round.myOrderIndex !== null}
 									<!-- 如果被攻擊且沒有行動，顯示特別提示 -->
-									<div class="no-actions">因被攻擊而無法行動</div>
+									<div class="no-actions">{$t.history.attackedNoAction}</div>
 								{:else}
-									<div class="no-actions">尚未執行任何行動</div>
+									<div class="no-actions">{$t.history.noActions}</div>
 								{/if}
 
 								<!--								<div class="round-footer">-->
@@ -455,7 +464,7 @@
 						{/each}
 
 						{#if actionHistory.rounds.length === 0}
-							<div class="no-rounds">遊戲尚未開始任何回合</div>
+							<div class="no-rounds">{$t.history.noRounds}</div>
 						{/if}
 					</div>
 				{/if}
