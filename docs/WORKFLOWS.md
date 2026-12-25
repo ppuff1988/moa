@@ -193,6 +193,11 @@ Ruleset 另外要求 PR、`lint`、`test-unit`、`test-api`、`ai-review` 與 co
   - AI Review：`CLAUDE_CODE_OAUTH_TOKEN`（Secret）
   - 通知：`TELEGRAM_BOT_TOKEN`（Secret）、`TELEGRAM_CHAT_ID`（Secret）
 - 自動建立分支／PR 與自我 dispatch 使用 `PAT`，確保後續 workflow 會被觸發
+- Actions 事件政策（必要）：
+  - GitHub 自 2026-12-02 起預設封鎖公開 repository 的 `pull_request_target`。`Auto Version Bump` 需要這個事件，否則 Hotfix PR 不會自動升版，執行紀錄會顯示 startup failure
+  - Repository → Settings → Actions → Policies 設有 `Allow pull_request_target for Auto Version Bump`，只套用於 `.github/workflows/auto-version.yml`，其他 workflow 仍維持封鎖
+  - 政策是允許清單，目前包含 `pull_request_target`、`push`、`issues`、`workflow_dispatch`。替該 workflow 新增觸發事件時，須同步加入政策
+  - 該 workflow 不可 checkout 或執行 PR 的程式碼
 - 避免使用 `[skip ci]` / `[ci skip]`：
   - 這會讓 PR 的 `CI Test` 不執行，導致 `auto-merge-dev` 不會啟動
 
