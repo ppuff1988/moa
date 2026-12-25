@@ -182,4 +182,9 @@
 			font-size: 1.25rem;
 		}
 	}
+
+	/* 英文較長，預留右上角勾號的位置 */
+	.step.completed:lang(en) {
+		padding-right: 1.5rem;
+	}
 </style>

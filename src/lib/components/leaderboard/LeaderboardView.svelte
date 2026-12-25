@@ -24,7 +24,7 @@
 	let heading = $derived(
 		selectedRole ? $t.leaderboard.roleHeading(selectedRole.name) : $t.leaderboard.heading
 	);
-	const number = new Intl.NumberFormat('zh-TW');
+	let number = $derived(new Intl.NumberFormat($t.locale));
 
 	function winnerNames(winners: AwardWinner[], count: number) {
 		const names = winners.map((winner) => winner.nickname).join($t.leaderboard.nameSeparator);
@@ -68,7 +68,9 @@
 						><strong>{winnerNames(leaderboard.leaders, leaderboard.leaderCount)}</strong>
 					</div>
 					<p class="honor-wins">
-						{number.format(leaderboard.leaderWins)}<span>{$t.leaderboard.winUnit}</span>
+						{number.format(leaderboard.leaderWins)}<span
+							>{$t.leaderboard.winUnit(leaderboard.leaderWins)}</span
+						>
 					</p>
 				{:else}<div>
 						<span class="recipient-label">{$t.leaderboard.noWinner}</span><strong
@@ -83,15 +85,27 @@
 	<dl class="stats-strip" aria-label={$t.leaderboard.statsLabel}>
 		<div>
 			<dt>{$t.leaderboard.rankedPlayers}</dt>
-			<dd>{number.format(leaderboard.totalPlayers)}<small>{$t.leaderboard.playerUnit}</small></dd>
+			<dd>
+				{number.format(leaderboard.totalPlayers)}<small
+					>{$t.leaderboard.playerUnit(leaderboard.totalPlayers)}</small
+				>
+			</dd>
 		</div>
 		<div>
 			<dt>{$t.leaderboard.completedGames}</dt>
-			<dd>{number.format(leaderboard.totalGames)}<small>{$t.leaderboard.gameUnit}</small></dd>
+			<dd>
+				{number.format(leaderboard.totalGames)}<small
+					>{$t.leaderboard.gameUnit(leaderboard.totalGames)}</small
+				>
+			</dd>
 		</div>
 		<div>
 			<dt>{$t.leaderboard.mostWins}</dt>
-			<dd>{number.format(leaderboard.leaderWins)}<small>{$t.leaderboard.winUnit}</small></dd>
+			<dd>
+				{number.format(leaderboard.leaderWins)}<small
+					>{$t.leaderboard.winUnit(leaderboard.leaderWins)}</small
+				>
+			</dd>
 		</div>
 		<div class="scope-note">
 			<dt>{$t.leaderboard.scope}</dt>
@@ -238,7 +252,8 @@
 									: $t.leaderboard.roleWinner}</span
 							><strong>{winnerNames(role.leaders, role.leaderCount)}</strong><span
 								class="award-count"
-								>{number.format(role.leaderWins)} <small>{$t.leaderboard.winUnit}</small></span
+								>{number.format(role.leaderWins)}
+								<small>{$t.leaderboard.winUnit(role.leaderWins)}</small></span
 							>{:else}<span class="winner-label">{$t.leaderboard.noRoleWinner}</span><strong
 								>{$t.leaderboard.vacant}</strong
 							><span class="award-count muted" aria-hidden="true">—</span>{/if}

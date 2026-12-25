@@ -383,7 +383,8 @@
 																<strong>{$t.common.artifactName(artifact.animal)}</strong>
 															</div>
 															<span class="artifact-vote-total"
-																>{artifact.votes}<small>{$t.common.voteUnit}</small></span
+																>{artifact.votes}<small>{$t.common.voteUnit(artifact.votes)}</small
+																></span
 															>
 														</header>
 

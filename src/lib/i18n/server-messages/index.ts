@@ -1,4 +1,5 @@
 import type { Locale } from '../locale';
+import { enServerMessages } from './en';
 import { zhCNServerMessages } from './zh-CN';
 
 export type MessagePattern = [pattern: RegExp, translate: (...values: string[]) => string];
@@ -10,7 +11,8 @@ export interface ServerMessages {
 
 /** 伺服器一律回傳繁體中文，因此繁中不需要對照。 */
 const translations: Record<Exclude<Locale, 'zh-TW'>, ServerMessages> = {
-	'zh-CN': zhCNServerMessages
+	'zh-CN': zhCNServerMessages,
+	en: enServerMessages
 };
 
 /** 找不到對照時回傳 undefined，讓測試能分辨「沒有對照」與「譯文和原文相同」。 */

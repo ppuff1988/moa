@@ -149,4 +149,13 @@
 			font-size: 0.8125rem;
 		}
 	}
+
+	/* 英文名稱與結果較長：名稱移到圖片下方，結果可換行 */
+	.animal:lang(en) {
+		flex-direction: column;
+	}
+	.result:lang(en) {
+		white-space: normal;
+		text-align: center;
+	}
 </style>

@@ -24,7 +24,7 @@
 <!-- 導航選單 -->
 <header class="landing-header">
 	<nav class="landing-nav">
-		<a href="/" class="nav-logo">{$t.common.siteName}</a>
+		<a href="/" class="nav-logo">{$t.common.shortName}</a>
 
 		<div class="language-slot"><LanguageSwitcher /></div>
 

@@ -118,11 +118,11 @@ function hasTranslation(text: string, locale: (typeof LOCALES)[number]): boolean
 	);
 }
 
-describe('伺服器訊息對照', () => {
-	const texts = [...new Set([...serverFiles(), ...CLIENT_FILES].flatMap(chineseTexts))].filter(
-		(text) => !INTERNAL_TEXTS.has(text) && !isName(text)
-	);
+const texts = [...new Set([...serverFiles(), ...CLIENT_FILES].flatMap(chineseTexts))].filter(
+	(text) => !INTERNAL_TEXTS.has(text) && !isName(text)
+);
 
+describe('伺服器訊息對照', () => {
 	it('有掃描到伺服器訊息', () => {
 		expect(texts.length).toBeGreaterThan(200);
 		expect(texts).toContain('Email 或密碼錯誤');
@@ -151,6 +151,34 @@ describe('translateServerMessage', () => {
 		['藥不然勝場榜・笑裡藏刀｜古董局中局 MOA', '药不然胜场榜・笑里藏刀｜古董局中局 MOA']
 	])('简体中文：%s', (text, expected) => {
 		expect(translateServerMessage(text, 'zh-CN')).toBe(expected);
+	});
+
+	it.each([
+		['Email 或密碼錯誤', 'Incorrect email or password'],
+		['成功封鎖 龍首', 'Blocked the Dragon head'],
+		['遊戲結束，老朝奉陣營獲勝！', 'Game over! Counterfeiters win!'],
+		['第二回合已開始', 'Round 2 has started'],
+		['第 2 回合已自動開始', 'Round 2 has started automatically'],
+		['還有 1 位玩家未選擇角色', '1 player has not chosen a role yet'],
+		['還有 3 位玩家未準備完成', '3 players are not ready yet'],
+		['6人局不能選擇鄭國渠', 'Zheng Guoqu is not available in a 6-player game'],
+		[
+			'發現重複的角色，請重新選擇：黃煙煙、鄭國渠',
+			'Some players chose the same role. Please choose again: Huang Yanyan, Zheng Guoqu'
+		],
+		[
+			'藥不然勝場榜・笑裡藏刀｜古董局中局 MOA',
+			'Yao Buran leaderboard · The Smiling Dagger | The Deception of Antiques MOA'
+		]
+	])('English：%s', (text, expected) => {
+		expect(translateServerMessage(text, 'en')).toBe(expected);
+	});
+
+	it('英文訊息沒有殘留中文', () => {
+		const leftovers = texts
+			.map((text) => findServerMessage(text.replaceAll('{}', '2'), 'en'))
+			.filter((text) => text && HAN.test(text));
+		expect(leftovers).toEqual([]);
 	});
 
 	it('玩家暱稱原樣保留', () => {

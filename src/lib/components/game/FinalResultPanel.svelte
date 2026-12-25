@@ -1125,4 +1125,10 @@
 			transition: none;
 		}
 	}
+
+	/* 英文陣營名稱較長，縮小字級以免在手機上被截斷；中文的緊縮字距也會讓英文字母相連 */
+	.winner-title:lang(en) {
+		font-size: clamp(1.75rem, 10vw, 3.5rem);
+		letter-spacing: -0.01em;
+	}
 </style>

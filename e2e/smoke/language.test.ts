@@ -44,11 +44,20 @@ test('同一房間的玩家可使用不同語言，切換後不重新載入並�
 		await expect(guestPage.getByTestId('players-section')).toContainText(late.nickname);
 		expect(reconnected).toBe(false);
 
+		// 第三位玩家使用英文，同一房間三種語言並存
+		await switchLanguage(latePage, 'English');
+		await expect(latePage.getByRole('button', { name: 'Leave room' })).toBeVisible();
+		await expect(latePage.getByTestId('players-section')).toContainText(host.nickname);
+		await expect(latePage).toHaveTitle(/^Lobby/);
+		await expect(guestPage.getByRole('button', { name: '离开房间' })).toBeVisible();
+
 		// 重新整理後保留語言，伺服器直接輸出簡體中文
 		await guestPage.reload();
 		await expect(guestPage.getByRole('button', { name: '离开房间' })).toBeVisible();
 		const home = await guestPage.request.get('/terms');
 		expect(await home.text()).toContain('用户条款');
+		const englishTerms = await latePage.request.get('/terms');
+		expect(await englishTerms.text()).toContain('Terms of Use');
 	} finally {
 		await cleanupRoom(latePage, roomName);
 		await cleanupRoom(guestPage, roomName);

@@ -1,5 +1,5 @@
 /** 已完成翻譯、可供使用的語言。新增語言時，`index.ts` 的字典也必須補上。 */
-export const LOCALES = ['zh-TW', 'zh-CN'] as const;
+export const LOCALES = ['zh-TW', 'zh-CN', 'en'] as const;
 
 export type Locale = (typeof LOCALES)[number];
 
@@ -8,13 +8,15 @@ export const DEFAULT_LOCALE: Locale = 'zh-TW';
 /** 每種語言以自己的文字顯示，看不懂目前語言的人也找得到。 */
 export const LOCALE_NAMES: Record<Locale, string> = {
 	'zh-TW': '繁體中文',
-	'zh-CN': '简体中文'
+	'zh-CN': '简体中文',
+	en: 'English'
 };
 
 /** 頁首空間有限時顯示的簡稱。 */
 export const LOCALE_SHORT_NAMES: Record<Locale, string> = {
 	'zh-TW': '繁',
-	'zh-CN': '简'
+	'zh-CN': '简',
+	en: 'EN'
 };
 
 export const LOCALE_COOKIE = 'moa_locale';

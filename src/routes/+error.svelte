@@ -228,4 +228,11 @@
 			font-size: 0.9rem;
 		}
 	}
+
+	/* 英文較長，縮小字距並平均換行 */
+	.main-title:lang(en) {
+		letter-spacing: 0.02em;
+		line-height: 1.25;
+		text-wrap: balance;
+	}
 </style>

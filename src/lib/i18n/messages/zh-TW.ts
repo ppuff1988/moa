@@ -2,6 +2,12 @@ import { chineseNumeral } from '$lib/utils/round';
 
 import type { Locale } from '../locale';
 
+/** 緊接在數字之後的單位。中文沒有單複數，因此忽略數量；其他語言可依數量變化。 */
+const unit =
+	(text: string): ((count: number) => string) =>
+	() =>
+		text;
+
 /**
  * 繁體中文字典，也是其他語言的型別基準。
  * 含變數的文字使用函式，參數型別同樣會約束其他語言。
@@ -26,6 +32,8 @@ export const zhTW = {
 	},
 	common: {
 		siteName: '古董局中局',
+		/** 頁首等空間有限的位置 */
+		shortName: '古董局中局',
 		close: '關閉',
 		confirm: '確認',
 		cancel: '取消',
@@ -48,7 +56,7 @@ export const zhTW = {
 		rank: (rank: number) => `第 ${rank} 名`,
 		playerCount: (count: number) => `${count} 位玩家`,
 		votes: (votes: number) => `${votes} 票`,
-		voteUnit: '票',
+		voteUnit: unit('票'),
 		chips: (chips: number) => `${chips} 枚`,
 		notSelected: '未入選'
 	},
@@ -767,9 +775,9 @@ export const zhTW = {
 		rankedPlayers: '上榜玩家',
 		completedGames: '完成對局',
 		mostWins: '本榜最高勝場',
-		playerUnit: '位',
-		gameUnit: '場',
-		winUnit: '勝',
+		playerUnit: unit('位'),
+		gameUnit: unit('場'),
+		winUnit: unit('勝'),
 		scope: '統計範圍',
 		allTime: '歷來累計',
 		rankingsEyebrow: '勝場見真章',
@@ -838,7 +846,7 @@ export const zhTW = {
 		games: (count: number) => `${count} 場`,
 		totalWins: '累計勝場',
 		wins: (count: number) => `${count} 勝`,
-		winUnit: '勝',
+		winUnit: unit('勝'),
 		campsEyebrow: '紅黑雙方',
 		campWins: '陣營勝場',
 		appearances: '出場次數',
@@ -850,6 +858,14 @@ export const zhTW = {
 		records: '對局紀錄',
 		points: (score: number) => `${score} 分`,
 		unknownDate: '未知',
+		dateTime: (date: Date) =>
+			date.toLocaleDateString('zh-TW', {
+				year: 'numeric',
+				month: '2-digit',
+				day: '2-digit',
+				hour: '2-digit',
+				minute: '2-digit'
+			}),
 		noGames: '尚無完成的遊戲記錄'
 	},
 	editProfile: {

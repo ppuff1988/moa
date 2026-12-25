@@ -686,6 +686,13 @@
 		}
 	}
 
+	/** 伺服器以 good／bad 表示陣營，顯示時轉成名稱。 */
+	function campText(m: Messages, camp: string): string {
+		if (camp === 'good') return m.common.camps.good;
+		if (camp === 'bad') return m.common.camps.bad;
+		return camp;
+	}
+
 	async function checkPlayer(playerId: number | string) {
 		if (!$remainingSkills || $remainingSkills.checkPeople <= 0) {
 			addNotification((m) => m.game.noPlayerChecksLeft, 'error');
@@ -698,7 +705,7 @@
 		const alreadyIdentified = $identifiedPlayers.find((ip) => ip.playerId === playerId);
 		if (alreadyIdentified) {
 			addNotification(
-				(m) => m.game.alreadyIdentified(targetPlayer.nickname, alreadyIdentified.camp),
+				(m) => m.game.alreadyIdentified(targetPlayer.nickname, campText(m, alreadyIdentified.camp)),
 				'info',
 				4000
 			);
@@ -732,14 +739,8 @@
 					}
 				]);
 
-				const campText = (m: Messages): string =>
-					data.result.camp === 'good'
-						? m.common.camps.good
-						: data.result.camp === 'bad'
-							? m.common.camps.bad
-							: data.result.camp;
 				addNotification(
-					(m) => m.game.identifiedPlayer(targetPlayer.nickname, campText(m)),
+					(m) => m.game.identifiedPlayer(targetPlayer.nickname, campText(m, data.result.camp)),
 					data.result.camp === 'good' ? 'success' : 'warning',
 					5000
 				);

@@ -47,7 +47,7 @@
 					width="48"
 					height="48"
 				/>
-				<span>{$t.common.siteName}<small>{$t.landing.tagline}</small></span>
+				<span>{$t.common.shortName}<small>{$t.landing.tagline}</small></span>
 			</a>
 			<div class="language-slot"><LanguageSwitcher /></div>
 			<button
@@ -1190,5 +1190,9 @@
 		.artifact-scene {
 			height: 21rem;
 		}
+	}
+
+	.hero-subtitle:lang(en) {
+		letter-spacing: 0.04em;
 	}
 </style>

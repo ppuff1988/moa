@@ -12,7 +12,7 @@
 		<nav aria-label={$t.leaderboard.navLabel}>
 			<a href="/" class="brand" aria-label={$t.leaderboard.brandLabel}
 				><img src="/pwa-icon-192.png" alt={$t.leaderboard.logoAlt} width="44" height="44" /><span
-					>{$t.common.siteName}<small>{$t.leaderboard.brandTagline}</small></span
+					>{$t.common.shortName}<small>{$t.leaderboard.brandTagline}</small></span
 				></a
 			>
 			<div class="nav-actions">

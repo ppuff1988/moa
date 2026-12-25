@@ -126,7 +126,7 @@
 														</div>
 													</div>
 													<strong class="detailed-vote-total"
-														>{beast.votes}<span>{$t.common.voteUnit}</span></strong
+														>{beast.votes}<span>{$t.common.voteUnit(beast.votes)}</span></strong
 													>
 												</div>
 
@@ -839,5 +839,16 @@
 		.color-breakdown {
 			grid-template-columns: 1fr;
 		}
+	}
+
+	/* 英文獸首名稱較長：名稱不換行，空間不足時票數移到下一行 */
+	.detailed-result-header:lang(en) {
+		flex-wrap: wrap;
+		gap: 0.5rem 1rem;
+	}
+
+	.detailed-result-header h5:lang(en) {
+		font-size: 1rem;
+		white-space: nowrap;
 	}
 </style>
