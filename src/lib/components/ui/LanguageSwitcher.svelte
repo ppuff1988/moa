@@ -108,6 +108,11 @@
 			color: transparent;
 		}
 
+		/* 全站輸入欄位的聚焦光暈不適用，鍵盤聚焦時由外層顯示外框 */
+		select:focus {
+			box-shadow: none;
+		}
+
 		select::picker-icon {
 			display: none;
 		}
