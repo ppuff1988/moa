@@ -15,6 +15,18 @@ export interface UpdateEntry {
  */
 export const updates: readonly [UpdateEntry, ...UpdateEntry[]] = [
 	{
+		version: '1.6.0',
+		date: '2026-12-27',
+		items: {
+			'zh-TW': ['新增更新公告，有新內容時會在首頁提醒你', '語言選單換上新外觀，更清楚也更好點選'],
+			'zh-CN': ['新增更新公告，有新内容时会在首页提醒你', '语言菜单换上新外观，更清楚也更好点选'],
+			en: [
+				'Added this update log, with a note on the home page when there is something new',
+				'Redesigned the language menu so it is clearer and easier to tap'
+			]
+		}
+	},
+	{
 		version: '1.5.0',
 		date: '2026-12-27',
 		items: {
