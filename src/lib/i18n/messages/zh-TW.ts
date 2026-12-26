@@ -1049,6 +1049,14 @@ export const zhTW = {
 		copyright: (year: number) => `© ${year} 古董局中局非官方APP`,
 		closingLine: '為每一場相聚，留一席好局。'
 	},
+	updates: {
+		pageTitle: '更新公告｜古董局中局',
+		pageDescription: '古董局中局非官方APP各版本新增的功能與修正的問題。',
+		title: '更新公告',
+		intro: '每次更新中，玩家會注意到的新功能與修正。',
+		viewAll: '查看更新內容',
+		dismiss: '關閉更新公告'
+	},
 	terms: {
 		pageTitle: '使用者條款｜古董局中局',
 		pageDescription: '古董局中局非官方APP的使用者條款、帳號規範、智慧財產權與服務說明。',

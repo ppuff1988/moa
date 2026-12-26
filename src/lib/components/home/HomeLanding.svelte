@@ -270,7 +270,7 @@
 		<div class="footer-top">
 			<a href="/" class="footer-brand">{$t.common.siteName} <span>MOA</span></a>
 			<nav class="footer-links" aria-label={$t.landing.footerNavLabel}>
-				<a href="/terms">{$t.landing.terms}</a><a
+				<a href="/updates">{$t.updates.title}</a><a href="/terms">{$t.landing.terms}</a><a
 					href={tutorialUrl}
 					target="_blank"
 					rel="noopener noreferrer">{$t.landing.tutorial}</a

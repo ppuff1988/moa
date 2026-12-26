@@ -1097,6 +1097,14 @@ export const zhCN: Messages = {
 		copyright: (year: number) => `© ${year} 古董局中局非官方APP`,
 		closingLine: '为每一场相聚，留一席好局。'
 	},
+	updates: {
+		pageTitle: '更新公告｜古董局中局',
+		pageDescription: '古董局中局非官方APP各版本新增的功能与修复的问题。',
+		title: '更新公告',
+		intro: '每次更新中，玩家会注意到的新功能与修复。',
+		viewAll: '查看更新内容',
+		dismiss: '关闭更新公告'
+	},
 	terms: {
 		pageTitle: '用户条款｜古董局中局',
 		pageDescription: '古董局中局非官方APP的用户条款、账号规范、知识产权与服务说明。',

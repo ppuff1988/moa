@@ -172,6 +172,8 @@ Ruleset 另外要求 PR、`lint`、`test-unit`、`test-api`、`ai-review` 與 co
 
 ## 🚦 發布流程
 
+發布前，若有玩家會注意到的新功能或修正，先在 `src/lib/content/updates.ts` 最前面新增一筆更新公告，填寫預計版本、日期與三種語言的內容，隨一般 PR 合併到 `dev`。純內部調整不需要新增。
+
 推薦標準流程：
 
 1. 在 `Prepare Release` 選擇 `auto`（或明確 major/minor/patch），系統會建立可追蹤的 Release request Issue

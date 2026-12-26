@@ -1,5 +1,6 @@
 <script lang="ts">
 	import HomeLanding from '$lib/components/home/HomeLanding.svelte';
+	import UpdateNotice from '$lib/components/home/UpdateNotice.svelte';
 	import RoomForm from '$lib/components/room/RoomForm.svelte';
 	import ActionButton from '$lib/components/ui/ActionButton.svelte';
 	import ConfirmModal from '$lib/components/ui/ConfirmModal.svelte';
@@ -136,6 +137,10 @@
 	<div class="main-content">
 		<MainTitle title={$t.common.siteName} subtitle={$t.home.subtitle} />
 
+		{#if data.showUpdateNotice}
+			<UpdateNotice />
+		{/if}
+
 		<div class="buttons-section">
 			{#if currentGame}
 				<ActionButton
@@ -169,6 +174,7 @@
 		<a class="leaderboard-link" href="/leaderboard"
 			>{$t.home.leaderboardLink} <span aria-hidden="true">↗</span></a
 		>
+		<a class="updates-link" href="/updates">{$t.updates.title}</a>
 		<p class="footer-text">{$t.home.footer}</p>
 	</div>
 {:else}
@@ -187,6 +193,22 @@
 		outline: 2px solid hsl(var(--secondary));
 		outline-offset: 4px;
 	}
+	.updates-link {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		margin-top: 0.75rem;
+		padding: 0 1rem;
+		color: hsl(var(--foreground) / 0.75);
+		font-size: 0.9375rem;
+	}
+	.updates-link:hover {
+		text-decoration: underline;
+	}
+	.updates-link:focus-visible {
+		outline: 2px solid hsl(var(--secondary));
+		outline-offset: 2px;
+	}
 	/* 左上角，與右上角的使用者選單對稱 */
 	.language-slot {
 		position: absolute;
@@ -202,7 +224,8 @@
 		justify-content: center;
 		min-height: 100vh;
 		text-align: center;
-		padding: 2rem;
+		/* 上方保留語言與使用者選單的空間，避免內容較高時壓到標題 */
+		padding: 7rem 2rem 2rem;
 		position: relative;
 		z-index: 1;
 	}
@@ -264,7 +287,6 @@
 			left: 1rem;
 		}
 		.main-content {
-			/* 上方保留語言與使用者選單的空間，避免矮螢幕上壓到標題 */
 			padding: 5rem 1rem 2rem;
 		}
 		.buttons-section {
