@@ -1,4 +1,8 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
+
+	const t = useI18n();
+
 	interface ActionedPlayer {
 		id: number;
 		nickname: string;
@@ -19,7 +23,7 @@
 
 <div class="turn-order-section">
 	<div class="turn-info">
-		<div class="round-display">目前玩家</div>
+		<div class="round-display">{$t.actionPhase.currentPlayer}</div>
 		{#if currentActionPlayer}
 			<div class="current-player">
 				<div
@@ -29,14 +33,14 @@
 				<span class="player-name">{currentActionPlayer.nickname}</span>
 			</div>
 		{:else}
-			<div class="waiting-text">等待中...</div>
+			<div class="waiting-text">{$t.actionPhase.waiting}</div>
 		{/if}
 
 		{#if actionedPlayers.length > 0}
 			<button
 				class="toggle-btn"
 				onclick={() => (isExpanded = !isExpanded)}
-				aria-label={isExpanded ? '收起順序' : '展開順序'}
+				aria-label={isExpanded ? $t.actionPhase.collapseOrder : $t.actionPhase.expandOrder}
 			>
 				{isExpanded ? '▲' : '▼'}
 			</button>
@@ -45,7 +49,7 @@
 
 	{#if isExpanded && actionedPlayers.length > 0}
 		<div class="player-order-list">
-			<div class="order-title">行動順序</div>
+			<div class="order-title">{$t.actionPhase.actionOrder}</div>
 			<div class="order-items">
 				{#each actionedPlayers as player (player.id)}
 					<div class="order-item">

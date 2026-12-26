@@ -39,3 +39,43 @@ describe('gameState voting result separation', () => {
 		expect(get(state.publishedVotingResult)).toBeNull();
 	});
 });
+
+describe('gameState.syncRound', () => {
+	function stateAfterUsingSkills() {
+		const state = createGameState();
+		state.syncRound(2);
+		state.usedSkills.set({ checkArtifact: 1, checkPeople: 0, block: 0, attack: 1, swap: 0 });
+		state.performedActions.set([{ type: 'attack_player', data: {} }]);
+		state.hasLoadedSkills.set(true);
+		state.gamePhase.set('assign-next');
+		return state;
+	}
+
+	it('錯過 round-started 時，發現較新的回合仍會重置技能', () => {
+		const state = stateAfterUsingSkills();
+
+		expect(state.syncRound(3)).toBe('advanced');
+
+		expect(get(state.currentRound)).toBe(3);
+		expect(get(state.gamePhase)).toBe('identification');
+		expect(get(state.usedSkills).checkArtifact).toBe(0);
+		expect(get(state.usedSkills).attack).toBe(0);
+		expect(get(state.performedActions)).toEqual([]);
+		expect(get(state.hasLoadedSkills)).toBe(false);
+	});
+
+	it('同回合重複同步與過期回應不會清除已使用的技能', () => {
+		const state = stateAfterUsingSkills();
+
+		expect(state.syncRound(2)).toBe('current');
+		expect(state.syncRound(1)).toBe('stale');
+
+		expect(get(state.currentRound)).toBe(2);
+		expect(get(state.gamePhase)).toBe('assign-next');
+		expect(get(state.usedSkills).attack).toBe(1);
+	});
+
+	it('首次載入只記錄回合，不視為換回合', () => {
+		expect(createGameState().syncRound(3)).toBe('current');
+	});
+});

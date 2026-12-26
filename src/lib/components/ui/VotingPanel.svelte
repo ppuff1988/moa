@@ -1,10 +1,14 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
+	import type { Messages } from '$lib/i18n/messages/zh-TW';
 	import Portal from '$lib/components/ui/Portal.svelte';
 	import ArtifactDisplay from '$lib/components/ui/ArtifactDisplay.svelte';
 	import { addNotification } from '$lib/stores/notifications';
 	import type { PublishedVotingResult } from '$lib/types/game';
 	import { getSocket } from '$lib/utils/socket';
 	import { onDestroy, onMount } from 'svelte';
+
+	const t = useI18n();
 
 	interface BeastHead {
 		id: number;
@@ -112,7 +116,7 @@
 	function showConfirmation() {
 		const totalVotes = Object.values(voteInputs).reduce((sum, votes) => sum + votes, 0);
 		if (totalVotes === 0) {
-			addNotification('請至少為一個獸首分配投票數', 'warning');
+			addNotification((m) => m.voting.needOneVote, 'warning');
 			return;
 		}
 
@@ -148,15 +152,15 @@
 
 			if (response.ok) {
 				const data = await response.json();
-				addNotification('投票提交成功', 'success');
+				addNotification((m) => m.voting.submitSuccess, 'success');
 				onVotesSubmitted(data.votingResult);
 			} else {
 				const error = await response.json();
-				addNotification(error.message || '提交投票失敗', 'error');
+				addNotification(error.message || ((m: Messages) => m.voting.submitFailed), 'error');
 			}
 		} catch (error) {
 			console.error('提交投票錯誤:', error);
-			addNotification('提交投票失敗，請檢查網路連接', 'error');
+			addNotification((m) => m.voting.submitNetworkError, 'error');
 		}
 	}
 
@@ -180,7 +184,7 @@
 			});
 			if (!response.ok) {
 				const error = await response.json();
-				addNotification(error.message || '載入投票狀態失敗', 'error');
+				addNotification(error.message || ((m: Messages) => m.voting.loadFailed), 'error');
 				return;
 			}
 
@@ -194,7 +198,7 @@
 			}
 		} catch (error) {
 			console.error('載入線上投票狀態錯誤:', error);
-			addNotification('載入投票狀態失敗，請檢查網路連接', 'error');
+			addNotification((m) => m.voting.loadNetworkError, 'error');
 		} finally {
 			isLoadingOnlineState = false;
 		}
@@ -213,7 +217,8 @@
 	function openOnlineConfirmation() {
 		if (!onlineCanSubmit) {
 			if (currentRound === 3 && onlineRemaining > 0) {
-				addNotification(`第三輪還有 ${onlineRemaining} 枚籌碼必須投出`, 'warning');
+				const chips = onlineRemaining;
+				addNotification((m) => m.voting.finalRoundRemaining(chips), 'warning');
 			}
 			return;
 		}
@@ -233,11 +238,11 @@
 			});
 			const data = await response.json();
 			if (!response.ok) {
-				addNotification(data.message || '提交投票失敗', 'error');
+				addNotification(data.message || ((m: Messages) => m.voting.submitFailed), 'error');
 				return;
 			}
 
-			addNotification('投票已鎖定，無法修改', 'success');
+			addNotification((m) => m.voting.votesLocked, 'success');
 			if (data.completed && data.votingResult) {
 				onVotesSubmitted(data.votingResult);
 			} else {
@@ -245,7 +250,7 @@
 			}
 		} catch (error) {
 			console.error('提交線上投票錯誤:', error);
-			addNotification('提交投票失敗，請檢查網路連接', 'error');
+			addNotification((m) => m.voting.submitNetworkError, 'error');
 		} finally {
 			isSubmittingOnline = false;
 		}
@@ -270,44 +275,46 @@
 	<div class="online-voting-panel" aria-busy={isLoadingOnlineState || isSubmittingOnline}>
 		<div class="online-voting-heading">
 			<div>
-				<p class="round-kicker">投票階段</p>
-				<h4>把籌碼放到生肖下方</h4>
+				<p class="round-kicker">{$t.voting.phase}</p>
+				<h4>{$t.voting.onlineHeading}</h4>
 			</div>
 			{#if onlineState}
-				<div class="submission-progress" aria-label="投票提交進度">
+				<div class="submission-progress" aria-label={$t.voting.progressLabel}>
 					<strong>{onlineState.submittedPlayers.length}/{onlineState.totalPlayers}</strong>
-					<span>已提交</span>
+					<span>{$t.voting.submitted}</span>
 				</div>
 			{/if}
 		</div>
 
 		{#if isLoadingOnlineState && !onlineState}
-			<div class="online-loading" role="status">正在載入籌碼...</div>
+			<div class="online-loading" role="status">{$t.voting.loadingChips}</div>
 		{:else if onlineState}
 			<div class="chip-wallet">
 				<div class="wallet-stat">
-					<span>手中籌碼</span>
+					<span>{$t.voting.chipsInHand}</span>
 					<strong>{onlineAvailable}</strong>
 				</div>
 				<div class="wallet-stat">
-					<span>已放上桌</span>
+					<span>{$t.voting.chipsOnTable}</span>
 					<strong>{onlineAllocated}</strong>
 				</div>
 				<div class="wallet-stat remaining">
-					<span>{currentRound === 3 ? '仍須投出' : '提交後保留'}</span>
+					<span>{currentRound === 3 ? $t.voting.chipsMustUse : $t.voting.chipsKept}</span>
 					<strong>{onlineRemaining}</strong>
 				</div>
 			</div>
 
-			<div class="submitted-colors" aria-label="已提交玩家">
-				<span class="submitted-label">提交狀態</span>
+			<div class="submitted-colors" aria-label={$t.voting.submittedPlayers}>
+				<span class="submitted-label">{$t.voting.submissionStatus}</span>
 				{#if onlineState.submittedPlayers.length === 0}
-					<span class="no-submissions">尚未有人提交</span>
+					<span class="no-submissions">{$t.voting.noneSubmitted}</span>
 				{:else}
 					{#each onlineState.submittedPlayers as submitted (submitted.playerId)}
 						<span class="submitted-chip">
 							<span class="chip-dot" style:background={submitted.colorCode ?? '#6B7280'}></span>
-							{submitted.color ?? '未設定'}色已提交
+							{$t.voting.playerSubmitted(
+								submitted.color ? $t.common.colorLabel(submitted.color) : $t.common.noColor
+							)}
 						</span>
 					{/each}
 				{/if}
@@ -330,13 +337,13 @@
 
 			{#if onlineState.hasSubmitted}
 				<div class="ballot-locked" role="status">
-					<strong>你的投票已鎖定</strong>
-					<span>等待其他玩家提交；全員完成前不會公開票數。</span>
+					<strong>{$t.voting.locked}</strong>
+					<span>{$t.voting.lockedHint}</span>
 				</div>
 			{:else}
 				{#if currentRound === 3 && onlineRemaining > 0}
 					<p class="final-round-warning" role="alert">
-						第三輪必須再分配 {onlineRemaining} 枚籌碼才能提交。
+						{$t.voting.finalRoundWarning(onlineRemaining)}
 					</p>
 				{/if}
 				<button
@@ -345,7 +352,7 @@
 					disabled={!onlineCanSubmit}
 					on:click={openOnlineConfirmation}
 				>
-					{onlineAllocated === 0 ? '確認保留全部籌碼' : `確認提交 ${onlineAllocated} 枚籌碼`}
+					{onlineAllocated === 0 ? $t.voting.keepAll : $t.voting.submitChips(onlineAllocated)}
 				</button>
 			{/if}
 		{/if}
@@ -353,8 +360,10 @@
 {:else}
 	<div class="voting-panel">
 		<div class="skills-header">
-			<h4 class="action-subtitle">投票階段</h4>
-			<p class="skills-description">{isHost ? '請為每個獸首分配投票數' : '房主正在設定投票數'}</p>
+			<h4 class="action-subtitle">{$t.voting.phase}</h4>
+			<p class="skills-description">
+				{isHost ? $t.voting.hostDescription : $t.voting.guestDescription}
+			</p>
 		</div>
 
 		{#if isHost}
@@ -364,7 +373,7 @@
 						<div class="vote-input-row">
 							<label for="vote-{beast.id}" class="vote-label">
 								<span class="vote-beast-name">
-									{beast.animal}首
+									{$t.common.artifactName(beast.animal)}
 								</span>
 							</label>
 							<input
@@ -380,7 +389,7 @@
 					{/each}
 				</div>
 				<button class="submit-votes-btn" on:click={showConfirmation}>
-					<span>提交投票結果</span>
+					<span>{$t.voting.submitResult}</span>
 					<span class="btn-arrow">→</span>
 				</button>
 			</div>
@@ -406,7 +415,7 @@
 							<path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2" />
 						</svg>
 					</div>
-					<h3 class="waiting-title">房主設定中</h3>
+					<h3 class="waiting-title">{$t.voting.hostSetting}</h3>
 					<div class="waiting-dots">
 						<span class="dot"></span>
 						<span class="dot"></span>
@@ -422,25 +431,25 @@
 	<div class="modal-overlay">
 		<div class="modal-container online-confirm-dialog">
 			<div class="confirm-dialog-content">
-				<h4>確認本輪投票</h4>
+				<h4>{$t.voting.confirmHeading}</h4>
 				<div class="vote-summary">
 					{#each beastHeads.filter((beast) => (onlineVoteInputs[beast.id] ?? 0) > 0) as beast (beast.id)}
 						<div class="vote-summary-item">
-							<span class="summary-beast-name">{beast.animal}首</span>
-							<span class="summary-votes">{onlineVoteInputs[beast.id]} 枚</span>
+							<span class="summary-beast-name">{$t.common.artifactName(beast.animal)}</span>
+							<span class="summary-votes">{$t.common.chips(onlineVoteInputs[beast.id])}</span>
 						</div>
 					{/each}
 					{#if onlineAllocated === 0}
-						<p class="zero-vote-copy">本輪不投籌碼，全部保留至下一輪。</p>
+						<p class="zero-vote-copy">{$t.voting.zeroVotes}</p>
 					{/if}
 				</div>
-				<p class="modal-warning">提交後不可取消或修改。</p>
+				<p class="modal-warning">{$t.voting.cannotUndo}</p>
 				<div class="modal-actions">
 					<button class="secondary-btn" on:click={() => (showOnlineConfirmDialog = false)}
-						>取消</button
+						>{$t.common.cancel}</button
 					>
 					<button class="confirm-btn" on:click={submitOnlineVotes} disabled={isSubmittingOnline}>
-						{isSubmittingOnline ? '提交中...' : '確認並鎖定'}
+						{isSubmittingOnline ? $t.voting.submitting : $t.voting.confirmAndLock}
 					</button>
 				</div>
 			</div>
@@ -453,7 +462,7 @@
 	<div class="modal-overlay">
 		<div class="modal-container">
 			<div class="confirm-dialog-content">
-				<p class="modal-description">請確認以下投票結果：</p>
+				<p class="modal-description">{$t.voting.confirmDescription}</p>
 				<div class="vote-summary">
 					{#each beastHeads
 						.filter((b) => (voteInputs[b.id] || 0) > 0)
@@ -476,17 +485,17 @@
 								{#if getRankBadge(beast.id)}
 									<span class="rank-badge-large">{getRankBadge(beast.id)}</span>
 								{/if}
-								{beast.animal}首
+								{$t.common.artifactName(beast.animal)}
 							</span>
-							<span class="summary-votes">{voteInputs[beast.id]} 票</span>
+							<span class="summary-votes">{$t.common.votes(voteInputs[beast.id])}</span>
 						</div>
 					{/each}
 				</div>
-				<p class="modal-warning">⚠️ 提交後將公布排名第二的獸首真偽</p>
+				<p class="modal-warning">⚠️ {$t.voting.revealWarning}</p>
 				<div class="modal-actions">
-					<button class="secondary-btn" on:click={cancelSubmit}>取消</button>
+					<button class="secondary-btn" on:click={cancelSubmit}>{$t.common.cancel}</button>
 					<button class="confirm-btn" on:click={confirmSubmit}>
-						<span>確認提交</span>
+						<span>{$t.voting.confirmSubmit}</span>
 						<span class="confirm-arrow">→</span>
 					</button>
 				</div>

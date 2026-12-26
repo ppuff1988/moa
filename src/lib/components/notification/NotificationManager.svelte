@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
+	import { resolveText } from '$lib/i18n/display-text';
 	import {
 		notifications,
 		removeNotification,
@@ -6,6 +8,8 @@
 		type Notification
 	} from '$lib/stores/notifications';
 	import NotificationToast from './NotificationToast.svelte';
+
+	const t = useI18n();
 
 	let currentNotifications: Notification[] = [];
 	let gameStatus: string = 'waiting';
@@ -20,7 +24,7 @@
 <div class="notification-container" class:bottom={showAtBottom} class:top={!showAtBottom}>
 	{#each currentNotifications as notification (notification.id)}
 		<NotificationToast
-			message={notification.message}
+			message={resolveText(notification.message, $t)}
 			type={notification.type}
 			duration={notification.duration}
 			onClose={() => removeNotification(notification.id)}

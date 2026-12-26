@@ -1,6 +1,9 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
 	import DiscussionDialog from './DiscussionDialog.svelte';
 	import type { DiscussionPlayer } from '$lib/types/discussion';
+
+	const t = useI18n();
 	let {
 		open,
 		onclose,
@@ -15,31 +18,34 @@
 		ownerPlayerId: number;
 	} = $props();
 	const myIndex = $derived(seatOrder?.indexOf(ownerPlayerId) ?? -1);
-	const name = (id: number) => players.find((p) => p.playerId === id)?.nickname ?? '玩家';
+	const name = (id: number) => players.find((p) => p.playerId === id)?.nickname ?? $t.common.player;
 </script>
 
-<DiscussionDialog {open} {onclose} title="固定座位">
+<DiscussionDialog {open} {onclose} title={$t.seatOrder.title}>
 	{#if seatOrder}
-		<p>沿箭頭往左鄰，最後接回 1 號。三輪座位固定。</p>
-		<ol class="circle" aria-label="依左鄰方向的固定座位">
+		<p>{$t.seatOrder.description}</p>
+		<ol class="circle" aria-label={$t.seatOrder.circleLabel}>
 			{#each seatOrder as id, index (id)}
 				<li
 					class:self={id === ownerPlayerId}
 					style:left={`${50 + 35 * Math.sin((index / seatOrder.length) * 2 * Math.PI)}%`}
 					style:top={`${50 - 36 * Math.cos((index / seatOrder.length) * 2 * Math.PI)}%`}
 				>
-					<span>{index + 1} 號 → {((index + 1) % seatOrder.length) + 1} 號</span>
-					<strong title={name(id)}>{name(id)}{id === ownerPlayerId ? '（你）' : ''}</strong>
+					<span>{$t.seatOrder.position(index + 1, ((index + 1) % seatOrder.length) + 1)}</span>
+					<strong title={name(id)}
+						>{name(id)}{id === ownerPlayerId ? $t.notes.selfSuffix : ''}</strong
+					>
 				</li>
 			{/each}
 		</ol>
 		{#if myIndex >= 0}<p>
-				你的左邊：<strong>{name(seatOrder[(myIndex + 1) % seatOrder.length])}</strong><br />
-				你的右邊：<strong
+				{$t.seating.yourLeft}<strong>{name(seatOrder[(myIndex + 1) % seatOrder.length])}</strong><br
+				/>
+				{$t.seating.yourRight}<strong
 					>{name(seatOrder[(myIndex + seatOrder.length - 1) % seatOrder.length])}</strong
 				>
 			</p>{/if}
-	{:else}<p>此局未建立座位，可依行動順序查看筆記。</p>{/if}
+	{:else}<p>{$t.seatOrder.noSeats}</p>{/if}
 </DiscussionDialog>
 
 <style>

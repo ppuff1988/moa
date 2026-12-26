@@ -1,5 +1,8 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
 	import type { Player } from '$lib/types/game';
+
+	const t = useI18n();
 
 	export let players: Player[];
 	export let assignablePlayers: Player[];
@@ -11,26 +14,26 @@
 	{#if players.length === 0}
 		<div class="loading-skills">
 			<div class="loading-spinner-small"></div>
-			<p>載入玩家列表中...</p>
+			<p>{$t.assignPhase.loadingPlayers}</p>
 		</div>
 	{:else if assignablePlayers.length === 0}
 		<div class="no-assignable-section">
 			<div class="completion-icon">✓</div>
 			<div class="no-assignable-message">
-				<p class="no-assignable-text">所有玩家已完成行動</p>
-				<p class="no-assignable-subtext">本回合行動階段結束，準備進入討論</p>
+				<p class="no-assignable-text">{$t.assignPhase.allActed}</p>
+				<p class="no-assignable-subtext">{$t.assignPhase.roundActionsFinished}</p>
 			</div>
 			<button class="enter-discussion-btn" on:click={onEnterDiscussion}>
-				<span>進入討論階段</span>
+				<span>{$t.assignPhase.enterDiscussion}</span>
 				<span class="discussion-arrow">→</span>
 			</button>
 		</div>
 	{:else}
 		<!-- 指派提示 -->
 		<div class="skills-header">
-			<h4 class="action-subtitle">指派下一位行動者</h4>
+			<h4 class="action-subtitle">{$t.assignPhase.heading}</h4>
 			<p class="skills-description">
-				選擇尚未行動的玩家 · 還有 {assignablePlayers.length} 位玩家待指派
+				{$t.assignPhase.description(assignablePlayers.length)}
 			</p>
 		</div>
 

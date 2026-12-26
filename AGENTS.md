@@ -1,6 +1,6 @@
 # MOA 開發協作指南
 
-> AI 開發代理指南 | 更新日期：2026-09-20
+> AI 開發代理指南
 
 本文件適用於整個 repository。使用繁體中文溝通與撰寫使用者介面文案，程式識別字沿用專案的英文命名。使用者在目前任務中的明確要求優先；若子目錄另有 `AGENTS.md`，修改該目錄前先閱讀。
 
@@ -14,22 +14,12 @@ MOA 是「古董局中局」非官方桌遊輔助網站，支援實體與線上�
 - 介面風格：[docs/STYLE.md](docs/STYLE.md)，實際樣式與變數參考 `src/app.css` 及相鄰元件。
 - 座位與私人筆記：[實作設計與驗收紀錄](docs/development/discussion-notes-plan.md)。
 
-技術組合為 Svelte 5、SvelteKit 2、TypeScript、Tailwind CSS 4、PostgreSQL、Drizzle ORM、Socket.IO 與 PWA。使用 npm 與 `package-lock.json`，沿用既有相依套件及架構。
+沿用既有相依套件及架構。
 
 ## 程式位置
 
-| 位置                                           | 用途                                                             |
-| ---------------------------------------------- | ---------------------------------------------------------------- |
-| `src/routes/`                                  | SvelteKit 頁面、載入器與 API；房間 API 集中於 `api/room/[name]/` |
-| `src/lib/server/`                              | 遊戲規則、驗證、交易、Socket、認證與其他伺服器服務               |
-| `src/lib/server/db/schema.ts`                  | Drizzle schema                                                   |
-| `src/lib/components/`                          | 遊戲、房間、玩家與共用 UI 元件                                   |
-| `src/lib/stores/`、`composables/`、`services/` | 前端狀態、流程組合與 API 呼叫                                    |
-| `src/lib/types/`、`utils/`                     | 共用型別與工具；避免由此引入伺服器秘密或資料庫                   |
-| `migrations/`                                  | 手寫 SQL migration、初始化及清除腳本                             |
-| `scripts/`                                     | 開發／正式服務、migration、測試啟動及郵件 worker                 |
-| `e2e/`                                         | Playwright 測試，`smoke/` 為精簡 CI 路徑                         |
-| `static/`                                      | 圖片與 PWA 素材；獸首沿用 `static/zodiac/`                       |
+- `src/lib/types/`、`src/lib/utils/` 為前後端共用，避免由此引入伺服器秘密或資料庫。
+- `migrations/` 是手寫 SQL migration；獸首圖片沿用 `static/zodiac/`。
 
 ## 開始工作與實作方式
 
@@ -40,7 +30,7 @@ MOA 是「古董局中局」非官方桌遊輔助網站，支援實體與線上�
 
 - TypeScript 保留明確型別；外部輸入先當作 `unknown` 驗證，避免以型別斷言取代驗證。
 - 新元件可使用 Svelte 5 runes；修改既有元件時沿用其模式，避免為單一功能全面改寫舊語法。
-- 遵循 Prettier／ESLint：tab 縮排、單引號、無尾逗號、100 字元行寬；`each` 使用穩定 ID 作 key。
+- `each` 使用穩定 ID 作 key。
 - 非同步請求要處理失敗、過期回應與元件卸載。私人狀態不能放在 SSR 模組共用的全域 store。
 - 格式化指定變更檔案，避免用全專案格式化混入無關差異。
 
@@ -77,21 +67,8 @@ MOA 是「古董局中局」非官方桌遊輔助網站，支援實體與線上�
 
 ## 開發與驗證指令
 
-| 指令                               | 用途／前提                                                          |
-| ---------------------------------- | ------------------------------------------------------------------- |
-| `npm ci`                           | 依 lockfile 安裝套件                                                |
-| `npm run dev`                      | 啟動含 Socket.IO 的開發服務，預設 port 5173                         |
-| `npm run check`                    | Svelte／TypeScript 檢查                                             |
-| `npm run lint`                     | Prettier 與 ESLint                                                  |
-| `npm run build`                    | 正式建置與 PWA 產物                                                 |
-| `npm run test:unit -- --run`       | `src/lib/` 非瀏覽器單元測試                                         |
-| `npx vitest run --project client`  | 真實瀏覽器中的 `*.svelte.test.ts` 元件測試                          |
-| `npm run test:api`                 | 對已啟動的測試服務跑 API 測試                                       |
-| `npm run test:api:auto`            | 自行啟動測試服務後跑 API；預設 port 5174，可指定 `TEST_SERVER_PORT` |
-| `npm run test:e2e:smoke`           | Playwright 精簡流程                                                 |
-| `npm run test:e2e:game-completion` | 八人三輪完整遊戲及結算                                              |
-| `npm run db:migrate`               | 對指定資料庫套用尚未執行的 SQL migration                            |
-
+- 一般指令見 `package.json` 的 `scripts`。單元測試用 `npm run test:unit -- --run`（只含 `src/lib/` 的非瀏覽器測試）；`*.svelte.test.ts` 元件測試用 `npx vitest run --project client`，在真實瀏覽器執行。
+- `npm run test:api` 需先啟動測試服務；`npm run test:api:auto` 會自行啟動，預設 port 5174，可用 `TEST_SERVER_PORT` 指定。
 - API／E2E 使用隔離測試資料庫，先確認 `DATABASE_URL`；服務與測試需使用相同資料庫、`JWT_SECRET` 及 `API_BASE_URL`。`test:api:auto` 只代管服務，不會自動隔離資料庫。
 - 自訂測試 port 時，同步設定服務的 `PORT` 與測試的 `API_BASE_URL`。`npm run dev` 會把 `NODE_ENV` 設為 development，不能僅靠外層 `NODE_ENV=test` 判斷連到了測試資料庫。
 - `npm run dev:vite` 不取代含 Socket.IO 的完整服務。Socket 或 Vite 設定改動後，若連線異常，先確認服務有真正重啟且 port 未被舊程序佔用。

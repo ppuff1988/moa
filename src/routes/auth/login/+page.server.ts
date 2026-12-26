@@ -2,6 +2,7 @@ import { dev } from '$app/environment';
 import { generateUserJWT, generateVerificationToken } from '$lib/server/auth';
 import { db } from '$lib/server/db';
 import { user } from '$lib/server/db/schema';
+import { LOCALE_COOKIE, parseLocale } from '$lib/i18n/locale';
 import { queueEmailVerification } from '$lib/server/email';
 import { lucia } from '$lib/server/lucia';
 import { verifyPassword } from '$lib/server/password';
@@ -69,7 +70,12 @@ export const actions: Actions = {
 						})
 						.where(eq(user.email, email));
 					const baseUrl = url.origin;
-					await queueEmailVerification(email, verificationToken, baseUrl);
+					await queueEmailVerification(
+						email,
+						verificationToken,
+						baseUrl,
+						parseLocale(cookies.get(LOCALE_COOKIE))
+					);
 				} catch (emailError) {
 					console.error('重新發送驗證郵件失敗:', emailError);
 				}

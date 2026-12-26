@@ -1,4 +1,7 @@
 import { goto } from '$app/navigation';
+import { useI18n } from '$lib/i18n';
+import { resolveText } from '$lib/i18n/display-text';
+import type { Messages } from '$lib/i18n/messages/zh-TW';
 import { addNotification } from '$lib/stores/notifications';
 import type { Player, User } from '$lib/types/game';
 import { getSocket, initSocket } from '$lib/utils/socket';
@@ -14,7 +17,10 @@ interface GameData {
 	onlineVotingEnabled: boolean;
 }
 
+/** 須在元件初始化時呼叫。 */
 export function useRoomLobby(roomName: string) {
+	const t = useI18n();
+
 	// Create stores
 	const currentUser = writable<User | null>(null);
 	const players = writable<Player[]>([]);
@@ -47,13 +53,13 @@ export function useRoomLobby(roomName: string) {
 
 			if (!roomResponse.ok) {
 				if (roomResponse.status === 401) {
-					addNotification('認證失敗，請重新登入', 'error');
+					addNotification((m) => m.lobby.authFailed, 'error');
 					await goto('/auth/login', { replaceState: true, invalidateAll: true });
 				} else if (roomResponse.status === 403) {
-					addNotification('您不在此房間中', 'error');
+					addNotification((m) => m.lobby.notInRoom, 'error');
 					await goto('/', { replaceState: true, invalidateAll: true });
 				} else if (roomResponse.status === 404) {
-					addNotification('房間不存在', 'error');
+					addNotification((m) => m.lobby.roomNotFound, 'error');
 					await goto('/', { replaceState: true, invalidateAll: true });
 				}
 				return false;
@@ -159,7 +165,7 @@ export function useRoomLobby(roomName: string) {
 			}, 500);
 		} catch (error) {
 			console.error('初始化房間失敗:', error);
-			addNotification('載入房間失敗，請重試', 'error');
+			addNotification((m) => m.lobby.loadFailed, 'error');
 			await goto('/', { replaceState: true });
 		} finally {
 			isLoading.set(false);
@@ -205,7 +211,7 @@ export function useRoomLobby(roomName: string) {
 			'player-joined',
 			(data: { userId: number; nickname: string; avatar?: string | null }) => {
 				console.log('[useRoomLobby] 📥 收到 player-joined 事件:', data.nickname);
-				addNotification(`${data.nickname} 加入了房間`, 'info');
+				addNotification((m) => m.lobby.playerJoined(data.nickname), 'info');
 			}
 		);
 
@@ -215,7 +221,7 @@ export function useRoomLobby(roomName: string) {
 			// 在 selecting 狀態下不顯示通知（避免干擾選角）
 			const status = get(gameStatus);
 			if (status !== 'selecting') {
-				addNotification(`${data.nickname} 離開了房間`, 'info');
+				addNotification((m) => m.lobby.playerLeft(data.nickname), 'info');
 			}
 		});
 
@@ -223,16 +229,16 @@ export function useRoomLobby(roomName: string) {
 		socket.on('player-kicked', (data: { userId: number; nickname?: string }) => {
 			const user = get(currentUser);
 			if (user && data.userId === user.id) {
-				addNotification('您已被房主踢出房間', 'error');
+				addNotification((m) => m.lobby.youWereKicked, 'error');
 				void goto('/', { replaceState: true });
 			} else {
-				addNotification(`${data.nickname || '玩家'} 被踢出房間`, 'info');
+				addNotification((m) => m.lobby.playerKicked(data.nickname || m.common.player), 'info');
 			}
 		});
 
 		// Game started event
 		socket.on('game-started', () => {
-			addNotification('遊戲即將開始！', 'success');
+			addNotification((m) => m.lobby.gameStarting, 'success');
 			// Navigate to game page
 			const targetPath = `/room/${encodeURIComponent(roomName)}/game`;
 			setTimeout(() => {
@@ -243,7 +249,7 @@ export function useRoomLobby(roomName: string) {
 		// Selection started event
 		socket.on('selection-started', async () => {
 			gameStatus.set('selecting');
-			addNotification('選角階段已開始', 'success');
+			addNotification((m) => m.lobby.selectionStarted, 'success');
 
 			// 強制重新獲取房間狀態，確保所有玩家的 UI 都更新
 			try {
@@ -317,7 +323,7 @@ export function useRoomLobby(roomName: string) {
 				playerLeft?: { userId: number; nickname: string };
 				kickedPlayer?: { userId: number; nickname: string };
 			}) => {
-				const message = data.reason || '由於人數不足，遊戲已強制結束';
+				const message = resolveText(data.reason || ((m: Messages) => m.lobby.forceEnded), get(t));
 
 				console.log('[📥 game-force-ended] 收到強制結束事件:', message);
 
@@ -333,14 +339,14 @@ export function useRoomLobby(roomName: string) {
 
 		// Room closed event
 		socket.on('room-closed', (data: { message: string; roomName: string }) => {
-			addNotification(data.message || '房間已關閉', 'warning');
+			addNotification(data.message || ((m: Messages) => m.lobby.roomClosed), 'warning');
 			void goto('/', { replaceState: true });
 		});
 
 		// Error event
 		socket.on('error', (data: { message: string }) => {
 			console.error('[📥 error] Socket 錯誤:', data.message);
-			addNotification(data.message || '發生錯誤', 'error');
+			addNotification(data.message || ((m: Messages) => m.lobby.unknownError), 'error');
 
 			// 如果房間不存在，導向首頁
 			if (data.message === '房間不存在') {
@@ -361,18 +367,18 @@ export function useRoomLobby(roomName: string) {
 			});
 
 			if (response.ok) {
-				addNotification('已離開房間', 'success');
+				addNotification((m) => m.lobby.leftRoom, 'success');
 				// 不需要手動 emit leave-room，讓 disconnect 自然觸發清理
 				// 這樣可以避免重複廣播 player-left 通知
 				await goto('/', { replaceState: true });
 			} else {
 				const errorData = await response.json();
 				console.error('[前端] 離開房間失敗:', errorData);
-				addNotification(errorData.message || '離開房間失敗', 'error');
+				addNotification(errorData.message || ((m: Messages) => m.leaveRoom.failed), 'error');
 			}
 		} catch (error) {
 			console.error('[前端] 離開房間發生錯誤:', error);
-			addNotification('離開房間失敗', 'error');
+			addNotification((m) => m.leaveRoom.failed, 'error');
 		}
 	}
 
@@ -389,12 +395,12 @@ export function useRoomLobby(roomName: string) {
 
 			if (!response.ok) {
 				const data = await response.json();
-				addNotification(data.message || '開始選角失敗', 'error');
+				addNotification(data.message || ((m: Messages) => m.lobby.startSelectionFailed), 'error');
 			}
 			// Success will be handled by socket event
 		} catch (error) {
 			console.error('開始選角失敗:', error);
-			addNotification('開始選角失敗', 'error');
+			addNotification((m) => m.lobby.startSelectionFailed, 'error');
 		}
 	}
 
@@ -411,12 +417,12 @@ export function useRoomLobby(roomName: string) {
 
 			if (!response.ok) {
 				const data = await response.json();
-				addNotification(data.message || '開始遊戲失敗', 'error');
+				addNotification(data.message || ((m: Messages) => m.lobby.startGameFailed), 'error');
 			}
 			// Success will be handled by socket event
 		} catch (error) {
 			console.error('開始遊戲失敗:', error);
-			addNotification('開始遊戲失敗', 'error');
+			addNotification((m) => m.lobby.startGameFailed, 'error');
 		}
 	}
 
@@ -431,7 +437,7 @@ export function useRoomLobby(roomName: string) {
 
 			const data = await response.json();
 			if (!response.ok) {
-				addNotification(data.message || '更新準備狀態失敗', 'error');
+				addNotification(data.message || ((m: Messages) => m.lobby.updateReadyFailed), 'error');
 				return;
 			}
 
@@ -445,7 +451,7 @@ export function useRoomLobby(roomName: string) {
 			}
 		} catch (error) {
 			console.error('更新準備狀態失敗:', error);
-			addNotification('更新準備狀態失敗', 'error');
+			addNotification((m) => m.lobby.updateReadyFailed, 'error');
 		}
 	}
 
@@ -462,14 +468,14 @@ export function useRoomLobby(roomName: string) {
 			});
 
 			if (response.ok) {
-				addNotification('已踢出玩家', 'success');
+				addNotification((m) => m.lobby.kickSucceeded, 'success');
 			} else {
 				const data = await response.json();
-				addNotification(data.message || '踢出玩家失敗', 'error');
+				addNotification(data.message || ((m: Messages) => m.lobby.kickFailed), 'error');
 			}
 		} catch (error) {
 			console.error('踢出玩家失敗:', error);
-			addNotification('踢出玩家失敗', 'error');
+			addNotification((m) => m.lobby.kickFailed, 'error');
 		}
 	}
 

@@ -3,14 +3,18 @@
 	import RoomForm from '$lib/components/room/RoomForm.svelte';
 	import ActionButton from '$lib/components/ui/ActionButton.svelte';
 	import ConfirmModal from '$lib/components/ui/ConfirmModal.svelte';
+	import LanguageSwitcher from '$lib/components/ui/LanguageSwitcher.svelte';
 	import MainTitle from '$lib/components/ui/MainTitle.svelte';
 	import UserArea from '$lib/components/ui/UserArea.svelte';
 	import { useLeaveRoom } from '$lib/composables/useLeaveRoom';
+	import { useI18n } from '$lib/i18n';
 	import { logout as logoutUser } from '$lib/utils/jwt';
 	import { onMount } from 'svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
+
+	const t = useI18n();
 
 	// 使用 writable $derived 模式：允許本地覆寫,同時自動同步伺服器資料
 	let userOverride = $state<typeof data.user>(null);
@@ -106,10 +110,10 @@
 	<!-- 已登入用戶界面 -->
 	<ConfirmModal
 		isOpen={$showLeaveConfirmModal}
-		title="確認離開房間"
-		message="確定要離開房間嗎？"
-		confirmText="確認離開"
-		cancelText="取消"
+		title={$t.leaveRoom.confirmTitle}
+		message={$t.leaveRoom.confirmMessage}
+		confirmText={$t.leaveRoom.confirm}
+		cancelText={$t.common.cancel}
 		isProcessing={$isLeavingRoom}
 		onConfirm={() =>
 			handleConfirmLeave(currentGame?.roomName || '', () => {
@@ -117,6 +121,8 @@
 			})}
 		onCancel={closeLeaveConfirmModal}
 	/>
+
+	<div class="language-slot"><LanguageSwitcher /></div>
 
 	<UserArea
 		userId={user.id}
@@ -128,42 +134,42 @@
 	/>
 
 	<div class="main-content">
-		<MainTitle title="古董局中局" subtitle="在這個充滿神秘色彩的古董世界中，運用您的智慧與判斷力" />
+		<MainTitle title={$t.common.siteName} subtitle={$t.home.subtitle} />
 
 		<div class="buttons-section">
 			{#if currentGame}
 				<ActionButton
 					variant="primary"
-					title="回到房間"
-					subtitle="繼續您的遊戲旅程"
+					title={$t.home.backToRoom}
+					subtitle={$t.home.backToRoomHint}
 					onClick={backToRoom}
 				/>
 				<ActionButton
 					variant="destructive"
-					title="離開房間"
-					subtitle="退出當前的遊戲房間"
+					title={$t.leaveRoom.leave}
+					subtitle={$t.home.leaveRoomHint}
 					onClick={handleLeaveRoom}
 				/>
 			{:else}
 				<ActionButton
 					variant="create"
-					title="創建房間"
-					subtitle="邀請朋友一起體驗古董鑑賞的樂趣"
+					title={$t.home.createRoom}
+					subtitle={$t.home.createRoomHint}
 					onClick={createRoom}
 				/>
 				<ActionButton
 					variant="join"
-					title="加入房間"
-					subtitle="加入其他玩家已經創建的遊戲房間"
+					title={$t.home.joinRoom}
+					subtitle={$t.home.joinRoomHint}
 					onClick={joinRoom}
 				/>
 			{/if}
 		</div>
 
 		<a class="leaderboard-link" href="/leaderboard"
-			>玩家排行榜 · 八席名家 <span aria-hidden="true">↗</span></a
+			>{$t.home.leaderboardLink} <span aria-hidden="true">↗</span></a
 		>
-		<p class="footer-text">傳承千年智慧，品鑑古董真偽</p>
+		<p class="footer-text">{$t.home.footer}</p>
 	</div>
 {:else}
 	<HomeLanding />
@@ -180,6 +186,13 @@
 	.leaderboard-link:focus-visible {
 		outline: 2px solid hsl(var(--secondary));
 		outline-offset: 4px;
+	}
+	/* 左上角，與右上角的使用者選單對稱 */
+	.language-slot {
+		position: absolute;
+		top: 2rem;
+		left: 2rem;
+		z-index: 100;
 	}
 	/* 已登入用戶的樣式（保持原有） */
 	.main-content {
@@ -246,8 +259,13 @@
 	}
 
 	@media (max-width: 768px) {
+		.language-slot {
+			top: 1rem;
+			left: 1rem;
+		}
 		.main-content {
-			padding: 2rem 1rem;
+			/* 上方保留語言與使用者選單的空間，避免矮螢幕上壓到標題 */
+			padding: 5rem 1rem 2rem;
 		}
 		.buttons-section {
 			flex-direction: column;

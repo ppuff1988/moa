@@ -1,5 +1,8 @@
 <script lang="ts">
 	import Modal from '$lib/components/ui/Modal.svelte';
+	import { useI18n } from '$lib/i18n';
+
+	const t = useI18n();
 
 	export let isOpen = false;
 	export let onConfirm: () => void = () => {};
@@ -10,13 +13,13 @@
 	}
 </script>
 
-<Modal {isOpen} title="⚠️ 無法行動" onClose={handleConfirm}>
+<Modal {isOpen} title={`⚠️ ${$t.blockedAction.title}`} onClose={handleConfirm}>
 	<div class="blocked-content">
 		<div class="warning-icon">🚫</div>
-		<p class="main-message">你被藥不然攻擊了！</p>
-		<p class="sub-message">本回合你無法進行任何操作</p>
+		<p class="main-message">{$t.blockedAction.attacked}</p>
+		<p class="sub-message">{$t.blockedAction.description}</p>
 		<div class="action-buttons">
-			<button on:click={handleConfirm}>我知道了</button>
+			<button on:click={handleConfirm}>{$t.blockedAction.acknowledge}</button>
 		</div>
 	</div>
 </Modal>

@@ -1,21 +1,28 @@
 <script lang="ts">
+	import LanguageSwitcher from '$lib/components/ui/LanguageSwitcher.svelte';
+	import { useI18n } from '$lib/i18n';
 	import type { Snippet } from 'svelte';
+	const t = useI18n();
 	let { children }: { children: Snippet } = $props();
 </script>
 
 <div class="leaderboard-shell">
-	<a class="skip-link" href="#leaderboard-content">跳至排行榜內容</a>
+	<a class="skip-link" href="#leaderboard-content">{$t.leaderboard.skipToContent}</a>
 	<header class="leaderboard-header">
-		<nav aria-label="排行榜導覽">
-			<a href="/" class="brand" aria-label="古董局中局首頁"
-				><img src="/pwa-icon-192.png" alt="古董局中局金色龍首 Logo" width="44" height="44" /><span
-					>古董局中局<small>玩家榮譽 · 名家榜</small></span
+		<nav aria-label={$t.leaderboard.navLabel}>
+			<a href="/" class="brand" aria-label={$t.leaderboard.brandLabel}
+				><img src="/pwa-icon-192.png" alt={$t.leaderboard.logoAlt} width="44" height="44" /><span
+					>{$t.common.shortName}<small>{$t.leaderboard.brandTagline}</small></span
 				></a
-			><a href="/" class="home-link"><span aria-hidden="true">←</span> 返回首頁</a>
+			>
+			<div class="nav-actions">
+				<a href="/" class="home-link"><span aria-hidden="true">←</span> {$t.common.backToHome}</a>
+				<LanguageSwitcher />
+			</div>
 		</nav>
 	</header>
 	{@render children()}
-	<footer><span>古董局中局 · 非官方桌遊輔助工具</span><a href="/terms">使用者條款</a></footer>
+	<footer><span>{$t.leaderboard.footer}</span><a href="/terms">{$t.leaderboard.terms}</a></footer>
 </div>
 
 <style>
@@ -70,6 +77,11 @@
 		font: 0.625rem sans-serif;
 		letter-spacing: 0.13em;
 		margin-top: 0.3rem;
+	}
+	.nav-actions {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
 	}
 	.home-link {
 		font-size: 0.75rem;

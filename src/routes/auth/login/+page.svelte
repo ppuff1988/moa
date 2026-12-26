@@ -2,7 +2,11 @@
 	import { enhance } from '$app/forms';
 	import { goto, invalidateAll } from '$app/navigation';
 	import PasswordInput from '$lib/components/ui/PasswordInput.svelte';
+	import { useI18n } from '$lib/i18n';
+	import { resolveText } from '$lib/i18n/display-text';
 	import { onMount } from 'svelte';
+
+	const t = useI18n();
 
 	/** SvelteKit 自動傳入 form action 回傳資料 */
 	export let form: { message?: string; email?: string; requiresVerification?: boolean } | null =
@@ -19,7 +23,7 @@
 </script>
 
 <div class="auth-container">
-	<h1>登入</h1>
+	<h1>{$t.auth.login}</h1>
 
 	<div class="oauth-section">
 		<a href="/auth/google" class="google-btn" data-sveltekit-preload-data="off">
@@ -42,13 +46,13 @@
 						fill="#EA4335"
 					/>
 				</svg>
-				<span>使用 Google 帳號登入</span>
+				<span>{$t.auth.loginWithGoogle}</span>
 			</span>
 		</a>
 	</div>
 
 	<div class="divider">
-		<span>或</span>
+		<span>{$t.auth.or}</span>
 	</div>
 
 	<!--
@@ -86,7 +90,7 @@
 		}}
 	>
 		<div class="form-group">
-			<label for="email">Email</label>
+			<label for="email">{$t.auth.email}</label>
 			<input
 				id="email"
 				name="email"
@@ -95,7 +99,7 @@
 				required
 				disabled={isLoading}
 				autocomplete="email"
-				placeholder="請輸入Email"
+				placeholder={$t.auth.emailPlaceholder}
 			/>
 		</div>
 
@@ -103,33 +107,33 @@
 			id="password"
 			name="password"
 			bind:value={password}
-			label="密碼"
-			placeholder="請輸入密碼"
+			label={$t.auth.password}
+			placeholder={$t.auth.passwordPlaceholder}
 			disabled={isLoading}
 			autocomplete="current-password"
 		/>
 
 		{#if form?.message}
-			<div class="error-message">{form.message}</div>
+			<div class="error-message">{resolveText(form.message, $t)}</div>
 		{/if}
 
 		<div class="forgot-password-link">
-			<a href="/auth/forgot-password">忘記密碼？</a>
+			<a href="/auth/forgot-password">{$t.auth.forgotPasswordLink}</a>
 		</div>
 
 		<button type="submit" disabled={isLoading} class="submit-btn">
 			<span class="btn-content">
 				{#if isLoading}
-					登入中...
+					{$t.auth.loggingIn}
 				{:else}
-					登入
+					{$t.auth.login}
 				{/if}
 			</span>
 		</button>
 	</form>
 
 	<div class="form-footer">
-		<a href="/auth/register" data-sveltekit-reload>還沒有帳號？點此註冊</a>
+		<a href="/auth/register" data-sveltekit-reload>{$t.auth.toRegister}</a>
 	</div>
 </div>
 

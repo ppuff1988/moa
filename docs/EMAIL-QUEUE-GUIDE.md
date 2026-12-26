@@ -241,6 +241,8 @@ const jobId = await queuePasswordResetEmail(email, resetToken, baseUrl);
 const success = await sendPasswordResetEmail(email, resetToken, baseUrl);
 ```
 
+第四個參數可指定信件語言（`zh-TW`、`zh-CN`、`en`），省略時使用繁體中文。請求處理程式以 `parseLocale(cookies.get(LOCALE_COOKIE))` 取得使用者選擇的語言。信件文字在 `email.ts` 的 `emailTexts`。
+
 ### 範例 3：批量發送
 
 ```typescript

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
 	export let userId: number;
 	export let nickname: string;
 	export let email: string = '';
@@ -10,6 +11,8 @@
 
 	import EditProfileModal from './EditProfileModal.svelte';
 	import UserStatsModal from './UserStatsModal.svelte';
+
+	const t = useI18n();
 
 	let isDropdownOpen = false;
 	let isEditModalOpen = false;
@@ -110,7 +113,7 @@
 					<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
 					<path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
 				</svg>
-				編輯個人資料
+				{$t.userArea.editProfile}
 			</button>
 			<button class="dropdown-item" on:click={openStatsModal}>
 				<svg
@@ -127,7 +130,7 @@
 					<path d="M12 20V4"></path>
 					<path d="M6 20v-6"></path>
 				</svg>
-				歷史戰績
+				{$t.userArea.history}
 			</button>
 			<div class="dropdown-divider"></div>
 			<button class="dropdown-item logout" on:click={onLogout}>
@@ -145,7 +148,7 @@
 					<polyline points="16 17 21 12 16 7"></polyline>
 					<line x1="21" y1="12" x2="9" y2="12"></line>
 				</svg>
-				登出
+				{$t.userArea.logout}
 			</button>
 		</div>
 	{/if}

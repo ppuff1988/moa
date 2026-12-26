@@ -5,6 +5,9 @@
 import type { Transporter } from 'nodemailer';
 import nodemailer from 'nodemailer';
 
+// 只引用型別：worker 映像檔不含 src/lib/i18n，執行時不能從那裡載入內容
+import type { Locale } from '$lib/i18n/locale';
+
 // 兼容 SvelteKit 和獨立 Node.js 環境
 let env: Record<string, string | undefined>;
 try {
@@ -72,12 +75,147 @@ interface EmailConfig {
 	text?: string;
 }
 
+interface EmailTemplateText {
+	subject: string;
+	title: string;
+	heading: string;
+	intro: string;
+	/** 純文字版沒有按鈕，改為說明使用連結 */
+	introPlain: string;
+	action: string;
+	expiry: string;
+	expiryPlain: string;
+	notes: [string, string];
+}
+
+type EmailTemplateType = 'passwordReset' | 'emailVerification';
+
+interface EmailText extends Record<EmailTemplateType, EmailTemplateText> {
+	fontFamily: string;
+	greeting: string;
+	noticeTitle: string;
+	supportLead: string;
+	supportLink: string;
+	supportPlain: string;
+	footerName: string;
+	footerNotice: string;
+}
+
+/** 信件文字。新增語言時，缺少翻譯會讓型別檢查失敗。 */
+const emailTexts: Record<Locale, EmailText> = {
+	'zh-TW': {
+		fontFamily: "'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', sans-serif",
+		greeting: '您好，',
+		noticeTitle: '重要提醒：',
+		supportLead: '如有任何問題，歡迎',
+		supportLink: '聯絡客服',
+		supportPlain: '如有任何問題，歡迎聯繫我們的客服團隊。',
+		footerName: '古董局中局非官方APP',
+		footerNotice: '此為系統自動發送的郵件，請勿直接回覆。',
+		emailVerification: {
+			subject: '驗證您的 Email - 古董局中局',
+			title: '驗證您的 Email',
+			heading: '歡迎加入古董局中局！',
+			intro: '感謝您註冊古董局中局帳號！請點擊下方按鈕來驗證您的 Email 地址：',
+			introPlain: '感謝您註冊古董局中局帳號！請使用以下連結來驗證您的 Email 地址：',
+			action: '驗證 Email',
+			expiry: '此驗證連結將在 <strong>24 小時</strong> 後失效',
+			expiryPlain: '此驗證連結將在 24 小時後失效',
+			notes: ['驗證完成後即可開始使用所有功能', '如果您沒有註冊帳號，請忽略此郵件']
+		},
+		passwordReset: {
+			subject: '重置您的密碼 - 古董局中局',
+			title: '重置密碼',
+			heading: '重置密碼',
+			intro: '我們收到了您的密碼重置請求。請點擊下方按鈕來重置您的密碼：',
+			introPlain: '我們收到了您的密碼重置請求。請使用以下連結來重置您的密碼：',
+			action: '重置密碼',
+			expiry: '此連結將在 <strong>1 小時</strong> 後失效',
+			expiryPlain: '此連結將在 1 小時後失效',
+			notes: ['如果您沒有請求重置密碼，請忽略此郵件', '為了您的帳號安全，請勿將此連結分享給他人']
+		}
+	},
+	'zh-CN': {
+		fontFamily: "'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif",
+		greeting: '您好，',
+		noticeTitle: '重要提示：',
+		supportLead: '如有任何问题，欢迎',
+		supportLink: '联系客服',
+		supportPlain: '如有任何问题，欢迎联系我们的客服团队。',
+		footerName: '古董局中局非官方APP',
+		footerNotice: '此邮件由系统自动发送，请勿直接回复。',
+		emailVerification: {
+			subject: '验证您的邮箱 - 古董局中局',
+			title: '验证您的邮箱',
+			heading: '欢迎加入古董局中局！',
+			intro: '感谢您注册古董局中局账号！请点击下方按钮验证您的邮箱地址：',
+			introPlain: '感谢您注册古董局中局账号！请使用以下链接验证您的邮箱地址：',
+			action: '验证邮箱',
+			expiry: '此验证链接将在 <strong>24 小时</strong> 后失效',
+			expiryPlain: '此验证链接将在 24 小时后失效',
+			notes: ['验证完成后即可开始使用所有功能', '如果您没有注册账号，请忽略此邮件']
+		},
+		passwordReset: {
+			subject: '重置您的密码 - 古董局中局',
+			title: '重置密码',
+			heading: '重置密码',
+			intro: '我们收到了您的密码重置请求。请点击下方按钮重置您的密码：',
+			introPlain: '我们收到了您的密码重置请求。请使用以下链接重置您的密码：',
+			action: '重置密码',
+			expiry: '此链接将在 <strong>1 小时</strong> 后失效',
+			expiryPlain: '此链接将在 1 小时后失效',
+			notes: ['如果您没有请求重置密码，请忽略此邮件', '为了您的账号安全，请勿将此链接分享给他人']
+		}
+	},
+	en: {
+		fontFamily: 'Arial, Helvetica, sans-serif',
+		greeting: 'Hello,',
+		noticeTitle: 'Please note:',
+		supportLead: 'Questions? ',
+		supportLink: 'Contact support',
+		supportPlain: 'If you have any questions, please contact our support team.',
+		footerName: 'The Deception of Antiques (unofficial app)',
+		footerNotice: 'This is an automated email. Please do not reply.',
+		emailVerification: {
+			subject: 'Verify your email - The Deception of Antiques',
+			title: 'Verify your email',
+			heading: 'Welcome to The Deception of Antiques!',
+			intro: 'Thanks for creating an account! Click the button below to verify your email address:',
+			introPlain:
+				'Thanks for creating an account! Use the link below to verify your email address:',
+			action: 'Verify email',
+			expiry: 'This link expires in <strong>24 hours</strong>',
+			expiryPlain: 'This link expires in 24 hours',
+			notes: [
+				'You can use every feature once your email is verified',
+				'If you did not create an account, please ignore this email'
+			]
+		},
+		passwordReset: {
+			subject: 'Reset your password - The Deception of Antiques',
+			title: 'Reset password',
+			heading: 'Reset password',
+			intro:
+				'We received a request to reset your password. Click the button below to choose a new one:',
+			introPlain:
+				'We received a request to reset your password. Use the link below to choose a new one:',
+			action: 'Reset password',
+			expiry: 'This link expires in <strong>1 hour</strong>',
+			expiryPlain: 'This link expires in 1 hour',
+			notes: [
+				'If you did not request a password reset, please ignore this email',
+				'To keep your account safe, do not share this link with anyone'
+			]
+		}
+	}
+};
+
 /**
  * Email 模板共用樣式
  */
-const emailStyles = `
+const getEmailStyles = (fontFamily: string): string => `
 	body {
-		font-family: 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', sans-serif;
+		font-family: ${fontFamily};
 		line-height: 1.6;
 		color: #4a3f35;
 		background-color: #f5f5f5;
@@ -164,49 +302,54 @@ const emailStyles = `
 /**
  * Email 驗證模板
  */
-function getEmailVerificationTemplate(verificationLink: string): {
+function getEmailVerificationTemplate(
+	verificationLink: string,
+	locale: Locale
+): {
 	html: string;
 	text: string;
 } {
+	const common = emailTexts[locale];
+	const t = common.emailVerification;
 	const html = `
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="${locale}">
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>驗證您的 Email</title>
-	<style>${emailStyles}</style>
+	<title>${t.title}</title>
+	<style>${getEmailStyles(common.fontFamily)}</style>
 </head>
 <body>
 	<div class="container">
 		<div class="header">
-			<h1>歡迎加入古董局中局！</h1>
+			<h1>${t.heading}</h1>
 		</div>
 		<div class="content">
-			<p>您好，</p>
-			<p>感謝您註冊古董局中局帳號！請點擊下方按鈕來驗證您的 Email 地址：</p>
+			<p>${common.greeting}</p>
+			<p>${t.intro}</p>
 
 			<div class="button-container">
-				<a href="${verificationLink}" class="action-button">驗證 Email</a>
+				<a href="${verificationLink}" class="action-button">${t.action}</a>
 			</div>
 
 			<div class="warning">
-				<strong>重要提醒：</strong>
+				<strong>${common.noticeTitle}</strong>
 				<ul style="margin: 10px 0 0 0; padding-left: 20px;">
-					<li>此驗證連結將在 <strong>24 小時</strong> 後失效</li>
-					<li>驗證完成後即可開始使用所有功能</li>
-					<li>如果您沒有註冊帳號，請忽略此郵件</li>
+					<li>${t.expiry}</li>
+					<li>${t.notes[0]}</li>
+					<li>${t.notes[1]}</li>
 				</ul>
 			</div>
 
 
 			<p style="margin-top: 30px; font-size: 14px; color: #666;">
-				如有任何問題，歡迎<a href="mailto:support@moa.sportify.tw">聯絡客服</a>
+				${common.supportLead}<a href="mailto:support@moa.sportify.tw">${common.supportLink}</a>
 			</p>
 		</div>
 		<div class="footer">
-			<p><strong>古董局中局非官方APP</strong></p>
-			<p>此為系統自動發送的郵件，請勿直接回覆。</p>
+			<p><strong>${common.footerName}</strong></p>
+			<p>${common.footerNotice}</p>
 		</div>
 	</div>
 </body>
@@ -214,23 +357,23 @@ function getEmailVerificationTemplate(verificationLink: string): {
 	`;
 
 	const text = `
-驗證您的 Email
+${t.title}
 
-您好，
+${common.greeting}
 
-感謝您註冊古董局中局帳號！請使用以下連結來驗證您的 Email 地址：
+${t.introPlain}
 
 ${verificationLink}
 
-重要提醒：
-- 此驗證連結將在 24 小時後失效
-- 驗證完成後即可開始使用所有功能
-- 如果您沒有註冊帳號，請忽略此郵件
+${common.noticeTitle}
+- ${t.expiryPlain}
+- ${t.notes[0]}
+- ${t.notes[1]}
 
-如有任何問題，歡迎聯繫我們的客服團隊。
+${common.supportPlain}
 
-古董局中局非官方APP
-此為系統自動發送的郵件，請勿直接回覆。
+${common.footerName}
+${common.footerNotice}
 	`;
 
 	return { html, text };
@@ -239,45 +382,50 @@ ${verificationLink}
 /**
  * 密碼重置模板
  */
-function getPasswordResetTemplate(resetLink: string): { html: string; text: string } {
+function getPasswordResetTemplate(
+	resetLink: string,
+	locale: Locale
+): { html: string; text: string } {
+	const common = emailTexts[locale];
+	const t = common.passwordReset;
 	const html = `
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="${locale}">
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>重置密碼</title>
-	<style>${emailStyles}</style>
+	<title>${t.title}</title>
+	<style>${getEmailStyles(common.fontFamily)}</style>
 </head>
 <body>
 	<div class="container">
 		<div class="header">
-			<h1>重置密碼</h1>
+			<h1>${t.heading}</h1>
 		</div>
 		<div class="content">
-			<p>您好，</p>
-			<p>我們收到了您的密碼重置請求。請點擊下方按鈕來重置您的密碼：</p>
+			<p>${common.greeting}</p>
+			<p>${t.intro}</p>
 
 			<div class="button-container">
-				<a href="${resetLink}" class="action-button">重置密碼</a>
+				<a href="${resetLink}" class="action-button">${t.action}</a>
 			</div>
 
 			<div class="warning">
-				<strong>重要提醒：</strong>
+				<strong>${common.noticeTitle}</strong>
 				<ul style="margin: 10px 0 0 0; padding-left: 20px;">
-					<li>此連結將在 <strong>1 小時</strong> 後失效</li>
-					<li>如果您沒有請求重置密碼，請忽略此郵件</li>
-					<li>為了您的帳號安全，請勿將此連結分享給他人</li>
+					<li>${t.expiry}</li>
+					<li>${t.notes[0]}</li>
+					<li>${t.notes[1]}</li>
 				</ul>
 			</div>
 
 			<p style="margin-top: 30px; font-size: 14px; color: #666;">
-				如有任何問題，歡迎<a href="mailto:support@moa.sportify.tw">聯絡客服</a>
+				${common.supportLead}<a href="mailto:support@moa.sportify.tw">${common.supportLink}</a>
 			</p>
 		</div>
 		<div class="footer">
-			<p><strong>古董局中局非官方APP</strong></p>
-			<p>此為系統自動發送的郵件，請勿直接回覆。</p>
+			<p><strong>${common.footerName}</strong></p>
+			<p>${common.footerNotice}</p>
 		</div>
 	</div>
 </body>
@@ -285,23 +433,23 @@ function getPasswordResetTemplate(resetLink: string): { html: string; text: stri
 	`;
 
 	const text = `
-重置密碼
+${t.title}
 
-您好，
+${common.greeting}
 
-我們收到了您的密碼重置請求。請使用以下連結來重置您的密碼：
+${t.introPlain}
 
 ${resetLink}
 
-重要提醒：
-- 此連結將在 1 小時後失效
-- 如果您沒有請求重置密碼，請忽略此郵件
-- 為了您的帳號安全，請勿將此連結分享給他人
+${common.noticeTitle}
+- ${t.expiryPlain}
+- ${t.notes[0]}
+- ${t.notes[1]}
 
-如有任何問題，歡迎聯繫我們的客服團隊。
+${common.supportPlain}
 
-古董局中局非官方APP
-此為系統自動發送的郵件，請勿直接回覆。
+${common.footerName}
+${common.footerNotice}
 	`;
 
 	return { html, text };
@@ -341,13 +489,14 @@ export async function sendEmail(config: EmailConfig): Promise<boolean> {
  * 生成郵件內容的輔助函數
  */
 function generateEmailContent(
-	templateType: 'passwordReset' | 'emailVerification',
-	link: string
+	templateType: EmailTemplateType,
+	link: string,
+	locale: Locale
 ): { html: string; text: string } {
 	if (templateType === 'passwordReset') {
-		return getPasswordResetTemplate(link);
+		return getPasswordResetTemplate(link, locale);
 	} else {
-		return getEmailVerificationTemplate(link);
+		return getEmailVerificationTemplate(link, locale);
 	}
 }
 
@@ -358,17 +507,17 @@ async function sendTemplatedEmail(
 	email: string,
 	token: string,
 	baseUrl: string,
-	templateType: 'passwordReset' | 'emailVerification'
+	templateType: EmailTemplateType,
+	locale: Locale
 ): Promise<boolean> {
 	const link =
 		templateType === 'passwordReset'
 			? `${baseUrl}/auth/reset-password?token=${token}`
 			: `${baseUrl}/api/auth/verify-email?token=${token}`;
 
-	const subject =
-		templateType === 'passwordReset' ? '重置您的密碼 - 古董局中局' : '驗證您的 Email - 古董局中局';
+	const { subject } = emailTexts[locale][templateType];
 
-	const { html, text } = generateEmailContent(templateType, link);
+	const { html, text } = generateEmailContent(templateType, link, locale);
 
 	return sendEmail({ to: email, subject, html, text });
 }
@@ -380,7 +529,8 @@ async function queueTemplatedEmail(
 	email: string,
 	token: string,
 	baseUrl: string,
-	templateType: 'passwordReset' | 'emailVerification'
+	templateType: EmailTemplateType,
+	locale: Locale
 ): Promise<string | null> {
 	const { queueEmail } = await import('./email-queue');
 
@@ -389,10 +539,9 @@ async function queueTemplatedEmail(
 			? `${baseUrl}/auth/reset-password?token=${token}`
 			: `${baseUrl}/api/auth/verify-email?token=${token}`;
 
-	const subject =
-		templateType === 'passwordReset' ? '重置您的密碼 - 古董局中局' : '驗證您的 Email - 古董局中局';
+	const { subject } = emailTexts[locale][templateType];
 
-	const { html, text } = generateEmailContent(templateType, link);
+	const { html, text } = generateEmailContent(templateType, link, locale);
 
 	return queueEmail({ to: email, subject, html, text });
 }
@@ -403,9 +552,10 @@ async function queueTemplatedEmail(
 export async function sendPasswordResetEmail(
 	email: string,
 	resetToken: string,
-	baseUrl: string
+	baseUrl: string,
+	locale: Locale = 'zh-TW'
 ): Promise<boolean> {
-	return sendTemplatedEmail(email, resetToken, baseUrl, 'passwordReset');
+	return sendTemplatedEmail(email, resetToken, baseUrl, 'passwordReset', locale);
 }
 
 /**
@@ -414,9 +564,10 @@ export async function sendPasswordResetEmail(
 export async function queuePasswordResetEmail(
 	email: string,
 	resetToken: string,
-	baseUrl: string
+	baseUrl: string,
+	locale: Locale = 'zh-TW'
 ): Promise<string | null> {
-	return queueTemplatedEmail(email, resetToken, baseUrl, 'passwordReset');
+	return queueTemplatedEmail(email, resetToken, baseUrl, 'passwordReset', locale);
 }
 
 /**
@@ -425,7 +576,8 @@ export async function queuePasswordResetEmail(
 export async function queueEmailVerification(
 	email: string,
 	verificationToken: string,
-	baseUrl: string
+	baseUrl: string,
+	locale: Locale = 'zh-TW'
 ): Promise<string | null> {
-	return queueTemplatedEmail(email, verificationToken, baseUrl, 'emailVerification');
+	return queueTemplatedEmail(email, verificationToken, baseUrl, 'emailVerification', locale);
 }

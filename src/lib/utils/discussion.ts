@@ -1,8 +1,7 @@
 import type { DiscussionNote, NoteChange, NotePatch } from '$lib/types/discussion';
 
-export const claimLabels = { genuine: '真', fake: '偽', unable: '無法鑑定' } as const;
+export const claimOptions = ['genuine', 'fake', 'unable'] as const;
 export const alignmentOptions = ['good', 'unknown', 'bad'] as const;
-export const alignmentLabels = { good: '偏好人', unknown: '未判斷', bad: '偏壞人' } as const;
 export function emptyNote(subjectPlayerId: number): DiscussionNote {
 	return {
 		subjectPlayerId,

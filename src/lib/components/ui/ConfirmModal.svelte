@@ -1,28 +1,31 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
 	import Modal from './Modal.svelte';
 
+	const t = useI18n();
+
 	export let isOpen = false;
-	export let title = '確認';
+	export let title: string | undefined = undefined;
 	export let message = '';
-	export let confirmText = '確認';
-	export let cancelText = '取消';
+	export let confirmText: string | undefined = undefined;
+	export let cancelText: string | undefined = undefined;
 	export let isProcessing = false;
 	export let onConfirm: () => void = () => {};
 	export let onCancel: () => void = () => {};
 </script>
 
-<Modal {isOpen} {title} onClose={onCancel}>
+<Modal {isOpen} title={title ?? $t.common.confirm} onClose={onCancel}>
 	<div class="modal-body">
 		<p class="modal-message">{message}</p>
 		<div class="modal-actions">
 			<button class="btn btn-cancel" on:click={onCancel} disabled={isProcessing}>
-				{cancelText}
+				{cancelText ?? $t.common.cancel}
 			</button>
 			<button class="btn btn-confirm" on:click={onConfirm} disabled={isProcessing}>
 				{#if isProcessing}
-					處理中...
+					{$t.common.processing}
 				{:else}
-					{confirmText}
+					{confirmText ?? $t.common.confirm}
 				{/if}
 			</button>
 		</div>

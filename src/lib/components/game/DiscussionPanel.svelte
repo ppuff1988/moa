@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onDestroy, untrack } from 'svelte';
+	import { useI18n } from '$lib/i18n';
+	import { resolveText, type DisplayText } from '$lib/i18n/display-text';
 	import type { DiscussionData } from '$lib/types/discussion';
 	import { createDiscussionNotes } from '$lib/stores/discussionNotes';
 	import { fetchDiscussion, fetchNotes, saveDiscussionNote } from '$lib/services/discussionService';
@@ -8,6 +10,7 @@
 	import DiscussionNotes from './DiscussionNotes.svelte';
 	import ArtifactClaimsView from './ArtifactClaimsView.svelte';
 	import SeatOrderDialog from './SeatOrderDialog.svelte';
+	const t = useI18n();
 	let {
 		roomName,
 		userId,
@@ -22,7 +25,7 @@
 	let sort: 'speaking' | 'action' = $state('speaking');
 	let expanded: number | null = $state(null);
 	let loading = $state(false);
-	let errorMessage = $state('');
+	let errorMessage = $state<DisplayText>('');
 	let scope = '';
 	let lastRound = 0;
 	let lastPhase = '';
@@ -49,12 +52,12 @@
 	);
 	const status = $derived(
 		Object.values($notes).some((e) => e.status === 'conflict')
-			? '有版本衝突'
+			? $t.discussion.conflict
 			: Object.values($notes).some((e) => e.status === 'error')
-				? '尚未同步'
+				? $t.discussion.notSynced
 				: Object.values($notes).some((e) => e.status === 'saving')
-					? '儲存中…'
-					: '已儲存'
+					? $t.discussion.saving
+					: $t.discussion.saved
 	);
 
 	async function load(round?: number) {
@@ -93,7 +96,7 @@
 			selectedRound = next.round;
 		} catch (error) {
 			if (sequence === requestId && !destroyed)
-				errorMessage = error instanceof Error ? error.message : '載入失敗';
+				errorMessage = error instanceof Error ? error.message : (m) => m.discussion.loadFailed;
 		} finally {
 			if (sequence === requestId && !destroyed) loading = false;
 		}
@@ -125,82 +128,86 @@
 	});
 </script>
 
-<section class="discussion" aria-label="討論與私人筆記">
+<section class="discussion" aria-label={$t.discussion.label}>
 	<div class="topline">
-		{#if phase === 'discussion'}<h2>第 {currentRound} 輪・討論</h2>
+		{#if phase === 'discussion'}<h2>{$t.discussion.heading(currentRound)}</h2>
 		{:else}<button
 				type="button"
 				class="entry"
 				aria-expanded={visible}
-				onclick={() => (visible = !visible)}>{visible ? '收起私人筆記' : '私人筆記'}</button
+				onclick={() => (visible = !visible)}
+				>{visible ? $t.discussion.hideNotes : $t.discussion.showNotes}</button
 			>{/if}
 		<button type="button" class="seat-link" disabled={!data} onclick={() => (seatOpen = true)}
-			>查看座位 ›</button
+			>{$t.discussion.viewSeats}</button
 		>
 	</div>
 	{#if errorMessage}<div role="alert" class="error">
-			{errorMessage}<button type="button" onclick={() => load(selectedRound || currentRound)}
-				>重試</button
+			{resolveText(errorMessage, $t)}<button
+				type="button"
+				onclick={() => load(selectedRound || currentRound)}>{$t.discussion.retry}</button
 			>
 		</div>{/if}
 	<div hidden={!shown}>
 		{#if data}
 			{#if data.availableRounds.length}
 				<label class="round-select"
-					>筆記回合 <select
+					>{$t.discussion.noteRound}
+					<select
 						bind:value={selectedRound}
 						disabled={loading}
 						onchange={(event) => load(Number(event.currentTarget.value))}
 					>
 						{#if !data.availableRounds.includes(selectedRound)}<option value={selectedRound}
-								>第 {selectedRound} 輪（行動中）</option
+								>{$t.discussion.roundInAction(selectedRound)}</option
 							>{/if}
-						{#each data.availableRounds as round (round)}<option value={round}>第 {round} 輪</option
+						{#each data.availableRounds as round (round)}<option value={round}
+								>{$t.discussion.round(round)}</option
 							>{/each}
 					</select></label
 				>
 			{/if}
 			<div class="discussion-layout">
-				<aside class="reference" aria-label="本輪參考資訊">
+				<aside class="reference" aria-label={$t.discussion.referenceLabel}>
 					<DiscussionArtifacts artifacts={data.artifacts} myClaims={data.myClaims} />
 				</aside>
 				<div class="notebook">
 					{#if data.notesAvailable}
-						<div class="view-tabs" aria-label="筆記視圖">
+						<div class="view-tabs" aria-label={$t.discussion.viewLabel}>
 							<button
 								type="button"
 								class:active={view === 'players'}
 								aria-pressed={view === 'players'}
-								onclick={() => (view = 'players')}>按玩家記錄</button
+								onclick={() => (view = 'players')}>{$t.discussion.byPlayer}</button
 							>
 							<button
 								type="button"
 								class:active={view === 'artifacts'}
 								aria-pressed={view === 'artifacts'}
-								onclick={() => (view = 'artifacts')}>按獸首對照</button
+								onclick={() => (view = 'artifacts')}>{$t.discussion.byArtifact}</button
 							>
 						</div>
 						<div class="privacy">
-							<span>私人筆記・只有你看得到</span><span role="status">{status}</span>
+							<span>{$t.discussion.privacy}</span><span role="status">{status}</span>
 						</div>
-						{#if !data.editable}<p class="hint">遊戲已結束，筆記僅供回看。</p>{/if}
+						{#if !data.editable}<p class="hint">{$t.discussion.readOnly}</p>{/if}
 						{#if view === 'players'}
 							<div class="sort">
-								<span>排序</span><button
+								<span>{$t.discussion.sort}</span><button
 									type="button"
 									disabled={!data.players.some((p) => p.speakingPosition !== null)}
 									class:chosen={effectiveSort === 'speaking'}
 									aria-pressed={effectiveSort === 'speaking'}
-									onclick={() => (sort = 'speaking')}>依發言</button
+									onclick={() => (sort = 'speaking')}>{$t.discussion.bySpeaking}</button
 								>
 								<button
 									type="button"
 									class:chosen={effectiveSort === 'action'}
 									aria-pressed={effectiveSort === 'action'}
-									onclick={() => (sort = 'action')}>依行動</button
+									onclick={() => (sort = 'action')}>{$t.discussion.byAction}</button
 								>
 							</div>
-							{#if !data.seatOrder}<p class="hint">此局未建立座位，以行動順序查看。</p>{/if}
+							{#if !data.seatOrder}<p class="hint">{$t.discussion.noSeats}</p>{/if}
 							<DiscussionNotes
 								{data}
 								players={sortedPlayers}
@@ -213,10 +220,10 @@
 								onresolve={(id, choice) => notes.resolve(data!.round, id, choice)}
 							/>
 						{:else}<ArtifactClaimsView {data} entries={$notes} />{/if}
-					{:else}<p class="hint">本輪進入討論後即可記錄；可切換回合查看先前筆記。</p>{/if}
+					{:else}<p class="hint">{$t.discussion.availableAfterDiscussion}</p>{/if}
 				</div>
 			</div>
-		{:else if loading}<p role="status">載入座位與筆記中…</p>{/if}
+		{:else if loading}<p role="status">{$t.discussion.loading}</p>{/if}
 	</div>
 	{#if data}<SeatOrderDialog
 			open={seatOpen}

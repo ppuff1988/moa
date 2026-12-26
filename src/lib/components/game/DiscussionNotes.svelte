@@ -1,12 +1,8 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
+	import { resolveText } from '$lib/i18n/display-text';
 	import DiscussionDialog from './DiscussionDialog.svelte';
-	import {
-		alignmentLabels,
-		alignmentOptions,
-		claimLabels,
-		emptyNote,
-		zodiacImage
-	} from '$lib/utils/discussion';
+	import { alignmentOptions, claimOptions, emptyNote, zodiacImage } from '$lib/utils/discussion';
 	import type {
 		DiscussionData,
 		DiscussionPlayer,
@@ -14,6 +10,7 @@
 		ArtifactClaim
 	} from '$lib/types/discussion';
 	import type { NoteEntry } from '$lib/stores/discussionNotes';
+	const t = useI18n();
 	let {
 		data,
 		players,
@@ -36,12 +33,12 @@
 	const getNote = (id: number) => entries[`${data.round}:${id}`]?.note ?? emptyNote(id);
 	function summary(id: number) {
 		const note = getNote(id);
-		if (note.claimedAttacked) return '自述被攻擊・本輪無法鑑定';
+		if (note.claimedAttacked) return $t.notes.attackedSummary;
 		const labels = data.artifacts
 			.filter((a) => note.artifactClaims[a.id])
-			.map((a) => `${a.animal}：${claimLabels[note.artifactClaims[a.id]]}`);
-		if (!labels.length && note.memo) labels.push('有備註');
-		return labels.join('／') || '尚未記錄';
+			.map((a) => $t.notes.claimSummary(a.animal, $t.discussion.claims[note.artifactClaims[a.id]]));
+		if (!labels.length && note.memo) labels.push($t.notes.hasMemo);
+		return labels.join($t.notes.summarySeparator) || $t.notes.empty;
 	}
 	function choose(value: ArtifactClaim | 'attacked' | null) {
 		if (!choosing) return;
@@ -73,13 +70,20 @@
 				aria-expanded={expanded === player.playerId}
 				onclick={() => (expanded = expanded === player.playerId ? null : player.playerId)}
 			>
-				<span class="speaking">發言 {player.speakingPosition ?? '—'}</span>
+				<span class="speaking"
+					>{$t.discussion.speakingPosition(player.speakingPosition ?? '—')}</span
+				>
 				<span class="dot" style:background={player.colorCode ?? '#aaa'}></span>
 				<span class="player-copy"
-					><strong>{player.nickname}{player.playerId === data.ownerPlayerId ? '（你）' : ''}</strong
+					><strong
+						>{player.nickname}{player.playerId === data.ownerPlayerId
+							? $t.notes.selfSuffix
+							: ''}</strong
 					>
 					<span class="position"
-						>{player.actionPosition ? `第 ${player.actionPosition} 位行動` : '尚未行動'}</span
+						>{player.actionPosition
+							? $t.discussion.actionPosition(player.actionPosition)
+							: $t.discussion.notActed}</span
 					>
 					<small>{summary(player.playerId)}</small></span
 				>
@@ -88,14 +92,14 @@
 					class:good={note.alignment === 'good'}
 					class:bad={note.alignment === 'bad'}
 				>
-					{alignmentLabels[note.alignment ?? 'unknown']}
+					{$t.notes.alignments[note.alignment ?? 'unknown']}
 				</span>
 				<span aria-hidden="true">{expanded === player.playerId ? '⌃' : '⌄'}</span>
 			</button>
 			{#if expanded === player.playerId}
 				<div class="editor">
-					<fieldset class="alignment-editor" aria-label={`${player.nickname}的陣營判斷`}>
-						<legend>我的陣營判斷</legend>
+					<fieldset class="alignment-editor" aria-label={$t.notes.alignmentLabel(player.nickname)}>
+						<legend>{$t.notes.myAlignment}</legend>
 						<div class="alignment-options">
 							{#each alignmentOptions as value (value)}
 								<button
@@ -106,31 +110,38 @@
 									aria-pressed={(note.alignment ?? 'unknown') === value}
 									disabled={!data.editable}
 									onclick={() => onedit(player.playerId, { field: 'alignment', value })}
-									>{alignmentLabels[value]}</button
+									>{$t.notes.alignments[value]}</button
 								>
 							{/each}
 						</div>
-						<p>個人推測，只有你看得到；依筆記回合保存。</p>
+						<p>{$t.notes.alignmentHint}</p>
 					</fieldset>
 					{#each data.artifacts as artifact (artifact.id)}
 						{@const claim = note.claimedAttacked ? undefined : note.artifactClaims[artifact.id]}
 						<div class="artifact-row">
-							<img src={zodiacImage(artifact.animal)} alt="" /><span>{artifact.animal}首</span>
+							<img src={zodiacImage(artifact.animal)} alt="" /><span
+								>{$t.common.artifactName(artifact.animal)}</span
+							>
 							<button
 								type="button"
 								class:genuine={claim === 'genuine'}
 								class:fake={claim === 'fake'}
 								disabled={!data.editable}
-								aria-label={`記錄${player.nickname}的${artifact.animal}首說法`}
+								aria-label={$t.notes.recordClaim(
+									player.nickname,
+									$t.common.artifactName(artifact.animal)
+								)}
 								onclick={() => (choosing = { player, artifact })}
-								>{note.claimedAttacked ? '被攻擊' : claim ? claimLabels[claim] : '未記錄'}<span
-									aria-hidden="true">⌄</span
-								></button
+								>{note.claimedAttacked
+									? $t.notes.attacked
+									: claim
+										? $t.discussion.claims[claim]
+										: $t.discussion.notRecorded}<span aria-hidden="true">⌄</span></button
 							>
 						</div>
 					{/each}
 					<label class="memo"
-						>備註（選填）
+						>{$t.notes.memo}
 						<textarea
 							rows="2"
 							maxlength="500"
@@ -152,22 +163,21 @@
 			{/if}
 			{#if entry?.status === 'error'}
 				<div class="save-message" role="status">
-					<span>{entry.message || '尚未同步'}</span><button
-						type="button"
-						disabled={!data.editable}
-						onclick={() => onretry(player.playerId)}>重試</button
+					<span>{entry.message ? resolveText(entry.message, $t) : $t.discussion.notSynced}</span
+					><button type="button" disabled={!data.editable} onclick={() => onretry(player.playerId)}
+						>{$t.discussion.retry}</button
 					>
 				</div>
 			{:else if entry?.status === 'conflict'}
 				<div class="save-message" role="status">
-					<p>另一個分頁或裝置已修改此筆記，本次輸入仍保留。</p>
+					<p>{$t.notes.conflictMessage}</p>
 					<button type="button" onclick={() => onresolve(player.playerId, 'cloud')}
-						>使用雲端版本</button
+						>{$t.notes.useCloud}</button
 					>
 					<button
 						type="button"
 						disabled={!data.editable}
-						onclick={() => onresolve(player.playerId, 'mine')}>保留本次修改</button
+						onclick={() => onresolve(player.playerId, 'mine')}>{$t.notes.keepMine}</button
 					>
 				</div>
 			{/if}
@@ -177,18 +187,22 @@
 <DiscussionDialog
 	open={choosing !== null}
 	onclose={() => (choosing = null)}
-	title={choosing ? `${choosing.player.nickname}的${choosing.artifact.animal}首說法` : '獸首說法'}
+	title={choosing
+		? $t.notes.claimTitle(
+				choosing.player.nickname,
+				$t.common.artifactName(choosing.artifact.animal)
+			)
+		: $t.notes.claimTitleFallback}
 >
 	<div class="choices">
-		{#each Object.entries(claimLabels) as [value, label] (value)}<button
-				type="button"
-				onclick={() => choose(value as ArtifactClaim)}>{label}</button
+		{#each claimOptions as value (value)}<button type="button" onclick={() => choose(value)}
+				>{$t.discussion.claims[value]}</button
 			>{/each}
-		<button type="button" onclick={() => choose('attacked')}>被攻擊（無法鑑定）</button>
-		<button type="button" onclick={() => choose(null)}>清除紀錄</button>
+		<button type="button" onclick={() => choose('attacked')}>{$t.notes.attackedOption}</button>
+		<button type="button" onclick={() => choose(null)}>{$t.notes.clear}</button>
 	</div>
 	<p class="choice-hint">
-		被攻擊會套用至此玩家整輪，清除本輪獸首說法；改選其他狀態或清除紀錄會取消整輪被攻擊。備註會保留。
+		{$t.notes.claimHint}
 	</p>
 </DiscussionDialog>
 

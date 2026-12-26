@@ -1,12 +1,16 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
+
+	const t = useI18n();
+
 	export let id: string;
 	export let name: string = id; // form action 所需，預設與 id 相同
 	export let value: string;
-	export let placeholder: string = '請輸入密碼';
+	export let placeholder: string | undefined = undefined;
 	export let disabled: boolean = false;
 	export let required: boolean = true;
 	export let autocomplete: AutoFill = 'new-password';
-	export let label: string = '密碼';
+	export let label: string | undefined = undefined;
 	export let showLabel: boolean = true;
 	export let minlength: number | undefined = undefined;
 
@@ -15,7 +19,7 @@
 
 {#if showLabel}
 	<div class="form-group">
-		<label for={id}>{label}</label>
+		<label for={id}>{label ?? $t.passwordInput.label}</label>
 		<div class="password-input-wrapper">
 			<input
 				{id}
@@ -26,14 +30,14 @@
 				{disabled}
 				{minlength}
 				{autocomplete}
-				{placeholder}
+				placeholder={placeholder ?? $t.passwordInput.placeholder}
 			/>
 			<button
 				type="button"
 				class="toggle-password"
 				on:click={() => (showPassword = !showPassword)}
 				{disabled}
-				aria-label={showPassword ? '隱藏密碼' : '顯示密碼'}
+				aria-label={showPassword ? $t.passwordInput.hide : $t.passwordInput.show}
 			>
 				{#if showPassword}
 					<svg
@@ -82,14 +86,14 @@
 			{disabled}
 			{minlength}
 			{autocomplete}
-			{placeholder}
+			placeholder={placeholder ?? $t.passwordInput.placeholder}
 		/>
 		<button
 			type="button"
 			class="toggle-password"
 			on:click={() => (showPassword = !showPassword)}
 			{disabled}
-			aria-label={showPassword ? '隱藏密碼' : '顯示密碼'}
+			aria-label={showPassword ? $t.passwordInput.hide : $t.passwordInput.show}
 		>
 			{#if showPassword}
 				<svg

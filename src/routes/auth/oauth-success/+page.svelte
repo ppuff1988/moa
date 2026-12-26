@@ -1,8 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { useI18n } from '$lib/i18n';
+	import { resolveText, type DisplayText } from '$lib/i18n/display-text';
+
+	const t = useI18n();
 
 	let status: 'loading' | 'success' | 'error' = 'loading';
-	let errorMessage = '';
+	let errorMessage: DisplayText = '';
 
 	onMount(async () => {
 		try {
@@ -19,12 +23,12 @@
 				}, 1000);
 			} else {
 				status = 'error';
-				errorMessage = '登入驗證失敗，請重新嘗試';
+				errorMessage = (m) => m.oauth.verificationFailed;
 			}
 		} catch (error) {
 			console.error('OAuth success error:', error);
 			status = 'error';
-			errorMessage = '發生錯誤，請重新登入';
+			errorMessage = (m) => m.oauth.unexpectedError;
 		}
 	});
 </script>
@@ -34,10 +38,10 @@
 		<div class="status-card loading">
 			<div class="antique-spinner">
 				<div class="spinner-ring"></div>
-				<div class="spinner-center">驗</div>
+				<div class="spinner-center">{$t.oauth.sealVerifying}</div>
 			</div>
-			<h2>登入處理中</h2>
-			<p>正在完成登入程序，請稍候...</p>
+			<h2>{$t.oauth.processingHeading}</h2>
+			<p>{$t.oauth.processingDescription}</p>
 		</div>
 	{:else if status === 'success'}
 		<div class="status-card success">
@@ -46,10 +50,10 @@
 					<circle cx="50" cy="50" r="45" fill="#dc2626" />
 					<circle cx="50" cy="50" r="35" fill="none" stroke="#fef2f2" stroke-width="2" />
 				</svg>
-				<div class="seal-text">真</div>
+				<div class="seal-text">{$t.oauth.sealGenuine}</div>
 			</div>
-			<h2>登入成功</h2>
-			<p>即將為您跳轉到首頁...</p>
+			<h2>{$t.oauth.successHeading}</h2>
+			<p>{$t.oauth.successDescription}</p>
 			<div class="progress-bar">
 				<div class="progress-fill"></div>
 			</div>
@@ -61,11 +65,11 @@
 					<circle cx="50" cy="50" r="45" fill="#4b5563" />
 					<circle cx="50" cy="50" r="35" fill="none" stroke="#f3f4f6" stroke-width="2" />
 				</svg>
-				<div class="seal-text">贗</div>
+				<div class="seal-text">{$t.oauth.sealFake}</div>
 			</div>
-			<h2>登入失敗</h2>
-			<p class="error-message">{errorMessage}</p>
-			<a href="/auth/login" class="retry-btn">返回登入頁面</a>
+			<h2>{$t.oauth.failedHeading}</h2>
+			<p class="error-message">{resolveText(errorMessage, $t)}</p>
+			<a href="/auth/login" class="retry-btn">{$t.oauth.backToLoginPage}</a>
 		</div>
 	{/if}
 </div>

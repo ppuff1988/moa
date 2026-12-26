@@ -1,7 +1,13 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
+	import { resolveText, type DisplayText } from '$lib/i18n/display-text';
+	import type { Messages } from '$lib/i18n/messages/zh-TW';
+
+	const t = useI18n();
+
 	let email = '';
-	let error = '';
-	let success = '';
+	let error: DisplayText = '';
+	let success: DisplayText = '';
 	let isLoading = false;
 
 	async function handleSubmit() {
@@ -11,7 +17,7 @@
 		success = '';
 
 		if (!email) {
-			error = '請輸入 Email';
+			error = (m) => m.forgotPassword.emailRequired;
 			return;
 		}
 
@@ -32,11 +38,11 @@
 				success = result.message;
 				email = ''; // 清空輸入
 			} else {
-				error = result.message || '發送失敗，請稍後再試';
+				error = result.message || ((m: Messages) => m.forgotPassword.failed);
 			}
 		} catch (err) {
 			console.error('請求錯誤:', err);
-			error = '網路錯誤，請稍後再試';
+			error = (m) => m.auth.networkError;
 		} finally {
 			isLoading = false;
 		}
@@ -44,12 +50,12 @@
 </script>
 
 <div class="auth-container">
-	<h1>忘記密碼</h1>
-	<p class="description">輸入您的 Email，我們將發送密碼重置連結給您</p>
+	<h1>{$t.forgotPassword.heading}</h1>
+	<p class="description">{$t.forgotPassword.description}</p>
 
 	<form on:submit|preventDefault={handleSubmit} class="auth-form">
 		<div class="form-group">
-			<label for="email">Email</label>
+			<label for="email">{$t.auth.email}</label>
 			<input
 				id="email"
 				type="email"
@@ -57,33 +63,33 @@
 				required
 				disabled={isLoading}
 				autocomplete="email"
-				placeholder="請輸入您的 Email"
+				placeholder={$t.forgotPassword.emailPlaceholder}
 			/>
 		</div>
 
 		{#if error}
-			<div class="error-message">{error}</div>
+			<div class="error-message">{resolveText(error, $t)}</div>
 		{/if}
 
 		{#if success}
-			<div class="success-message">{success}</div>
+			<div class="success-message">{resolveText(success, $t)}</div>
 		{/if}
 
 		<button type="submit" disabled={isLoading} class="submit-btn">
 			<span class="btn-content">
 				{#if isLoading}
-					發送中...
+					{$t.forgotPassword.submitting}
 				{:else}
-					發送重置連結
+					{$t.forgotPassword.submit}
 				{/if}
 			</span>
 		</button>
 	</form>
 
 	<div class="form-footer">
-		<a href="/auth/login">返回登入</a>
+		<a href="/auth/login">{$t.auth.backToLogin}</a>
 		<span class="separator">•</span>
-		<a href="/auth/register">註冊新帳號</a>
+		<a href="/auth/register">{$t.forgotPassword.toRegister}</a>
 	</div>
 </div>
 

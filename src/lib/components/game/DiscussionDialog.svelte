@@ -1,5 +1,8 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
 	import type { Snippet } from 'svelte';
+
+	const t = useI18n();
 	let {
 		open,
 		title,
@@ -16,7 +19,7 @@
 <dialog bind:this={dialog} {onclose} aria-label={title}>
 	<header>
 		<h3>{title}</h3>
-		<button type="button" onclick={() => dialog.close()} aria-label="關閉">✕</button>
+		<button type="button" onclick={() => dialog.close()} aria-label={$t.common.close}>✕</button>
 	</header>
 	<div class="body">{@render children()}</div>
 </dialog>

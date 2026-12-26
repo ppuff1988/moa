@@ -1,8 +1,17 @@
-import { writable } from 'svelte/store';
+import { useI18n } from '$lib/i18n';
+import { resolveText, type DisplayText } from '$lib/i18n/display-text';
+import type { Messages } from '$lib/i18n/messages/zh-TW';
+import { get, writable } from 'svelte/store';
 
+/** 須在元件初始化時呼叫。 */
 export function useLeaveRoom() {
+	const t = useI18n();
 	const showLeaveConfirmModal = writable(false);
 	const isLeavingRoom = writable(false);
+
+	function showAlert(message: DisplayText) {
+		alert(resolveText(message, get(t)));
+	}
 
 	function openLeaveConfirmModal() {
 		showLeaveConfirmModal.set(true);
@@ -38,12 +47,12 @@ export function useLeaveRoom() {
 				return true;
 			} else {
 				const data = await response.json();
-				alert(data.message || '離開房間失敗');
+				showAlert(data.message || ((m: Messages) => m.leaveRoom.failed));
 				return false;
 			}
 		} catch (error) {
 			console.error('離開房間錯誤:', error);
-			alert('離開房間時發生錯誤');
+			showAlert((m) => m.leaveRoom.error);
 			return false;
 		} finally {
 			isLeavingRoom.set(false);
