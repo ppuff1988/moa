@@ -36,4 +36,26 @@ describe('LanguageSwitcher', () => {
 		expect(height).toBeGreaterThanOrEqual(44);
 		expect(options).toEqual(['繁體中文', '简体中文', 'English']);
 	});
+
+	it.runIf(CSS.supports('appearance', 'base-select'))(
+		'展開後使用網站樣式，每個選項至少 44px 且不超出畫面',
+		async () => {
+			render(LanguageSwitcherHarness);
+
+			const combobox = page.getByRole('combobox', { name: '語言' });
+			await expect.element(combobox).toBeEnabled();
+			await combobox.click();
+
+			const select = combobox.element();
+			expect(getComputedStyle(select, '::picker(select)').backgroundColor).not.toBe(
+				'rgb(255, 255, 255)'
+			);
+			for (const option of select.querySelectorAll('option')) {
+				const { left, right, height } = option.getBoundingClientRect();
+				expect(height).toBeGreaterThanOrEqual(44);
+				expect(left).toBeGreaterThanOrEqual(0);
+				expect(right).toBeLessThanOrEqual(window.innerWidth);
+			}
+		}
+	);
 });
