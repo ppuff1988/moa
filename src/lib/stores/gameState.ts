@@ -13,6 +13,8 @@ import type {
 	FinalArtifact
 } from '$lib/types/game';
 
+export type RoundSyncResult = 'current' | 'advanced' | 'stale';
+
 export function createGameState() {
 	// Core state
 	const players = writable<Player[]>([]);
@@ -112,6 +114,42 @@ export function createGameState() {
 			: false;
 	});
 
+	const resetForNewRound = () => {
+		// 新回合開始時，清除所有舊回合的狀態
+		usedSkills.set({
+			checkArtifact: 0,
+			checkPeople: 0,
+			block: 0,
+			attack: 0,
+			swap: 0
+		});
+		skillActions.set(null);
+		hasLoadedSkills.set(false);
+		canAction.set(true);
+		gamePhase.set('identification');
+		selectedBeastHead.set(null);
+		identifiedArtifacts.set([]);
+		blockedArtifacts.set([]);
+		failedIdentifications.set([]);
+		performedActions.set([]);
+		publishedVotingResult.set(null);
+	};
+
+	let syncedRound: number | null = null;
+
+	/**
+	 * 以伺服器回合校正本地狀態。斷線或切到背景時可能錯過 round-started，
+	 * 因此任何來源發現新回合都要清除上一輪的技能與鑑定狀態。
+	 */
+	const syncRound = (round: number): RoundSyncResult => {
+		if (syncedRound !== null && round < syncedRound) return 'stale';
+		const advanced = syncedRound !== null && round > syncedRound;
+		syncedRound = round;
+		if (advanced) resetForNewRound();
+		currentRound.set(round);
+		return advanced ? 'advanced' : 'current';
+	};
+
 	return {
 		// Stores
 		players,
@@ -161,25 +199,7 @@ export function createGameState() {
 			// 只有在新回合開始時才清除
 		},
 
-		resetForNewRound: () => {
-			// 新回合開始時，清除所有舊回合的狀態
-			usedSkills.set({
-				checkArtifact: 0,
-				checkPeople: 0,
-				block: 0,
-				attack: 0,
-				swap: 0
-			});
-			skillActions.set(null);
-			hasLoadedSkills.set(false);
-			canAction.set(true);
-			gamePhase.set('identification');
-			selectedBeastHead.set(null);
-			identifiedArtifacts.set([]);
-			blockedArtifacts.set([]);
-			failedIdentifications.set([]);
-			performedActions.set([]);
-			publishedVotingResult.set(null);
-		}
+		resetForNewRound,
+		syncRound
 	};
 }

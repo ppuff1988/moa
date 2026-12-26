@@ -6,7 +6,7 @@
 
 ```
 e2e/
-├── smoke/              # PR CI 的短流程 smoke suite（7 tests）
+├── smoke/              # PR CI 的短流程 smoke suite（9 tests）
 │   ├── health.test.ts  # liveness 與 database readiness
 │   ├── auth.test.ts    # 登入、session refresh 與登出撤銷
 │   ├── room.test.ts    # 建房、加入、離開與 Socket 名單同步
@@ -60,7 +60,7 @@ npm run test:e2e
 npm run test:e2e:smoke
 ```
 
-PR CI 只執行 7 個 smoke tests，單一案例上限 30 秒、整套上限 120 秒。測試帳號使用每次執行唯一的名稱，避免與 API tests 或其他 smoke run 衝突；trace、screenshot 與 video 只在失敗時保留。
+PR CI 只執行 9 個 smoke tests，單一案例上限 30 秒、整套上限 120 秒。測試帳號使用每次執行唯一的名稱，避免與 API tests 或其他 smoke run 衝突；trace、screenshot 與 video 只在失敗時保留。
 
 完整 8 人 `game-flow.test.ts` 的單次時間預算為 20 分鐘，僅供本機或排程長流程測試使用，不會在每次 PR 執行。
 

@@ -204,12 +204,16 @@
 	async function fetchMyRole() {
 		if ($hasLoadedSkills) return;
 
+		const requestedRound = $currentRound;
 		const {
 			roleName,
 			skillActions: skills,
 			performedActions: actions,
 			canAction: playerCanAction
 		} = await gameService.fetchMyRole();
+
+		// 等待期間已換回合：丟棄舊回合的行動紀錄，由後續同步重新載入。
+		if (requestedRound !== $currentRound) return;
 
 		if (roleName) {
 			currentPlayerRole.set(roleName);
@@ -237,12 +241,17 @@
 		const data = await gameService.updatePlayersAndRound();
 		if (!data) return false;
 
-		if (data.players) {
-			players.set(data.players);
+		if (data.currentRound) {
+			const roundSync = gameState.syncRound(data.currentRound.round);
+			if (roundSync === 'stale') return true;
+			if (roundSync === 'advanced') {
+				if (data.currentRound.phase === 'action') roundPhase.set('action');
+				void fetchArtifacts();
+			}
 		}
 
-		if (data.currentRound) {
-			currentRound.set(data.currentRound.round);
+		if (data.players) {
+			players.set(data.players);
 		}
 
 		if (data.actionedPlayers && Array.isArray(data.actionedPlayers)) {
@@ -304,15 +313,18 @@
 				return false;
 			}
 
+			// 換回合會清除公開結果，必須先於 votingResult 寫入。
+			if (data.round) {
+				const roundSync = gameState.syncRound(data.round);
+				if (roundSync === 'stale') return true;
+				if (roundSync === 'advanced') void fetchArtifacts();
+			}
+
 			// 公開結果必須先於 result phase 寫入，避免面板以舊資料渲染。
 			if (data.votingResult) {
 				publishedVotingResult.set(data.votingResult);
 			} else if (data.phase !== 'result') {
 				publishedVotingResult.set(null);
-			}
-
-			if (data.round) {
-				currentRound.set(data.round);
 			}
 
 			if (data.phase) {
@@ -336,8 +348,8 @@
 	function applyPublishedVotingResult(result: PublishedVotingResult) {
 		if (result.round < $currentRound) return;
 		roundStatusRequests.invalidate();
+		gameState.syncRound(result.round);
 		publishedVotingResult.set(result);
-		currentRound.set(result.round);
 		roundPhase.set('result');
 	}
 
@@ -1086,16 +1098,11 @@
 					socket.on('round-started', async (data) => {
 						addNotification((m) => m.game.roundStarted(data.round), 'success', 3000);
 
-						// Update current round
-						if (data.round) {
-							currentRound.set(data.round);
-						}
+						// 新回合會清除舊狀態；輪詢已先同步時不重複清除，避免蓋掉剛使用的技能
+						if (gameState.syncRound(data.round) === 'stale') return;
 
 						roundStatusRequests.invalidate();
 						roundPhase.set('action');
-
-						// Reset game state for new round - 清除舊回合的所有狀態
-						gameState.resetForNewRound();
 
 						// Refresh all game data
 						await fetchArtifacts();
