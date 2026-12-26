@@ -7,7 +7,7 @@
 - `src/lib/content/site.ts`：網站名稱、首頁標題、介紹、分享圖片及 WebSite 標記。首頁可見介紹與搜尋、社群摘要共用同一段文字。
 - `src/lib/content/home.ts`：FAQ 與 WebPage、WebApplication、FAQPage 標記。修改問答時只需更新這份資料，畫面與 JSON-LD 會一起更新。
 - `src/lib/components/home/HomeLanding.svelte`：公開首頁、開局步驟與完整可見問答。各問答有固定網址錨點，方便直接連結到答案。
-- `src/routes/+layout.svelte`：canonical、robots 與 Open Graph／Twitter metadata。只有成功回應的首頁與條款頁可索引；驗證、遊戲及錯誤頁面維持 noindex。
+- `src/routes/+layout.svelte`：canonical、robots 與 Open Graph／Twitter metadata。只有成功回應的首頁、更新公告、條款頁與排行榜可索引；驗證、遊戲及錯誤頁面維持 noindex。
 - `static/social-home.jpg`：1200 × 630 的實際首頁截圖。首頁視覺大幅改版時應更新，並同步檢查圖片尺寸與替代文字。
 - Logo 沿用既有 `pwa-icon-192.png`，工具結構化資料使用同系列的 `pwa-icon-512.png`。
 
@@ -15,7 +15,7 @@
 
 ## 爬取與答案型搜尋
 
-首頁內容與 JSON-LD 由伺服器輸出，爬蟲不執行 JavaScript 也能讀取。`robots.txt` 允許公開頁面與靜態資源，排除 API 和 Socket.IO；保留登入頁可爬取，讓爬蟲讀到 noindex。Sitemap 只列首頁與條款頁。
+首頁內容與 JSON-LD 由伺服器輸出，爬蟲不執行 JavaScript 也能讀取。`robots.txt` 允許公開頁面與靜態資源，排除 API 和 Socket.IO；保留登入頁可爬取，讓爬蟲讀到 noindex。Sitemap 只列首頁、更新公告、條款頁與排行榜。
 
 Google 的生成式搜尋仍遵循一般搜尋的內容、爬取與索引基礎，不需要特別建立 `llms.txt` 或使用特殊 AEO schema。結構化資料協助表達內容，不能保證索引、排名或 AI 引用。[Google 官方 AI 搜尋優化指引](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide)
 

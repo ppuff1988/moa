@@ -13,7 +13,7 @@
 	});
 </script>
 
-<!-- 使用原生選單：手機開啟系統選單，不會撐寬頁首，也不受對話框層級影響 -->
+<!-- 使用原生選單：不會撐寬頁首，也不受對話框層級影響；瀏覽器支援時再套用網站樣式 -->
 <label class="language-switcher">
 	<svg
 		viewBox="0 0 24 24"
@@ -70,8 +70,8 @@
 		border-color: rgba(255, 255, 255, 0.4);
 	}
 
-	.language-switcher:focus-within {
-		outline: 2px solid hsl(var(--ring));
+	.language-switcher:has(select:focus-visible) {
+		outline: 2px solid hsl(var(--secondary));
 		outline-offset: 2px;
 	}
 
@@ -90,7 +90,72 @@
 	}
 
 	option {
-		color: #1a1a1a;
-		background: #ffffff;
+		color: hsl(var(--foreground));
+		background: hsl(var(--background));
+	}
+
+	/* 不支援的瀏覽器維持系統選單 */
+	@supports (appearance: base-select) {
+		select,
+		select::picker(select) {
+			appearance: base-select;
+		}
+
+		select {
+			opacity: 1;
+			outline: none;
+			background: transparent;
+			color: transparent;
+		}
+
+		/* 全站輸入欄位的聚焦光暈不適用，鍵盤聚焦時由外層顯示外框 */
+		select:focus {
+			box-shadow: none;
+		}
+
+		select::picker-icon {
+			display: none;
+		}
+
+		select::picker(select) {
+			min-width: 10rem;
+			margin-block: 0.5rem;
+			padding: 0.375rem;
+			border: 1px solid hsl(var(--secondary) / 0.35);
+			border-radius: calc(var(--radius) * 0.75);
+			background: hsl(var(--background));
+			box-shadow: var(--shadow-elevated);
+			color: hsl(var(--foreground));
+		}
+
+		option {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 1rem;
+			min-height: 44px;
+			padding: 0 0.875rem;
+			border-radius: calc(var(--radius) * 0.5);
+			background: transparent;
+			font-size: 0.9375rem;
+			font-weight: 500;
+			cursor: pointer;
+		}
+
+		option:hover,
+		option:focus-visible {
+			outline: none;
+			background: hsl(var(--secondary) / 0.16);
+		}
+
+		option:checked {
+			color: hsl(var(--secondary));
+			font-weight: 600;
+		}
+
+		option::checkmark {
+			order: 1;
+			content: '✓';
+		}
 	}
 </style>

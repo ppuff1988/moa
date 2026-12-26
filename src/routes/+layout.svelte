@@ -31,7 +31,7 @@
 		document.documentElement.lang = locale;
 	});
 
-	const INDEXABLE_PATHS = new Set(['/', '/terms', '/leaderboard']);
+	const INDEXABLE_PATHS = new Set(['/', '/updates', '/terms', '/leaderboard']);
 	const INDEXABLE_ROLE_PATH = /^\/leaderboard\/roles\/[1-9]\d*$/;
 
 	let messages = $derived(getMessages(locale));

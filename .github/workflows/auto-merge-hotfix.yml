@@ -23,6 +23,7 @@ jobs:
       startsWith(github.event.workflow_run.head_branch, 'hotfix/')
     steps:
       - name: 等待版本、AI Review 並啟用 Hotfix 自動合併
+        id: merge
         uses: actions/github-script@v8
         with:
           # PAT 讓 Hotfix merge 產生的 main push／PR closed 能觸發
@@ -92,6 +93,39 @@ jobs:
                     pull.user?.login === context.repo.owner
                 )
                 .sort((left, right) => left.number - right.number);
+            }
+
+            // 檢查全部通過後 PR 可能已是 clean，GitHub 會拒絕對它啟用自動合併；
+            // 這時改為直接合併，並以 sha 確保合併的就是審查過的 commit。
+            async function mergeReviewedPull(pr, reviewedSha) {
+              try {
+                await github.graphql(`
+                  mutation($pullRequestId: ID!, $mergeMethod: PullRequestMergeMethod!) {
+                    enablePullRequestAutoMerge(input: {
+                      pullRequestId: $pullRequestId,
+                      mergeMethod: $mergeMethod
+                    }) {
+                      pullRequest { number }
+                    }
+                  }
+                `, {
+                  pullRequestId: pr.node_id,
+                  mergeMethod: 'MERGE'
+                });
+              } catch (error) {
+                if (!/is in clean status/i.test(error.message)) throw error;
+
+                await github.rest.pulls.merge({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  pull_number: pr.number,
+                  sha: reviewedSha,
+                  merge_method: 'merge'
+                });
+                core.notice(`Hotfix PR #${pr.number} 已以 Merge commit 直接合併`);
+                return;
+              }
+              core.notice(`Hotfix PR #${pr.number} 已啟用 Merge commit 自動合併`);
             }
 
             const associatedPRs = context.payload.workflow_run.pull_requests || [];
@@ -176,21 +210,7 @@ jobs:
                 throw new Error(`Hotfix PR #${pr.number} 有合併衝突`);
               }
 
-              await github.graphql(`
-                mutation($pullRequestId: ID!, $mergeMethod: PullRequestMergeMethod!) {
-                  enablePullRequestAutoMerge(input: {
-                    pullRequestId: $pullRequestId,
-                    mergeMethod: $mergeMethod
-                  }) {
-                    pullRequest { number }
-                  }
-                }
-              `, {
-                pullRequestId: pr.node_id,
-                mergeMethod: 'MERGE'
-              });
-
-              core.notice(`Hotfix PR #${pr.number} 已啟用 Merge commit 自動合併`);
+              await mergeReviewedPull(pr, reviewedSha);
             }
 
   notify:

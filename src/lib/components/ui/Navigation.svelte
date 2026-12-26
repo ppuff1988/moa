@@ -50,6 +50,7 @@
 				class="nav-link"
 				onclick={closeMobileMenu}>{$t.navigation.tutorial}</a
 			>
+			<a href="/updates" class="nav-link" onclick={closeMobileMenu}>{$t.updates.title}</a>
 			<a href="/terms" class="nav-link" onclick={closeMobileMenu}>{$t.navigation.terms}</a>
 			<a href="/auth/login" class="nav-btn nav-btn-primary" onclick={closeMobileMenu}
 				>{$t.navigation.login}</a
