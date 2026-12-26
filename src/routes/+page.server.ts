@@ -1,14 +1,16 @@
+import { hasUnseenUpdate, SEEN_UPDATE_COOKIE } from '$lib/content/updates';
 import { db } from '$lib/server/db';
 import { gamePlayers, games } from '$lib/server/db/schema';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, cookies }) => {
 	// 未登入用戶可以看到首頁（SEO 友好）
 	if (!locals.user) {
 		return {
 			user: null,
-			currentGame: null
+			currentGame: null,
+			showUpdateNotice: false
 		};
 	}
 
@@ -52,6 +54,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 			email: locals.user.email,
 			avatar: locals.user.avatar
 		},
-		currentGame
+		currentGame,
+		showUpdateNotice: hasUnseenUpdate(cookies.get(SEEN_UPDATE_COOKIE))
 	};
 };

@@ -1164,6 +1164,15 @@ export const en: Messages = {
 		copyright: (year) => `© ${year} MOA, unofficial The Deception of Antiques app`,
 		closingLine: 'A good game for every gathering.'
 	},
+	updates: {
+		pageTitle: "What's new | The Deception of Antiques companion",
+		pageDescription:
+			'New features and fixes in each version of the unofficial The Deception of Antiques companion.',
+		title: "What's new",
+		intro: 'The new features and fixes players will notice in each update.',
+		viewAll: 'See all updates',
+		dismiss: "Dismiss what's new"
+	},
 	terms: {
 		pageTitle: 'Terms of Use | The Deception of Antiques',
 		pageDescription:

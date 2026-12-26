@@ -119,6 +119,7 @@ test.describe('SEO metadata', () => {
 
 		const sitemap = await response.text();
 		expect(sitemap).toContain(`<loc>${SITE_URL}/</loc>`);
+		expect(sitemap).toContain(`<loc>${SITE_URL}/updates</loc>`);
 		expect(sitemap).toContain(`<loc>${SITE_URL}/terms</loc>`);
 		expect(sitemap).toContain(`<loc>${SITE_URL}/leaderboard</loc>`);
 		expect(sitemap).toContain(`<loc>${SITE_URL}/leaderboard/roles/1</loc>`);
