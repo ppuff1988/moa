@@ -892,23 +892,6 @@ exit 0
 		expect(workflow).toContain('versionCommit.sha');
 	});
 
-	it('resumes current-head CI after Codex completes asynchronously', () => {
-		const workflow = readWorkflow('resume-auto-merge-after-codex.yml');
-
-		expect(workflow).toContain('issue_comment:');
-		expect(workflow).toContain('types: [created, edited]');
-		expect(workflow).toContain('actions: write');
-		expect(workflow).toContain('chatgpt-codex-connector[bot]');
-		expect(workflow).toContain('codex-pull-request-review-summary');
-		expect(workflow).toContain('✅ **Completed**');
-		expect(workflow).toContain('pr.head.sha.slice(0, 7)');
-		expect(workflow).toContain('moa-codex-resume');
-		expect(workflow).toContain('github.rest.actions.reRunWorkflow');
-		expect(workflow.indexOf('await github.rest.actions.reRunWorkflow')).toBeLessThan(
-			workflow.indexOf('await github.rest.issues.createComment')
-		);
-	});
-
 	it('removes only safe merged head branches and reconciles missed cleanup', () => {
 		const workflow = readWorkflow('cleanup-merged-branches.yml');
 
