@@ -573,7 +573,144 @@ exit 0
 		expect(workflow).toContain('enablePullRequestAutoMerge');
 		expect(workflow).toContain("mergeMethod: 'MERGE'");
 		expect(workflow).not.toContain("merge_method: 'squash'");
-		expect(workflow).not.toContain('github.rest.pulls.merge');
+	});
+
+	describe.each([
+		{ kind: 'release', headRef: 'release/v1.5.0', headVersion: '1.5.0' },
+		{ kind: 'hotfix', headRef: 'hotfix/example', headVersion: '1.4.3' }
+	])('merges a reviewed $kind pull request', ({ kind, headRef, headVersion }) => {
+		const headSha = 'a'.repeat(40);
+		const owner = 'ppuff1988';
+		const pull = {
+			number: 7,
+			node_id: 'PR_node',
+			html_url: 'https://github.com/ppuff1988/moa/pull/7',
+			body: '- Request: #5\n',
+			state: 'open',
+			draft: false,
+			mergeable_state: 'clean',
+			author_association: 'OWNER',
+			user: { login: owner },
+			head: { sha: headSha, ref: headRef, repo: { full_name: 'ppuff1988/moa' } },
+			base: { sha: 'base-sha', ref: 'main' }
+		};
+
+		async function run(enableAutoMerge: () => Promise<unknown>) {
+			const merge = vi.fn();
+			const graphql = vi.fn(enableAutoMerge);
+			const github = {
+				graphql,
+				paginate: vi.fn(async (list: () => unknown) => list()),
+				rest: {
+					pulls: { get: vi.fn(async () => ({ data: pull })), list: () => [pull], merge },
+					issues: {
+						get: vi.fn(async () => ({
+							data: {
+								state: 'closed',
+								labels: ['release-request'],
+								author_association: 'OWNER',
+								user: { login: owner },
+								body: '<!-- moa-release-request bump=auto run_id=9 -->'
+							}
+						})),
+						listComments: () => [
+							{
+								author_association: 'OWNER',
+								body: `Release commit \`${headSha}\` 已準備\nRelease PR #7 已建立：${pull.html_url}（commit \`${headSha}\`）`
+							}
+						]
+					},
+					actions: {
+						getWorkflowRun: vi.fn(async () => ({
+							data: {
+								path: '.github/workflows/prepare-release.yml',
+								event: 'workflow_dispatch',
+								head_branch: 'main',
+								actor: { login: owner }
+							}
+						}))
+					},
+					repos: {
+						getContent: vi.fn(async ({ ref }: { ref: string }) => ({
+							data: {
+								content: Buffer.from(
+									JSON.stringify({ version: ref === headSha ? headVersion : '1.4.2' })
+								).toString('base64')
+							}
+						})),
+						listCommitStatusesForRef: vi.fn(async () => ({
+							data: [
+								{
+									context: 'ai-review',
+									state: 'success',
+									created_at: '2026-12-25T00:15:00Z',
+									creator: { login: 'github-actions[bot]' }
+								}
+							]
+						}))
+					}
+				}
+			};
+			const context = {
+				repo: { owner, repo: 'moa' },
+				payload: {
+					repository: { full_name: 'ppuff1988/moa' },
+					workflow_run: {
+						head_sha: headSha,
+						updated_at: '2026-12-25T00:10:00Z',
+						pull_requests: [{ number: 7, base: { sha: 'base-sha', ref: 'main' } }]
+					}
+				}
+			};
+			const core = { info: vi.fn(), notice: vi.fn(), warning: vi.fn() };
+			const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+			const result: Promise<void> = new AsyncFunction(
+				'github',
+				'context',
+				'core',
+				'Buffer',
+				readGithubScript(`auto-merge-${kind}.yml`, 'merge')
+			)(github, context, core, Buffer);
+			await result.catch(() => {});
+			return { result, merge, graphql };
+		}
+
+		it('enables auto-merge while requirements are still pending', async () => {
+			const { result, merge, graphql } = await run(async () => ({}));
+
+			await result;
+			expect(graphql).toHaveBeenCalledWith(expect.stringContaining('enablePullRequestAutoMerge'), {
+				pullRequestId: 'PR_node',
+				mergeMethod: 'MERGE'
+			});
+			expect(merge).not.toHaveBeenCalled();
+		});
+
+		it('merges the reviewed commit directly when the pull request is already clean', async () => {
+			const { result, merge } = await run(async () => {
+				throw new Error(
+					'Request failed due to following response errors:\n - Pull request Pull request is in clean status'
+				);
+			});
+
+			await result;
+			expect(merge).toHaveBeenCalledExactlyOnceWith({
+				owner,
+				repo: 'moa',
+				pull_number: 7,
+				sha: headSha,
+				merge_method: 'merge'
+			});
+		});
+
+		it('does not merge when auto-merge fails for any other reason', async () => {
+			const { result, merge } = await run(async () => {
+				throw new Error('Pull request Pull request is in unstable status');
+			});
+
+			await expect(result).rejects.toThrow('unstable status');
+			expect(merge).not.toHaveBeenCalled();
+		});
 	});
 
 	it('only auto-merges generated same-repository release requests', () => {
