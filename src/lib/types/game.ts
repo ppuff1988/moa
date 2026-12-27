@@ -1,5 +1,8 @@
 // Game-related type definitions
 
+export const GAME_STATUSES = ['waiting', 'selecting', 'playing', 'finished', 'terminated'] as const;
+export type GameStatus = (typeof GAME_STATUSES)[number];
+
 export type RoomPresence = 'active' | 'left';
 
 export interface Player {

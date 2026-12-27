@@ -1,11 +1,46 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { verifyHostWithStatus } from '$lib/server/api-helpers';
-import { db } from '$lib/server/db';
-import { games, gamePlayers, user } from '$lib/server/db/schema';
-import { eq, and } from 'drizzle-orm';
-import { getSocketIO, removePlayerSocketsFromRoom } from '$lib/server/socket';
+import {
+	enqueuePresenceTransition,
+	getSocketIO,
+	removePlayerSocketsFromRoom
+} from '$lib/server/socket';
 import { getGameState } from '$lib/server/game';
+import { kickRoomPlayer } from '$lib/server/game-room-kick';
+
+/** 資料庫已提交後才通知；失敗時由大廳輪詢重新同步，不影響踢人結果。 */
+async function notifyKick(
+	game: { id: string; roomName: string },
+	kickedPlayer: { userId: number; nickname: string },
+	terminated: boolean
+) {
+	const io = getSocketIO();
+	if (!io) return;
+
+	try {
+		// 先通知被踢玩家（使用個人頻道），再讓其離開房間並清除所有連線追蹤
+		io.to(`user-${kickedPlayer.userId}`).emit('player-kicked', kickedPlayer);
+		await removePlayerSocketsFromRoom(game.roomName, kickedPlayer.userId);
+
+		if (terminated) {
+			io.to(game.roomName).emit('game-force-ended', {
+				reason: '由於人數不足，遊戲已強制結束',
+				kickedPlayer
+			});
+			return;
+		}
+
+		const gameState = await getGameState(game.id);
+		io.to(game.roomName).emit('room-update', {
+			game: gameState.game,
+			players: gameState.players
+		});
+		io.to(game.roomName).emit('player-kicked', kickedPlayer);
+	} catch (error) {
+		console.error('廣播踢出玩家更新失敗:', error);
+	}
+}
 
 export const POST: RequestHandler = async ({ request, params }) => {
 	const verifyResult = await verifyHostWithStatus(request, params.name!, ['waiting', 'selecting']);
@@ -13,169 +48,36 @@ export const POST: RequestHandler = async ({ request, params }) => {
 		return verifyResult.error;
 	}
 
-	const { game } = verifyResult;
+	const { user, game } = verifyResult;
 
 	// 安全地解析 JSON，處理可能的錯誤
-	let requestBody;
+	let requestBody: { targetUserId?: unknown } | null;
 	try {
 		requestBody = await request.json();
 	} catch {
 		return json({ message: '無效的 JSON 格式' }, { status: 400 });
 	}
 
-	const { targetUserId } = requestBody;
-
+	const targetUserId = requestBody?.targetUserId;
 	if (!targetUserId) {
 		return json({ message: '目標玩家ID是必需的' }, { status: 400 });
 	}
-
-	// 驗證 targetUserId 是否為有效數字
 	if (typeof targetUserId !== 'number' || !Number.isInteger(targetUserId) || targetUserId <= 0) {
 		return json({ message: '無效的玩家ID' }, { status: 400 });
 	}
 
-	// 檢查目標玩家是否在房間中
-	const [targetPlayer] = await db
-		.select()
-		.from(gamePlayers)
-		.where(and(eq(gamePlayers.gameId, game.id), eq(gamePlayers.userId, targetUserId)))
-		.limit(1);
-
-	if (!targetPlayer) {
-		return json({ message: '目標玩家不在房間中' }, { status: 404 });
+	const result = await enqueuePresenceTransition(game.roomName, targetUserId, () =>
+		kickRoomPlayer(game.id, user.id, targetUserId)
+	);
+	if (!result.ok) {
+		return json({ message: result.message }, { status: result.status });
 	}
 
-	// 不能踢出自己
-	if (targetUserId === game.hostId) {
-		return json({ message: '不能踢出自己' }, { status: 400 });
-	}
+	await notifyKick(game, { userId: targetUserId, nickname: result.nickname }, result.terminated);
 
-	// 獲取被踢玩家的暱稱（在刪除前獲取）
-	const [kickedUser] = await db.select().from(user).where(eq(user.id, targetUserId)).limit(1);
-
-	// 移除玩家
-	await db
-		.delete(gamePlayers)
-		.where(and(eq(gamePlayers.gameId, game.id), eq(gamePlayers.userId, targetUserId)));
-
-	// 更新房間玩家數量
-	const newPlayerCount = game.playerCount - 1;
-
-	// 取得 Socket.IO 實例
-	const io = getSocketIO();
-
-	// 如果是 selecting 狀態，解鎖所有玩家（取消 lock 狀態）
-	if (game.status === 'selecting') {
-		await db.update(gamePlayers).set({ isReady: false }).where(eq(gamePlayers.gameId, game.id));
-
-		// 先更新玩家數量
-		await db
-			.update(games)
-			.set({
-				playerCount: newPlayerCount,
-				updatedAt: new Date()
-			})
-			.where(eq(games.id, game.id));
-
-		// 發送 room-update 讓前端更新玩家列表
-		if (io) {
-			// 先通知被踢玩家
-			io.to(`user-${targetUserId}`).emit('player-kicked', {
-				userId: targetUserId,
-				nickname: kickedUser?.nickname
-			});
-
-			// 讓被踢玩家離開房間並清除所有連線追蹤
-			await removePlayerSocketsFromRoom(game.roomName, targetUserId);
-
-			// 獲取更新後的遊戲狀態
-			const gameState = await getGameState(game.id);
-
-			// 廣播完整的房間更新給剩餘的玩家
-			io.to(game.roomName).emit('room-update', {
-				game: gameState.game,
-				players: gameState.players
-			});
-
-			// 通知其他玩家有人被踢出（但前端在 selecting 狀態下可能不顯示）
-			io.to(game.roomName).emit('player-kicked', {
-				userId: targetUserId,
-				nickname: kickedUser?.nickname
-			});
-		}
-
-		// 檢查人數是否不足6人，如果是則強制結束遊戲
-		if (newPlayerCount < 6) {
-			const { forceEndGame } = await import('$lib/server/game');
-			await forceEndGame(game.id, '由於人數不足，遊戲已強制結束');
-
-			// 通知房間內的其他玩家遊戲被強制結束
-			if (io) {
-				io.to(game.roomName).emit('game-force-ended', {
-					reason: '由於人數不足，遊戲已強制結束',
-					kickedPlayer: {
-						userId: targetUserId,
-						nickname: kickedUser?.nickname
-					}
-				});
-			}
-
-			return json({
-				message: '成功踢出玩家，因人數不足遊戲已結束',
-				targetUserId,
-				gameEnded: true
-			});
-		}
-
-		// 如果人數足夠，只是踢出玩家
-		return json({
-			message: '成功踢出玩家',
-			targetUserId
-		});
-	}
-
-	// waiting 狀態的處理
-	await db
-		.update(games)
-		.set({
-			playerCount: newPlayerCount,
-			updatedAt: new Date()
-		})
-		.where(eq(games.id, game.id));
-
-	// 通過 Socket.IO 廣播房間更新
-	if (io) {
-		try {
-			// 先通知被踢玩家（使用個人頻道）
-			io.to(`user-${targetUserId}`).emit('player-kicked', {
-				userId: targetUserId,
-				nickname: kickedUser?.nickname
-			});
-
-			// 讓被踢玩家離開房間並清除所有連線追蹤
-			await removePlayerSocketsFromRoom(game.roomName, targetUserId);
-
-			// 獲取更新後的遊戲狀態
-			const gameState = await getGameState(game.id);
-
-			// 廣播完整的房間更新給剩餘的玩家
-			io.to(game.roomName).emit('room-update', {
-				game: gameState.game,
-				players: gameState.players
-			});
-
-			// 通知其他玩家有人被踢出
-			io.to(game.roomName).emit('player-kicked', {
-				userId: targetUserId,
-				nickname: kickedUser?.nickname
-			});
-		} catch (error) {
-			console.error('廣播踢出玩家更新失敗:', error);
-		}
-	}
-
-	return json({
-		message: '成功踢出玩家',
-		targetUserId
-	});
+	return json(
+		result.terminated
+			? { message: '成功踢出玩家，因人數不足遊戲已結束', targetUserId, gameEnded: true }
+			: { message: '成功踢出玩家', targetUserId }
+	);
 };

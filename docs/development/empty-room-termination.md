@@ -3,9 +3,11 @@
 - 有效房間成員定義為 `room_presence = 'active' AND left_at IS NULL`，與 Socket 是否連線無關。
 - 最後一位成員明確離房後，`waiting`、`selecting`、`playing` 遊戲轉為 `terminated`，設定結束時間；`finished` 與既有 `terminated` 不改變狀態或結束時間。
 - 進行中的遊戲保留原始人數、玩家、固定座位、回合、行動、投票與私人筆記。終止後不能重新加入。部分玩家離房仍等待重新加入；選角中不足 6 人仍沿用提前終止規則。
-- 選角因人數不足而終止時，僅離房請求者設為 `left`，其餘成員保留原有 presence 與房間查閱資格；人數記錄為終止當下的剩餘成員數，不批次清空。
-- 離房與終止在同一交易內依 games → game_players 鎖定，與加入、開局及結算互斥。只有交易提交後才通知 Socket。
+- 選角因人數不足而終止時（主動離房與房主踢人共用此規則），僅離開或被踢的玩家設為 `left`，其餘成員保留原有 presence 與房間查閱資格；人數記錄為終止當下的剩餘成員數，不批次清空。
+- 選角中移除玩家後仍足 6 人時，清空其餘玩家的角色、顏色與準備狀態，全員重新選角。
+- 離房、踢人與終止在同一交易內依 games → game_players 鎖定，與加入、開局及結算互斥。只有交易提交後才通知 Socket。
 - 離房 API 在本次終止時回傳 `gameEnded: true`、`gamePaused: false`；仍在進行中的遊戲回傳 `gamePaused: true`。
+- `final-result` 對 `terminated` 遊戲回傳 `success: false`、`status: 'terminated'`、空勝方與空分數，不判定勝負。`finished` 遊戲依整局參賽名單計算明細，不受賽後離房影響；六件全真直接獲勝時 `needIdentification: false`、`identificationResults: null`。
 
 ## 部署時修正既有資料
 

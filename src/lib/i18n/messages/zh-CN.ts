@@ -722,6 +722,7 @@ export const zhCN: Messages = {
 		pageTitle: (roomName: string) => `游戏中 - ${roomName} - 古董局中局非官方APP`,
 		pageDescription: (roomName: string) => `正在房间 ${roomName} 进行古董局中局桌游对局`,
 		loading: '加载游戏中...',
+		waitingForSync: '连接不稳，正在等待同步最新状态…',
 		loadingResult: '加载最终结果中...',
 		nameSeparator: '、',
 		leftRoom: '已离开房间，等待玩家重新加入',

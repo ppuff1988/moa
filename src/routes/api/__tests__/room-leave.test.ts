@@ -104,7 +104,7 @@ describe('Room Leave API', () => {
 				headers: { Authorization: `Bearer ${testUsers[actor].token}` }
 			});
 
-		it.each(['waiting', 'selecting', 'playing'])(
+		it.each(['waiting', 'selecting', 'playing'] as const)(
 			'最後一人離開 %s 房間時標記終止',
 			async (status) => {
 				const room = await createTestRoom(testUsers[0].token);

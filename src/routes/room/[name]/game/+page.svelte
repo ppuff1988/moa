@@ -7,6 +7,7 @@
 	import { createGameState } from '$lib/stores/gameState';
 	import { addNotification, currentGameStatus } from '$lib/stores/notifications';
 	import { createLatestRequestTracker } from '$lib/utils/latestRequest';
+	import { getRoomPath, isLobbyStatus } from '$lib/utils/roomPath';
 	import { synchronizeNextRound } from '$lib/utils/nextRound';
 	import { mergeRoomPresence } from '$lib/utils/roomPresence';
 	import { disconnectSocket, initSocket } from '$lib/utils/socket';
@@ -30,7 +31,13 @@
 	import VotingPanel from '$lib/components/ui/VotingPanel.svelte';
 	import VotingResultPanel from '$lib/components/ui/VotingResultPanel.svelte';
 
-	import type { ActionedPlayer, Player, PublishedVotingResult, User } from '$lib/types/game';
+	import type {
+		ActionedPlayer,
+		GameStatus,
+		Player,
+		PublishedVotingResult,
+		User
+	} from '$lib/types/game';
 
 	const t = useI18n();
 
@@ -77,6 +84,7 @@
 	let actionAreaElement: HTMLDivElement | null = $state(null);
 	let justUsedSkill = $state(false); // 防止使用技能後立即自動跳轉
 	let onlineVotingEnabled = $state(false);
+	let isSyncPending = $state(false);
 	let isResumingPausedGame = false;
 	const roundStatusRequests = createLatestRequestTracker();
 
@@ -308,6 +316,7 @@
 		try {
 			const data = await gameService.fetchRoundStatus();
 			if (!roundStatusRequests.isLatest(requestSequence)) return true;
+			isSyncPending = !data;
 			if (!data) {
 				console.warn('[fetchRoundStatus] API 返回空數據，跳過更新');
 				return false;
@@ -340,6 +349,7 @@
 			return true;
 		} catch (error) {
 			// 捕獲錯誤但不阻止遊戲載入
+			if (roundStatusRequests.isLatest(requestSequence)) isSyncPending = true;
 			console.error('[fetchRoundStatus] 獲取回合狀態失敗:', error);
 			return false;
 		}
@@ -985,12 +995,12 @@
 
 			if (roomResponse.ok) {
 				const roomData = await roomResponse.json();
-				const currentGameStatus = roomData.game?.status || 'playing';
+				const currentGameStatus: GameStatus = roomData.game?.status || 'playing';
 				onlineVotingEnabled = Boolean(roomData.game?.onlineVotingEnabled);
 
 				// 如果遊戲狀態是 waiting 或 selecting，導向到 lobby 頁面
-				if (currentGameStatus === 'waiting' || currentGameStatus === 'selecting') {
-					goto(`/room/${encodeURIComponent(roomName)}/lobby`, { replaceState: true });
+				if (isLobbyStatus(currentGameStatus)) {
+					goto(getRoomPath(roomName, currentGameStatus), { replaceState: true });
 					return;
 				}
 
@@ -1290,6 +1300,13 @@
 				currentRound={$currentRound}
 				phase={$roundPhase}
 			/>
+		{/if}
+
+		{#if isSyncPending && !$isGameFinished}
+			<div class="left-room-status" role="status" aria-live="polite">
+				<span class="left-room-status-icon" aria-hidden="true">○</span>
+				<span>{$t.game.waitingForSync}</span>
+			</div>
 		{/if}
 
 		{#if leftRoomPlayers.length > 0 && $roundPhase !== 'finished'}

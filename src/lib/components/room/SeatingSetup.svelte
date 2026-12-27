@@ -51,7 +51,8 @@
 			data = next;
 			if (changedRoster) message = (m) => m.seating.rosterChanged;
 		} catch (err) {
-			if (!stopped) message = err instanceof Error ? err.message : (m) => m.seating.loadFailed;
+			if (stopped || request !== sequence) return;
+			message = err instanceof Error ? err.message : (m) => m.seating.loadFailed;
 		}
 	}
 	function move(index: number, direction: number) {
@@ -76,13 +77,16 @@
 		}
 	}
 	onMount(() => {
-		void refresh();
-		const timer = setInterval(() => {
-			if (!saving) void refresh();
-		}, 5000);
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		// 前一筆完成後才排下一次，避免回應慢於輪詢間隔時每筆都被視為過期。
+		async function poll() {
+			if (!saving) await refresh();
+			if (!stopped) timer = setTimeout(poll, 5000);
+		}
+		void poll();
 		return () => {
 			stopped = true;
-			clearInterval(timer);
+			clearTimeout(timer);
 		};
 	});
 </script>

@@ -16,7 +16,7 @@ MOA 現已支援 PWA 功能，使用者可以將應用程式安裝到桌面或�
 
 - Service Worker 快取關鍵資源
 - 即使在網路不穩定的情況下也能載入基本界面
-- API 請求使用 NetworkFirst 策略，優先網路請求但有備用快取
+- 一般 API 請求使用 NetworkFirst 策略，優先網路請求但有備用快取；房間 API 不使用快取，離線時遊戲頁顯示等待同步
 
 ### 3. **自動更新**
 
@@ -28,7 +28,8 @@ MOA 現已支援 PWA 功能，使用者可以將應用程式安裝到桌面或�
 
 - **靜態資源**: 預先快取所有 JS、CSS、HTML、圖片等
 - **字型檔案**: CacheFirst 策略，快取一年
-- **API 請求**: NetworkFirst 策略，10 秒超時後使用快取
+- **房間 API**（`/api/room/*`、`/api/user/current-game`）: NetworkOnly，不讀寫快取，避免重新整理後退回前一階段
+- **其他 API 請求**: NetworkFirst 策略，10 秒超時後使用快取
 - **外部字型**: Google Fonts 和 Gstatic 使用長期快取
 
 ## 安裝方式

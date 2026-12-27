@@ -1,26 +1,20 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { runIdentificationTransaction } from '$lib/server/api-helpers';
-import { gameArtifacts, gameRounds, games, identificationVotes } from '$lib/server/db/schema';
+import { gameRounds, games, identificationVotes } from '$lib/server/db/schema';
 import {
 	calculateIdentificationResultsFromVotes,
 	calculateIdentificationScore,
-	determineWinner,
 	getPlayersWithRoles
 } from '$lib/server/game-identification-helpers';
+import { getFinalResult } from '$lib/server/game-final-result';
 import { getIdentificationVotingState } from '$lib/server/identification-voting';
 import { emitToRoom } from '$lib/server/socket';
 import { eq } from 'drizzle-orm';
 
 type PublishIdentificationResult =
 	| { ok: false; error: Response }
-	| {
-			ok: true;
-			winner: string;
-			xuYuanScore: number;
-			identificationResults: ReturnType<typeof calculateIdentificationResultsFromVotes>;
-			finalResult: Record<string, unknown>;
-	  };
+	| { ok: true; finalResult: Awaited<ReturnType<typeof getFinalResult>> };
 
 export const POST: RequestHandler = async ({ request, params }) => {
 	try {
@@ -63,7 +57,6 @@ export const POST: RequestHandler = async ({ request, params }) => {
 				const hasYaoburan = playersWithRoles.some((candidate) => candidate.roleName === '藥不然');
 				const xuYuanScore =
 					(game.totalScore || 0) + calculateIdentificationScore(identificationResults, hasYaoburan);
-				const winner = determineWinner(xuYuanScore);
 				const finishedAt = new Date();
 
 				await transaction
@@ -75,39 +68,9 @@ export const POST: RequestHandler = async ({ request, params }) => {
 					.set({ phase: 'completed', completedAt: finishedAt })
 					.where(eq(gameRounds.id, currentRound.id));
 
-				const allArtifacts = await transaction
-					.select()
-					.from(gameArtifacts)
-					.where(eq(gameArtifacts.gameId, game.id));
-				const selectedArtifacts = allArtifacts.filter(
-					(artifact) => artifact.voteRank === 1 || artifact.voteRank === 2
-				);
-
 				return {
 					ok: true,
-					winner,
-					xuYuanScore,
-					identificationResults,
-					finalResult: {
-						winner,
-						xuYuanScore,
-						allArtifacts: selectedArtifacts.map((artifact) => ({
-							id: artifact.id,
-							round: artifact.round,
-							animal: artifact.animal,
-							isGenuine: artifact.isGenuine,
-							voteRank: artifact.voteRank,
-							votes: artifact.votes
-						})),
-						players: playersWithRoles.map((candidate) => ({
-							id: candidate.playerId,
-							nickname: candidate.nickname,
-							roleName: candidate.roleName,
-							camp: candidate.camp,
-							colorCode: candidate.colorCode
-						})),
-						identificationResults
-					}
+					finalResult: await getFinalResult({ id: game.id, totalScore: xuYuanScore }, transaction)
 				};
 			}
 		);
@@ -115,13 +78,14 @@ export const POST: RequestHandler = async ({ request, params }) => {
 		if ('error' in result) return result.error;
 		if (!result.data.ok) return result.data.error;
 
-		await emitToRoom(params.name!, 'game-finished', result.data.finalResult);
+		const { finalResult } = result.data;
+		await emitToRoom(params.name!, 'game-finished', finalResult);
 
 		return json({
-			message: `遊戲結束，${result.data.winner}獲勝！`,
-			winner: result.data.winner,
-			xuYuanScore: result.data.xuYuanScore,
-			identificationResults: result.data.identificationResults
+			message: `遊戲結束，${finalResult.winner}獲勝！`,
+			winner: finalResult.winner,
+			xuYuanScore: finalResult.xuYuanScore,
+			identificationResults: finalResult.identificationResults
 		});
 	} catch (error) {
 		console.error('公布鑑人結果錯誤:', error);

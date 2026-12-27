@@ -3,10 +3,16 @@ import type { RequestHandler } from './$types';
 import { verifyPlayerInRoomWithStatus } from '$lib/server/api-helpers';
 import { COLOR_MAP, VALID_COLORS } from '$lib/server/constants';
 import { db } from '$lib/server/db';
-import { gamePlayers, roles } from '$lib/server/db/schema';
-import { eq, and } from 'drizzle-orm';
+import { gamePlayers, games, roles } from '$lib/server/db/schema';
+import { eq } from 'drizzle-orm';
 import { getSocketIO } from '$lib/server/socket';
 import { getGameState } from '$lib/server/game';
+
+/** 顏色唯一約束衝突：未準備的玩家仍可能占用顏色，應用層檢查未必攔得到。 */
+function isColorConflict(error: unknown): boolean {
+	const { cause } = error as { cause?: { code?: string; constraint_name?: string } };
+	return cause?.code === '23505' && cause.constraint_name === 'game_players_game_id_color_key';
+}
 
 export const POST: RequestHandler = async (event) => {
 	// 驗證用戶、房間和玩家信息，並確保遊戲在選角階段
@@ -46,25 +52,6 @@ export const POST: RequestHandler = async (event) => {
 		return json({ message: '無效的角色ID' }, { status: 400 });
 	}
 
-	// 根據玩家人數驗證角色選擇
-	const playerCount = await db.select().from(gamePlayers).where(eq(gamePlayers.gameId, game.id));
-
-	const totalPlayers = playerCount.length;
-
-	// 6人局：不能選擇姬云浮和鄭國渠
-	if (totalPlayers === 6) {
-		if (roleExists.name === '姬云浮' || roleExists.name === '鄭國渠') {
-			return json({ message: `6人局不能選擇${roleExists.name}` }, { status: 400 });
-		}
-	}
-
-	// 7人局：不能選擇姬云浮
-	if (totalPlayers === 7) {
-		if (roleExists.name === '姬云浮') {
-			return json({ message: '7人局不能選擇姬云浮' }, { status: 400 });
-		}
-	}
-
 	// 驗證顏色
 	if (!VALID_COLORS.includes(color)) {
 		return json({ message: '無效的顏色' }, { status: 400 });
@@ -73,16 +60,8 @@ export const POST: RequestHandler = async (event) => {
 	// 獲取顏色代碼
 	const colorCode = COLOR_MAP[color];
 
-	// 獲取所有其他已鎖定的玩家
-	const otherPlayers = await db
-		.select()
-		.from(gamePlayers)
-		.where(and(eq(gamePlayers.gameId, game.id), eq(gamePlayers.isReady, true)));
-
-	// 檢查顏色是否與其他已鎖定的玩家重複
-	const colorConflict = otherPlayers.find((p) => p.color === color && p.id !== player.id);
-	if (colorConflict) {
-		return json(
+	const colorConflict = () =>
+		json(
 			{
 				message: '此顏色已被其他玩家鎖定，請重新選擇',
 				conflict: 'color',
@@ -90,19 +69,53 @@ export const POST: RequestHandler = async (event) => {
 			},
 			{ status: 409 }
 		);
-	}
 
-	// 鎖定玩家的選擇
-	await db
-		.update(gamePlayers)
-		.set({
-			roleId,
-			color,
-			colorCode,
-			isReady: true,
-			lastActiveAt: new Date()
-		})
-		.where(eq(gamePlayers.id, player.id));
+	let failure: Response | null;
+	try {
+		failure = await db.transaction(async (tx) => {
+			// 與踢人、離房及開局互斥，避免依舊名單或舊階段寫入選擇。
+			const [lockedGame] = await tx
+				.select({ status: games.status })
+				.from(games)
+				.where(eq(games.id, game.id))
+				.for('update');
+			if (lockedGame?.status !== 'selecting') {
+				return json({ message: '必須在選角階段才能執行此操作' }, { status: 400 });
+			}
+
+			const players = await tx.select().from(gamePlayers).where(eq(gamePlayers.gameId, game.id));
+			const current = players.find((p) => p.id === player.id);
+			if (!current) {
+				return json({ message: '您不在此房間中' }, { status: 403 });
+			}
+			if (current.isReady) {
+				return json({ message: '已經鎖定，請先取消鎖定' }, { status: 400 });
+			}
+
+			// 6人局：不能選擇姬云浮和鄭國渠
+			if (players.length === 6 && ['姬云浮', '鄭國渠'].includes(roleExists.name)) {
+				return json({ message: `6人局不能選擇${roleExists.name}` }, { status: 400 });
+			}
+			// 7人局：不能選擇姬云浮
+			if (players.length === 7 && roleExists.name === '姬云浮') {
+				return json({ message: '7人局不能選擇姬云浮' }, { status: 400 });
+			}
+
+			// 檢查顏色是否與其他已鎖定的玩家重複
+			if (players.some((p) => p.isReady && p.color === color)) return colorConflict();
+
+			// 鎖定玩家的選擇
+			await tx
+				.update(gamePlayers)
+				.set({ roleId, color, colorCode, isReady: true, lastActiveAt: new Date() })
+				.where(eq(gamePlayers.id, player.id));
+			return null;
+		});
+	} catch (error) {
+		if (!isColorConflict(error)) throw error;
+		failure = colorConflict();
+	}
+	if (failure) return failure;
 
 	// 獲取更新後的遊戲狀態
 	const gameState = await getGameState(game.id);

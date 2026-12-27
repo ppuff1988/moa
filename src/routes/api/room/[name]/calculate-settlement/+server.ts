@@ -4,7 +4,8 @@ import {
 	runAllPlayersOnlineTransaction,
 	verifyPlayerInRoomWithStatus
 } from '$lib/server/api-helpers';
-import { games, gameArtifacts, gameRounds, gamePlayers, roles, user } from '$lib/server/db/schema';
+import { games, gameArtifacts, gameRounds } from '$lib/server/db/schema';
+import { getFinalResult } from '$lib/server/game-final-result';
 import { and, desc, eq } from 'drizzle-orm';
 import { emitToRoom } from '$lib/server/socket';
 
@@ -60,20 +61,6 @@ export const POST: RequestHandler = async ({ request, params }) => {
 					.set({ status: 'finished', totalScore: 6, finishedAt })
 					.where(eq(games.id, game.id));
 
-				const playersWithRoles = await transaction
-					.select({
-						playerId: gamePlayers.id,
-						userId: gamePlayers.userId,
-						nickname: user.nickname,
-						roleName: roles.name,
-						camp: roles.camp,
-						colorCode: gamePlayers.colorCode
-					})
-					.from(gamePlayers)
-					.leftJoin(roles, eq(gamePlayers.roleId, roles.id))
-					.innerJoin(user, eq(gamePlayers.userId, user.id))
-					.where(eq(gamePlayers.gameId, game.id));
-
 				await transaction
 					.update(gameRounds)
 					.set({ phase: 'completed', completedAt: finishedAt })
@@ -81,28 +68,7 @@ export const POST: RequestHandler = async ({ request, params }) => {
 
 				return {
 					outcome: 'finished' as const,
-					finalResult: {
-						winner: '許愿陣營',
-						xuYuanScore: 6,
-						genuineCount: 6,
-						needIdentification: false,
-						allArtifacts: selectedArtifacts.map((artifact) => ({
-							id: artifact.id,
-							round: artifact.round,
-							animal: artifact.animal,
-							isGenuine: artifact.isGenuine,
-							voteRank: artifact.voteRank,
-							votes: artifact.votes
-						})),
-						players: playersWithRoles.map((candidate) => ({
-							id: candidate.playerId,
-							nickname: candidate.nickname,
-							roleName: candidate.roleName,
-							camp: candidate.camp,
-							colorCode: candidate.colorCode
-						})),
-						identificationResults: null
-					}
+					finalResult: await getFinalResult({ id: game.id, totalScore: 6 }, transaction)
 				};
 			}
 

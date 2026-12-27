@@ -634,73 +634,6 @@ export async function startAutoAssignedGame(gameId: string) {
 	return { gameId, roundId: result.roundId };
 }
 
-// 踢出玩家
-export async function kickPlayer(gameId: string, targetUserId: number, requesterId: number) {
-	// 獲取遊戲信息
-	const [game] = await db.select().from(games).where(eq(games.id, gameId)).limit(1);
-
-	if (!game) {
-		throw new Error('遊戲不存在');
-	}
-
-	// 驗證請求者是否為房主
-	const [requester] = await db
-		.select()
-		.from(gamePlayers)
-		.where(and(eq(gamePlayers.gameId, gameId), eq(gamePlayers.userId, requesterId)))
-		.limit(1);
-
-	if (!requester || !requester.isHost) {
-		throw new Error('只有房主才能踢出玩家');
-	}
-
-	// 不能踢自己
-	if (requesterId === targetUserId) {
-		throw new Error('房主不能踢自己');
-	}
-
-	// 獲取被踢玩家的信息
-	const [targetPlayer] = await db
-		.select({
-			id: gamePlayers.id,
-			userId: gamePlayers.userId,
-			nickname: user.nickname
-		})
-		.from(gamePlayers)
-		.leftJoin(user, eq(gamePlayers.userId, user.id))
-		.where(and(eq(gamePlayers.gameId, gameId), eq(gamePlayers.userId, targetUserId)))
-		.limit(1);
-
-	if (!targetPlayer) {
-		throw new Error('玩家不在房間中');
-	}
-
-	// 刪除玩家的所有相關數據
-	// 1. 刪除玩家的行動記錄
-	await db
-		.delete(gameActions)
-		.where(and(eq(gameActions.gameId, gameId), eq(gameActions.playerId, targetPlayer.id)));
-
-	// 2. 刪除玩家記錄
-	await db
-		.delete(gamePlayers)
-		.where(and(eq(gamePlayers.gameId, gameId), eq(gamePlayers.userId, targetUserId)));
-
-	// 3. 更新遊戲人數
-	await db
-		.update(games)
-		.set({
-			playerCount: sql`${games.playerCount} - 1`,
-			updatedAt: new Date()
-		})
-		.where(eq(games.id, gameId));
-
-	return {
-		targetUserId,
-		targetNickname: targetPlayer.nickname || `玩家${targetUserId}`
-	};
-}
-
 // 檢查玩家是否可以行動
 export async function canPlayerTakeAction(playerId: number, currentRound: number) {
 	// 獲取玩家資訊
@@ -1052,28 +985,5 @@ export async function getCurrentRoundStatus(gameId: string) {
 		phase: currentRound.phase,
 		startedAt: currentRound.startedAt,
 		completedAt: currentRound.completedAt
-	};
-}
-
-// 強制結束遊戲（當玩家人數不足時）
-export async function forceEndGame(gameId: string, reason: string) {
-	// 1. 刪除所有玩家記錄（讓所有玩家自動離開房間）
-	await db.delete(gamePlayers).where(eq(gamePlayers.gameId, gameId));
-
-	// 2. 更新遊戲狀態為強制結束
-	await db
-		.update(games)
-		.set({
-			status: 'terminated',
-			playerCount: 0,
-			finishedAt: new Date(),
-			updatedAt: new Date()
-		})
-		.where(eq(games.id, gameId));
-
-	return {
-		success: true,
-		reason,
-		finishedAt: new Date()
 	};
 }

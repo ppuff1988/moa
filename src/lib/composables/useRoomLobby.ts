@@ -33,6 +33,7 @@ export function useRoomLobby(roomName: string) {
 
 	let socket: ReturnType<typeof getSocket> = null;
 	let pollingInterval: ReturnType<typeof setInterval> | null = null;
+	let hasForceEnded = false;
 
 	// Derived store to check if all players are ready
 	const checkAllPlayersReady = derived(players, ($players) => {
@@ -43,6 +44,22 @@ export function useRoomLobby(roomName: string) {
 	checkAllPlayersReady.subscribe((value) => {
 		allPlayersReady.set(value);
 	});
+
+	// 遊戲提前終止：由 socket 事件或房間狀態同步觸發，只處理一次。
+	function handleForceEnded(reason?: string) {
+		if (hasForceEnded) return;
+		hasForceEnded = true;
+		stopPolling();
+		const message = resolveText(reason || ((m: Messages) => m.lobby.forceEnded), get(t));
+
+		// 立即導向首頁
+		void goto('/', { replaceState: true, invalidateAll: true });
+
+		// 延遲顯示 alert，避免阻塞導航
+		setTimeout(() => {
+			alert(message);
+		}, 100);
+	}
 
 	// 獲取房間狀態（用於 polling）
 	async function fetchRoomState() {
@@ -69,6 +86,11 @@ export function useRoomLobby(roomName: string) {
 
 			// 驗證數據結構
 			if (roomData && roomData.game) {
+				if (roomData.game.status === 'terminated') {
+					// 可能錯過 game-force-ended 事件，以資料庫狀態補上。
+					handleForceEnded();
+					return false;
+				}
 				gameStatus.set(roomData.game.status);
 				autoAssignRolesAndColors.set(Boolean(roomData.game.autoAssignRolesAndColors));
 				onlineVotingEnabled.set(Boolean(roomData.game.onlineVotingEnabled));
@@ -323,17 +345,8 @@ export function useRoomLobby(roomName: string) {
 				playerLeft?: { userId: number; nickname: string };
 				kickedPlayer?: { userId: number; nickname: string };
 			}) => {
-				const message = resolveText(data.reason || ((m: Messages) => m.lobby.forceEnded), get(t));
-
-				console.log('[📥 game-force-ended] 收到強制結束事件:', message);
-
-				// 立即導向首頁
-				void goto('/', { replaceState: true, invalidateAll: true });
-
-				// 延遲顯示 alert，避免阻塞導航
-				setTimeout(() => {
-					alert(message);
-				}, 100);
+				console.log('[📥 game-force-ended] 收到強制結束事件:', data.reason);
+				handleForceEnded(data.reason);
 			}
 		);
 
