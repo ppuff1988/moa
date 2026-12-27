@@ -17,12 +17,13 @@ vi.mock('$lib/server/api-helpers', () => ({
 }));
 vi.mock('$lib/server/db', () => ({ db: dbMock }));
 vi.mock('$lib/server/socket', () => ({ emitToRoom: vi.fn() }));
+vi.mock('$lib/server/game-final-result', () => ({
+	getFinalResult: vi.fn(async () => ({ winner: '老朝奉陣營', xuYuanScore: 0 }))
+}));
 vi.mock('$lib/server/game-identification-helpers', () => ({
 	getPlayersWithRoles: getPlayersMock,
-	calculateIdentificationResults: calculateResultsMock,
 	calculateIdentificationResultsFromVotes: calculateResultsMock,
-	calculateIdentificationScore: vi.fn(() => 0),
-	determineWinner: vi.fn(() => '老朝奉陣營')
+	calculateIdentificationScore: vi.fn(() => 0)
 }));
 
 import { POST } from './+server';

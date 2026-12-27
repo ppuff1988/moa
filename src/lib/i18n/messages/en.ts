@@ -744,6 +744,7 @@ export const en: Messages = {
 		pageTitle: (roomName) => `Playing - ${roomName} - The Deception of Antiques (unofficial app)`,
 		pageDescription: (roomName) => `Playing The Deception of Antiques in room ${roomName}`,
 		loading: 'Loading game...',
+		waitingForSync: 'Connection is unstable. Waiting to sync the latest state…',
 		loadingResult: 'Loading the final result...',
 		nameSeparator: ', ',
 		leftRoom: 'left the room. Waiting for them to rejoin.',

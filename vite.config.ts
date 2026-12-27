@@ -70,7 +70,8 @@ export default defineConfig({
 				navigateFallbackDenylist: [/^\/(auth|api)\/.*/],
 				runtimeCaching: [
 					{
-						urlPattern: /\/api\/room\/[^/]+\/(discussion|discussion-notes|seating)(?:\?|$)/,
+						// 房間狀態與私人資料必須即時；舊快取無法辨識同一回合內較舊的階段
+						urlPattern: /\/api\/(?:room\/|user\/current-game(?:\?|$))/,
 						handler: 'NetworkOnly'
 					},
 					{
