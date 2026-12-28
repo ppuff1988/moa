@@ -1,30 +1,14 @@
 import { sql } from 'drizzle-orm';
-import { XUYUAN_WIN_SCORE } from './game-identification-helpers';
+import { participationsCte } from './participation-query';
 
 export const LEADERBOARD_LIMIT = 10;
 
 export function buildLeaderboardQuery({ roleId }: { roleId: number | null }) {
 	const roleFilter = roleId === null ? sql`true` : sql`role_id = ${roleId}`;
 
-	// Rank before limiting the displayed entries. A completed game counts once per account, even if
-	// legacy membership rows were duplicated. Leaving a finished room is irrelevant.
+	// Rank before limiting the displayed entries.
 	return sql`
-		WITH eligible_roles AS (
-			SELECT id, name, camp FROM roles
-			WHERE camp IN ('good', 'bad')
-			AND lower(trim(name)) NOT IN ('test', 'undefined', 'null', '')
-		), participations AS (
-			SELECT DISTINCT ON (gp.game_id, gp.user_id)
-				gp.game_id, gp.user_id, u.nickname, r.id AS role_id, g.finished_at,
-				((r.camp = 'good' AND g.total_score >= ${XUYUAN_WIN_SCORE})
-				OR (r.camp = 'bad' AND g.total_score < ${XUYUAN_WIN_SCORE})) AS won
-			FROM game_players gp
-			JOIN games g ON g.id = gp.game_id
-			JOIN users u ON u.id = gp.user_id
-			JOIN eligible_roles r ON r.id = gp.role_id
-			WHERE g.status = 'finished' AND g.total_score IS NOT NULL AND u.is_test = false
-			ORDER BY gp.game_id, gp.user_id, gp.id DESC
-		), filtered AS (
+		WITH ${participationsCte(sql`u.is_test = false`)}, filtered AS (
 			SELECT * FROM participations WHERE ${roleFilter}
 		), player_counts AS (
 			SELECT user_id, nickname, count(*)::int AS games,

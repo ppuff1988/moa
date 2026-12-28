@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, onDestroy } from 'svelte';
+	import { afterUpdate } from 'svelte';
 	import { useI18n } from '$lib/i18n';
 
 	const t = useI18n();
@@ -8,8 +8,7 @@
 	export let title = '';
 	export let onClose: (() => void) | null = null;
 
-	let modalContainer: HTMLDivElement | null = null;
-	let portalTarget: HTMLElement | null = null;
+	let dialog: HTMLDialogElement;
 
 	function handleClose() {
 		if (onClose) {
@@ -25,82 +24,89 @@
 		}
 	}
 
-	onMount(() => {
-		// 創建一個 portal target 在 body 的最外層
-		portalTarget = document.createElement('div');
-		portalTarget.id = 'modal-portal';
-		portalTarget.style.cssText =
-			'position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9999;';
-		document.body.appendChild(portalTarget);
-	});
-
-	onDestroy(() => {
-		// 清理 portal target
-		if (portalTarget && document.body.contains(portalTarget)) {
-			document.body.removeChild(portalTarget);
-		}
-	});
-
-	$: if (portalTarget && modalContainer) {
-		if (isOpen) {
-			portalTarget.appendChild(modalContainer);
-		} else if (modalContainer.parentElement === portalTarget) {
-			portalTarget.removeChild(modalContainer);
-		}
+	// Escape：立即更新狀態，由 afterUpdate 關閉。等瀏覽器關閉後才通知的話，期間再次開啟會失效
+	function handleCancel(event: Event) {
+		event.preventDefault();
+		handleClose();
 	}
+
+	// 瀏覽器仍可能不經 cancel 直接關閉（例如連續按 Escape），此時補上狀態
+	function handleNativeClose() {
+		if (isOpen && !dialog.open) handleClose();
+	}
+
+	// 原生 modal dialog 會移入焦點、讓背景無法操作，關閉後將焦點還給開啟它的按鈕。
+	// 內容顯示後才開啟，焦點才找得到裡面的按鈕。
+	afterUpdate(() => {
+		if (isOpen && !dialog.open) dialog.showModal();
+		if (!isOpen && dialog.open) dialog.close();
+	});
 </script>
 
-<div bind:this={modalContainer} style="display: {isOpen ? 'block' : 'none'};">
+<!-- 鍵盤以 Escape 或關閉按鈕關閉；點擊背景只是額外的滑鼠操作 -->
+<dialog
+	bind:this={dialog}
+	class="modal-backdrop"
+	aria-label={title}
+	on:click={handleBackdropClick}
+	on:cancel={handleCancel}
+	on:close={handleNativeClose}
+>
 	{#if isOpen}
-		<div
-			class="modal-backdrop"
-			role="button"
-			tabindex="0"
-			on:click={handleBackdropClick}
-			on:keydown={(e) => e.key === 'Escape' && handleClose()}
-		>
-			<div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-				<div class="modal-header">
-					<h2 id="modal-title" class="modal-title">{title}</h2>
-					<button class="close-button" on:click={handleClose} aria-label={$t.common.close}>
-						<svg
-							width="24"
-							height="24"
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="2"
-							aria-hidden="true"
-						>
-							<line x1="18" y1="6" x2="6" y2="18"></line>
-							<line x1="6" y1="6" x2="18" y2="18"></line>
-						</svg>
-					</button>
-				</div>
-				<div class="modal-body">
-					<slot />
-				</div>
+		<div class="modal-content">
+			<div class="modal-header">
+				<h2 class="modal-title">{title}</h2>
+				<button
+					type="button"
+					class="close-button"
+					on:click={handleClose}
+					aria-label={$t.common.close}
+				>
+					<svg
+						width="24"
+						height="24"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						aria-hidden="true"
+					>
+						<line x1="18" y1="6" x2="6" y2="18"></line>
+						<line x1="6" y1="6" x2="18" y2="18"></line>
+					</svg>
+				</button>
+			</div>
+			<div class="modal-body">
+				<slot />
 			</div>
 		</div>
 	{/if}
-</div>
+</dialog>
 
 <style>
 	.modal-backdrop {
 		position: fixed;
-		top: 0;
-		left: 0;
+		inset: 0;
 		width: 100%;
 		height: 100%;
+		max-width: none;
+		max-height: none;
+		margin: 0;
+		padding: 0;
+		border: none;
 		background: rgba(0, 0, 0, 0.7);
-		display: flex;
 		justify-content: center;
 		align-items: center;
-		z-index: 10000;
-		animation: fadeIn 0.2s ease-out;
-		padding: 0;
 		box-sizing: border-box;
-		pointer-events: auto;
+	}
+
+	.modal-backdrop[open] {
+		display: flex;
+		animation: fadeIn 0.2s ease-out;
+	}
+
+	.modal-backdrop::backdrop {
+		background: transparent;
 	}
 
 	@keyframes fadeIn {
@@ -181,8 +187,9 @@
 		justify-content: center;
 		transition: var(--transition-elegant);
 		border-radius: calc(var(--radius) * 0.5);
-		width: 36px;
-		height: 36px;
+		flex-shrink: 0;
+		width: 44px;
+		height: 44px;
 	}
 
 	.close-button:hover {
