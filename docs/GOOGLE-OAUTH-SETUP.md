@@ -99,5 +99,6 @@ npm run db:migrate
 
 - 永遠不要將 `.env` 檔案提交到版本控制系統
 - 在生產環境中使用 HTTPS
+- Safari 只在 HTTPS 下保存登入流程的 cookie（`SameSite=None; Secure`），本機測試 Safari 時先完成 [HTTPS 開發環境設定](HTTPS-DEVELOPMENT-SETUP.md)
 - 定期輪換 OAuth 憑證
 - 限制 OAuth 範圍到最小必要權限

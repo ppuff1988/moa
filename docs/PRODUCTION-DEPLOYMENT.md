@@ -1,332 +1,149 @@
-# docker-compose.prod.yml 使用說明
+# 正式環境部署
 
-## 📖 概述
+正式站在一台 ARM64 主機以 Docker Compose 執行。映像由 GitHub Actions 建置並存到 GHCR，主機不需要原始碼，也不對外開任何 port。
 
-`docker-compose.prod.yml` 是生產環境的 Docker Compose 配置文件，用於在 **AWS EC2 或其他生產服務器**上部署應用。
+| 位置                                                      | 用途                                                                    |
+| --------------------------------------------------------- | ----------------------------------------------------------------------- |
+| [deploy/docker-compose.yml](../deploy/docker-compose.yml) | 服務定義：資料庫、網站、寄信程式、Cloudflare Tunnel                     |
+| [deploy/deploy.sh](../deploy/deploy.sh)                   | 安裝一個版本，主機上的名稱是 `moa-deploy`                               |
+| [deploy/setup-host.sh](../deploy/setup-host.sh)           | 主機設定（一次），也用來更換部署金鑰                                    |
+| [deploy/transfer-data.sh](../deploy/transfer-data.sh)     | 從舊主機搬移資料庫                                                      |
+| [deploy/tests/](../deploy/tests/)                         | 部署、搬移與主機設定的測試：`deploy/tests/run.sh`，在獨立的 Docker 執行 |
+| 主機 `/etc/moa/platform.env`                              | 所有設定與密鑰（root、權限 600），不進 git，GitHub 也不持有             |
+| 主機 `/opt/moa/docker-compose.yml`                        | 目前版本的服務定義，由部署程式更新，不要手動修改                        |
+| 主機 `/var/backups/moa/`                                  | 每次部署前的資料庫備份，保留最近 10 份                                  |
 
-與 `docker-compose.yml`（本地開發用）的主要區別：
+## 部署新版
 
-- ✅ 使用 Docker Hub 上的預構建鏡像（不在服務器上構建）
-- ✅ 生產級別的容器命名和卷管理
-- ✅ 需要手動設定完整的環境變數（無默認值）
+執行 `Prepare Release` 發版，合併到 `main` 後自動部署，流程見 [WORKFLOWS.md](WORKFLOWS.md)。要改裝已發布的版本，從 `main` 手動執行 `CD` 並填版本號；不經過 GitHub 時，在主機執行 `sudo moa-deploy <版本>`，效果相同。
 
----
+`moa-deploy` 依序執行：
 
-## 🚀 使用方式
+1. 下載映像，換用該版本自帶的部署程式，檢查設定沒有缺少。
+2. 備份資料庫。到這一步為止失敗，都不影響執行中的網站。
+3. 停止網站與寄信程式，執行 migration 與空局補修。這段期間服務會短暫中斷。
+4. 啟動新版，等網站與寄信程式都通過健康檢查。
+5. 第 3、4 步失敗就自動退回前一版，但不還原資料庫，所以 migration 必須與前一版相容。
 
-### 方法 1: 直接使用（推薦用於 EC2）
+- SSH 中途斷線時部署仍會做完，結果在 `/var/log/moa-deploy.log`。
+- 只能部署映像內含 `deploy/` 的版本；v1.6.1 與更早的版本不行。
+- 新增必要的環境變數時，先加到主機的 `platform.env` 再發版，否則部署會在第 1 步停止。
 
-#### 第 1 步：推送 Docker 鏡像到 Docker Hub
+## 對外連線與部署權限
 
-在**本地電腦**上執行：
+- `cloudflared` 從主機主動連到 Cloudflare。網站只聽 `127.0.0.1:5173`，資料庫沒有開 port。**主機的 22 port 不必為了部署開放。**
+- GitHub 部署時經 Cloudflare Access 與 Tunnel 連到主機的 SSH，使用 `moa-deploy` 帳號。這個帳號沒有 Docker 權限，它的金鑰只能執行 `moa-deploy <版本>`，不能開終端機、轉送連線或讀取設定。
+- 不使用 self-hosted runner：這是公開 repository，外部的 pull request 可能在 runner 上執行程式。
+- 部署不會重建執行中的 `cloudflared`，否則會切斷部署連線。更新它的版本時，在主機執行 `$C up -d cloudflared`（`$C` 見下方）。
 
-```bash
-# 1. 登入 Docker Hub
-docker login
+GitHub 的 `production` environment 只需要：
 
-# 2. 構建鏡像
-docker build -t your-dockerhub-username/moa:latest .
+| 名稱                                             | 類型     | 內容                               |
+| ------------------------------------------------ | -------- | ---------------------------------- |
+| `DEPLOY_HOST`                                    | Secret   | Tunnel 上的 SSH 主機名稱           |
+| `DEPLOY_SSH_KEY`                                 | Secret   | `moa-deploy` 帳號的私鑰            |
+| `DEPLOY_SSH_KNOWN_HOSTS`                         | Secret   | `DEPLOY_HOST` 的主機公鑰           |
+| `CF_ACCESS_CLIENT_ID`、`CF_ACCESS_CLIENT_SECRET` | Secret   | Cloudflare Access 的 service token |
+| `DEPLOY_USER`                                    | Variable | `moa-deploy`                       |
+| `DEPLOY_URL`                                     | Variable | 網站網址，部署後從外部確認         |
 
-# 3. 推送到 Docker Hub
-docker push your-dockerhub-username/moa:latest
-```
+## 主機設定（一次）
 
-#### 第 2 步：在 EC2 上準備環境變數
+需要 Docker Engine 與 Compose 外掛。
 
-創建 `.env` 文件：
+1. **產生部署金鑰**（在自己的電腦），並把檔案傳到主機：
 
-```bash
-# 在 EC2 上創建 .env
-nano .env
-```
-
-填入以下內容（**必須填寫所有變數**）：
-
-```env
-# Docker Hub 用戶名
-DOCKER_USERNAME=your-dockerhub-username
-APP_IMAGE=your-dockerhub-username/moa:v1.2.3
-WORKER_IMAGE=your-dockerhub-username/moa:worker-v1.2.3
-
-# Database
-POSTGRES_USER=moa_user
-POSTGRES_PASSWORD=your_strong_password_123456
-POSTGRES_DB=moa_db
-POSTGRES_PORT=5432
-DATABASE_URL=postgres://moa_user:your_strong_password_123456@db:5432/moa_db
-
-# JWT
-JWT_SECRET=your_very_long_random_secret_key_at_least_32_characters_long
-JWT_EXPIRES_IN=30d
-
-# Application
-PORT=5173
-NODE_ENV=production
-
-# Google OAuth (必須設置，否則 Google 登入會失敗)
-GOOGLE_CLIENT_ID=your-google-client-id.apps.googleusercontent.com
-GOOGLE_CLIENT_SECRET=your-google-client-secret
-GOOGLE_REDIRECT_URI=https://yourdomain.com/auth/google/callback
-
-# Google Tag Manager (可選)
-PUBLIC_GTM_ID=GTM-XXXXXXX
-```
-
-**生成安全密碼**：
-
-```bash
-# 生成資料庫密碼
-openssl rand -base64 24
-
-# 生成 JWT 密鑰
-openssl rand -base64 48
-```
-
-#### 第 3 步：啟動服務
-
-```bash
-# 執行 migrations 後啟動指定版本
-./deploy-prod.sh
-
-# 查看服務狀態
-docker compose -f docker-compose.prod.yml ps
-
-# 查看日誌
-docker compose -f docker-compose.prod.yml logs -f
-```
-
-#### 第 4 步：驗證部署
-
-```bash
-# 檢查健康狀態
-curl http://localhost:5173/api/health
-
-# 從瀏覽器訪問
-# http://your-ec2-ip:5173
-```
-
----
-
-### 方法 2: 使用自動化腳本
-
-使用 repository 內的 [deploy-prod.sh](../deploy-prod.sh)，不要另建略過 migration 的啟動腳本：
-
-```bash
-./deploy-prod.sh
-```
-
-腳本在拉取映像後停止舊 App／Worker，再執行所有尚未套用的編號 migration 及空局補修，最後啟動新版服務。這段期間服務會短暫中斷；停止服務、migration 或補修失敗時，會嘗試恢復先前保存的舊版映像。首次部署沒有舊版可恢復。`SKIP_MIGRATION=true` 會在停止服務前中止部署。
-
-啟動後，App 的 `/api/health` 與 Email Worker 的容器健康狀態都通過才算部署成功；Worker 在 1 分鐘內沒有開始處理郵件時，會顯示日誌並恢復舊版。
-
-若僅有 App 或 Worker 其中一個既有容器，腳本會在拉取映像與停止服務前中止，保留既有服務。請先恢復缺少的舊版容器再重新部署；只有兩個容器都不存在時才視為首次部署。
-
-部署會透過 `--repair-empty-games` 每次重新執行 `0020_terminate_empty_unfinished_games.sql`，即使該 migration 已記錄完成或上次部署曾回退，也會把已無有效成員的未完成遊戲標記為 `terminated`，保留遊戲歷史；斷線成員及 `finished` 遊戲不受影響。詳見[全員離房終止與資料修正](development/empty-room-termination.md)。
-
----
-
-## 🔄 日常維護命令
-
-### 查看服務狀態
-
-```bash
-docker compose -f docker-compose.prod.yml ps
-```
-
-### 查看日誌
-
-```bash
-# 查看所有日誌
-docker compose -f docker-compose.prod.yml logs -f
-
-# 只看應用日誌
-docker compose -f docker-compose.prod.yml logs -f app
-
-# 只看資料庫日誌
-docker compose -f docker-compose.prod.yml logs -f db
-```
-
-### 重啟服務
-
-```bash
-# 重啟所有服務
-docker compose -f docker-compose.prod.yml restart
-
-# 只重啟應用
-docker compose -f docker-compose.prod.yml restart app
-```
-
-### 停止服務
-
-```bash
-# 停止但保留數據
-docker compose -f docker-compose.prod.yml stop
-
-# 停止並刪除容器（數據卷保留）
-docker compose -f docker-compose.prod.yml down
-
-# 停止並刪除所有內容（包括數據，危險！）
-docker compose -f docker-compose.prod.yml down -v
-```
-
-### 更新應用
-
-```bash
-# 1. 在本地推送新鏡像
-docker build -t your-username/moa:latest .
-docker push your-username/moa:latest
-
-# 2. 在 EC2 上更新
-docker compose -f docker-compose.prod.yml pull app
-docker compose -f docker-compose.prod.yml up -d app
-```
-
----
-
-## 🔍 故障排查
-
-### 檢查容器健康狀態
-
-```bash
-docker compose -f docker-compose.prod.yml ps
-```
-
-如果看到 `unhealthy`：
-
-```bash
-# 查看詳細日誌
-docker compose -f docker-compose.prod.yml logs app --tail=100
-
-# 進入容器檢查
-docker compose -f docker-compose.prod.yml exec app sh
-```
-
-### 資料庫連接問題
-
-```bash
-# 測試資料庫連接
-docker compose -f docker-compose.prod.yml exec db psql -U moa_user -d moa_db
-
-# 檢查環境變數
-docker compose -f docker-compose.prod.yml exec app env | grep DATABASE
-```
-
-### 查看資源使用
-
-```bash
-# 查看 CPU 和內存使用
-docker stats
-
-# 查看磁碟使用
-docker system df
-```
-
----
-
-## 🔐 安全建議
-
-1. **不要提交 .env 到 Git**
-
-   ```bash
-   # 確保 .gitignore 包含
-   echo ".env" >> .gitignore
+   ```sh
+   ssh-keygen -t ed25519 -N '' -C moa-deploy -f moa-deploy.key
+   ssh <新主機> mkdir -p /tmp/moa
+   scp deploy/*.sh deploy/docker-compose.yml deploy/platform.env.example moa-deploy.key.pub <新主機>:/tmp/moa/
+   ssh -t <新主機> 'sudo bash /tmp/moa/setup-host.sh < /tmp/moa/moa-deploy.key.pub'
    ```
 
-2. **使用強密碼**
-   - 資料庫密碼至少 16 字符
-   - JWT 密鑰至少 32 字符
+2. **建立 Tunnel**：在 Cloudflare Zero Trust 依序操作。
+   1. Access → Applications：替新的 SSH 主機名稱（例如 `moa-ssh.<網域>`）建立應用程式，政策的 Action 選 **Service Auth**，只允許 GitHub 使用的 service token。**先做這一步**，SSH 才不會有未受保護的時間。
+   2. Networks → Tunnels：建立 `moa-production`，類型選 Cloudflared，複製 token。不需要照畫面安裝。
+   3. 在這個 Tunnel 加入主機名稱：`moa-ssh.<網域>` → `ssh://127.0.0.1:22`。網站的網域等正式切換時再加。
 
-3. **限制端口訪問**
-   - PostgreSQL (5432) 不應對外開放
-   - 只在安全組開放必要的端口
+3. **填寫設定**：`sudo vi /etc/moa/platform.env`。從舊主機搬移時沿用舊 `.env` 的值，尤其是 `JWT_SECRET`（換了所有玩家都要重新登入），再填入 `TUNNEL_TOKEN`。`IMAGE_TAG` 填即將安裝的版本，例如 `1.7.0`。
+4. **啟動 Tunnel 與資料庫**：
 
-4. **定期更新**
-   ```bash
-   # 更新基礎鏡像
-   docker compose -f docker-compose.prod.yml pull
-   docker compose -f docker-compose.prod.yml up -d
+   ```sh
+   C="sudo docker compose --env-file /etc/moa/platform.env -f /opt/moa/docker-compose.yml"
+   $C up -d --wait db && $C up -d cloudflared
    ```
 
----
+5. **更新 GitHub** 的 `production` environment：`DEPLOY_HOST`、`DEPLOY_USER`（`moa-deploy`）、`DEPLOY_SSH_KEY`（`moa-deploy.key` 的內容），以及 `DEPLOY_SSH_KNOWN_HOSTS`。最後一項在主機產生：
 
-## 📊 與 docker-compose.yml 的對比
+   ```sh
+   awk '{print "moa-ssh.<網域>", $1, $2}' /etc/ssh/ssh_host_ed25519_key.pub
+   ```
 
-| 特性     | docker-compose.yml | docker-compose.prod.yml |
-| -------- | ------------------ | ----------------------- |
-| 用途     | 本地開發           | 生產部署                |
-| 鏡像來源 | 本地構建           | Docker Hub              |
-| 環境變數 | 有默認值           | 必須全部提供            |
-| 容器名稱 | `moa_*`            | `moa_*_prod`            |
-| 數據卷   | `moa_pgdata`       | `moa_pgdata_prod`       |
-| 熱重載   | 支持               | 不支持                  |
-| 適用場景 | 開發測試           | EC2/生產服務器          |
+   完成後刪除電腦上的私鑰檔。更換金鑰時重做第 1、5 步，舊金鑰會立即失效。
 
----
+更新 GitHub 之後，新的部署就會到新主機；在此之前不要發版。
 
-## 💡 最佳實踐
+## 從舊主機搬移
 
-### 1. 使用 GitHub Actions 自動部署
+第一個能裝在新主機的版本，是第一個包含 `deploy/` 的版本。發版時 `production` 會要求核准兩次以上：先核准「建置不可變 Docker 映像」，到「部署到生產環境」時**先不要核准**，用這個版本完成下面的步驟。GHCR 套件第一次建立時是私有的，先到 Package settings 改成 Public。
 
-在推送代碼時自動構建和推送鏡像：
+### 1. 試跑
 
-```yaml
-# .github/workflows/cd.yml
-name: CD
-on:
-  push:
-    branches: [main]
+舊站照常運作，不影響玩家。
 
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Login to Docker Hub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
-
-      - name: Build and push
-        uses: docker/build-push-action@v5
-        with:
-          push: true
-          tags: ${{ secrets.DOCKER_USERNAME }}/moa:latest
+```sh
+# 舊主機（先用 scp 把 deploy/transfer-data.sh 傳過去）
+bash transfer-data.sh export ~/moa-rehearsal
+# 把資料夾傳到新主機後，在新主機：
+sudo bash /tmp/moa/transfer-data.sh import ~/moa-rehearsal
+$C run --rm migrate
+$C up -d --wait app        # 不要啟動 email-worker，否則會重複寄信
 ```
 
-### 2. 使用健康檢查
+在自己的電腦執行 `ssh -L 5173:127.0.0.1:5173 <新主機>`，開啟 `http://localhost:5173`，確認可以用密碼登入並看到戰績。不要在試跑站註冊或重設密碼。Google 登入要等切換後才能測。
 
-配置文件已經包含健康檢查，確保服務正常運行才標記為健康。
+### 2. 正式切換
 
-### 3. 數據備份
+選沒有人在玩的時段。
 
-```bash
-# 備份資料庫
-docker compose -f docker-compose.prod.yml exec db pg_dump -U moa_user moa_db > backup_$(date +%Y%m%d).sql
+1. 舊主機：`bash transfer-data.sh export-final ~/moa-final`。這會停止舊站，重開機也不會自動啟動。
+2. 把資料夾傳到新主機，執行 `sudo bash /tmp/moa/transfer-data.sh import ~/moa-final`。各資料表筆數與舊主機完全相同才算成功，試跑的資料會被取代。
+3. 在 GitHub 核准等待中的部署。它會安裝同一個版本並啟動所有服務，同時驗證整條部署流程。
+4. 用 `ssh -L` 再確認一次網站正常。
+5. Cloudflare：刪除網站網域原本的 DNS 紀錄，再到 `moa-production` 加入 `moa.sportify.tw` → `http://127.0.0.1:5173`。
+6. 從外部確認首頁、密碼登入、Google 登入、註冊信與多人房間。
 
-# 恢復資料庫
-docker compose -f docker-compose.prod.yml exec -T db psql -U moa_user -d moa_db < backup_20250113.sql
+**第 5 步之前**都能放心回到舊站：執行 `export-final` 印出的指令即可。之後玩家的新資料只在新主機，回到舊站會遺失這些資料。
+
+### 3. 收尾
+
+觀察幾天沒問題後，刪除兩台主機上的匯出資料夾與舊主機的 `.env`、`/tmp/moa`，再停用舊主機。
+
+## 日常維護
+
+```sh
+C="sudo docker compose --env-file /etc/moa/platform.env -f /opt/moa/docker-compose.yml"
+$C ps                                   # 狀態
+$C logs --tail 100 app email-worker     # 紀錄（每個容器最多保留 50 MB）
+$C restart app                          # 重新啟動網站
+$C exec db sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"'
 ```
 
----
+- 修改 `platform.env` 後執行 `$C up -d app email-worker` 才會生效。
+- **不要執行 `down -v`**，它會刪除資料庫。
+- 記憶體上限：資料庫與網站各 512 MB、寄信程式 256 MB、Tunnel 128 MB，避免影響同一台主機的其他服務。
 
-## 🆘 常見問題
+### 還原備份
 
-**Q: 為什麼需要 DOCKER_USERNAME？**
-A: 用於指定從哪個 Docker Hub 帳號拉取鏡像。
+會取代目前的資料庫。先停止服務，還原後再部署一次相同版本：
 
-**Q: 可以在本地使用這個配置嗎？**
-A: 可以，但建議本地開發使用 `docker-compose.yml`，它支持熱重載和更方便的開發體驗。
+```sh
+$C stop app email-worker
+$C exec -T db sh -c 'dropdb -U "$POSTGRES_USER" --maintenance-db=postgres --force "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" --maintenance-db=postgres "$POSTGRES_DB"'
+sudo cat /var/backups/moa/<檔名>.dump | $C exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --exit-on-error'
+sudo moa-deploy <版本>
+```
 
-**Q: 如何切換回開發模式？**
-A: 使用 `docker compose -f docker-compose.yml up -d`
+### 尚未處理
 
-**Q: 數據會丟失嗎？**
-A: 只要不使用 `-v` 標誌，數據卷會保留。即使刪除容器，數據也會保存在 `moa_pgdata_prod` 卷中。
-
----
-
-## 📚 相關文檔
-
-- [完整部署指南](./DEPLOYMENT.md)
+部署前的備份與資料庫在同一顆硬碟，主機損毀時會一起遺失。每日加密備份到主機以外的位置尚未設定。

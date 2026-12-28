@@ -17,6 +17,10 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # 與 cd.yml 的 IMAGE 相同
+  IMAGE: ghcr.io/ppuff1988/moa
+
 jobs:
   select-release:
     name: 選取最舊的未發布版本
@@ -207,7 +211,8 @@ jobs:
 
   build-docker:
     name: 建置不可變 Docker 映像
-    runs-on: ubuntu-latest
+    # 正式主機是 ARM64，用同架構的 runner 建置，不必模擬
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 90
     environment: production
     needs: select-release
@@ -246,8 +251,9 @@ jobs:
 
       - uses: docker/login-action@v3
         with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: 建置並推送 App image
         uses: docker/build-push-action@v6
@@ -256,13 +262,15 @@ jobs:
           target: app
           push: true
           tags: |
-            ${{ secrets.DOCKER_USERNAME }}/moa:latest
-            ${{ secrets.DOCKER_USERNAME }}/moa:v${{ steps.version.outputs.version }}
-            ${{ secrets.DOCKER_USERNAME }}/moa:${{ env.RELEASE_SHA }}
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:v${{ steps.version.outputs.version }}
+            ${{ env.IMAGE }}:${{ env.RELEASE_SHA }}
           build-args: DATABASE_URL=postgres://dummy:dummy@localhost:5432/dummy
-          cache-from: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/moa:latest
+          cache-from: type=registry,ref=${{ env.IMAGE }}:latest
           cache-to: type=inline
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/arm64
+          # 讓 GHCR 套件連結到這個 repository
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           pull: true
 
       - name: 建置並推送 Worker image
@@ -272,12 +280,14 @@ jobs:
           target: worker
           push: true
           tags: |
-            ${{ secrets.DOCKER_USERNAME }}/moa:worker
-            ${{ secrets.DOCKER_USERNAME }}/moa:worker-v${{ steps.version.outputs.version }}
-            ${{ secrets.DOCKER_USERNAME }}/moa:worker-${{ env.RELEASE_SHA }}
-          cache-from: type=registry,ref=${{ secrets.DOCKER_USERNAME }}/moa:worker
+            ${{ env.IMAGE }}:worker
+            ${{ env.IMAGE }}:worker-v${{ steps.version.outputs.version }}
+            ${{ env.IMAGE }}:worker-${{ env.RELEASE_SHA }}
+          cache-from: type=registry,ref=${{ env.IMAGE }}:worker
           cache-to: type=inline
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/arm64
+          # 讓 GHCR 套件連結到這個 repository
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           pull: true
 
   prepare-tag:
@@ -348,7 +358,6 @@ jobs:
           VERSION: ${{ needs.build-docker.outputs.version }}
           RELEASE_SHA: ${{ needs.select-release.outputs.release_sha }}
           TAG: ${{ needs.prepare-tag.outputs.tag }}
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
         with:
           script: |
             try {
@@ -367,9 +376,9 @@ jobs:
               `**Commit:** ${process.env.RELEASE_SHA}`,
               '',
               '### Docker Images',
-              `- \`${process.env.DOCKER_USERNAME}/moa:v${process.env.VERSION}\``,
-              `- \`${process.env.DOCKER_USERNAME}/moa:${process.env.RELEASE_SHA}\``,
-              `- \`${process.env.DOCKER_USERNAME}/moa:worker-v${process.env.VERSION}\``
+              `- \`${process.env.IMAGE}:v${process.env.VERSION}\``,
+              `- \`${process.env.IMAGE}:${process.env.RELEASE_SHA}\``,
+              `- \`${process.env.IMAGE}:worker-v${process.env.VERSION}\``
             ].join('\n');
 
             const release = await github.rest.repos.createRelease({
