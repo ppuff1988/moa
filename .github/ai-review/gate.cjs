@@ -1,5 +1,6 @@
 // AI Review gate：由 .github/workflows/ai-review.yml 載入，一律使用 main 上的版本。
-// 規則：Codex 或 Claude 至少一個完成審查，且兩者都沒有發現問題，ai-review 才會通過。
+// 規則：以 Codex 的審查為準；Codex 沒有完成時才由 Claude 審查。
+// 至少一個完成審查，且沒有發現問題，ai-review 才會通過。
 
 const STATUS_CONTEXT = 'ai-review';
 const CODEX_BOT = 'chatgpt-codex-connector[bot]';
@@ -15,6 +16,11 @@ const truncate = (text, limit) => (text.length > limit ? `${text.slice(0, limit 
 
 function notCompleted(reason) {
 	return { completed: false, reason: truncate(reason, 300), summary: '', findings: [] };
+}
+
+/** Codex 已完成審查，因此沒有執行 Claude。 */
+function skippedClaude() {
+	return { ...notCompleted('Codex 已完成審查，不需要執行 Claude'), skipped: true };
 }
 
 function isFinding(value) {
@@ -157,6 +163,10 @@ function buildClaudeComment({ claude, headSha, repositoryUrl }) {
 	const lines = [CLAUDE_COMMENT_MARKER];
 	const commit = `\`${headSha.slice(0, 7)}\``;
 
+	if (claude.skipped) {
+		lines.push(`### Claude Review：⏭️ 未執行 (${commit})`, '', claude.reason);
+		return lines.join('\n');
+	}
 	if (!claude.completed) {
 		lines.push(`### Claude Review：⚠️ 沒有完成 (${commit})`, '', sanitize(claude.reason, 300));
 		return lines.join('\n');
@@ -202,8 +212,39 @@ async function setStatus({ github, context, sha, state, description }) {
 	});
 }
 
-/** 找出這次 CI 對應的 PR，把 ai-review 設為等待中，並輸出後續 job 需要的 SHA。 */
-async function prepareReview({ github, context, core }) {
+const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+/** 讀取 Codex 對目前 commit 的審查；已經開始的審查會等它完成。 */
+async function waitForCodex({ github, context, core, pullNumber, headSha, sleep }) {
+	const pullTarget = {
+		owner: context.repo.owner,
+		repo: context.repo.repo,
+		pull_number: pullNumber,
+		per_page: 100
+	};
+	let codex;
+	for (let attempt = 1; attempt <= CODEX_WAIT_ATTEMPTS; attempt += 1) {
+		const [issueComments, reviews, reviewComments] = await Promise.all([
+			github.paginate(github.rest.issues.listComments, {
+				owner: context.repo.owner,
+				repo: context.repo.repo,
+				issue_number: pullNumber,
+				per_page: 100
+			}),
+			github.paginate(github.rest.pulls.listReviews, pullTarget),
+			github.paginate(github.rest.pulls.listReviewComments, pullTarget)
+		]);
+		codex = readCodexReview({ issueComments, reviews, reviewComments, headSha });
+		// Codex 沒有啟動或額度用完時不等待；已經開始的審查則等它完成。
+		if (!codex.inProgress || attempt === CODEX_WAIT_ATTEMPTS) break;
+		core.info(`等待 Codex Review 完成 (${attempt}/${CODEX_WAIT_ATTEMPTS})`);
+		await sleep(CODEX_WAIT_INTERVAL_MS);
+	}
+	return codex;
+}
+
+/** 找出這次 CI 對應的 PR，把 ai-review 設為等待中，並輸出後續 job 需要的 SHA 與是否需要 Claude。 */
+async function prepareReview({ github, context, core, sleep = wait }) {
 	const run = context.payload.workflow_run;
 	const repository = context.payload.repository.full_name;
 	const eligible = [];
@@ -256,6 +297,16 @@ async function prepareReview({ github, context, core }) {
 	core.setOutput('pull_number', String(pr.number));
 	core.setOutput('head_sha', pr.head.sha);
 	core.setOutput('base_sha', pr.base.sha);
+
+	const codex = await waitForCodex({
+		github,
+		context,
+		core,
+		pullNumber: pr.number,
+		headSha: pr.head.sha,
+		sleep
+	});
+	core.setOutput('needs_claude', String(!codex.completed));
 }
 
 async function publishClaudeComment({ github, context, claude, pullNumber, headSha }) {
@@ -285,45 +336,14 @@ async function publishClaudeComment({ github, context, claude, pullNumber, headS
 			comment_id: existing.id,
 			body
 		});
-	} else {
+	} else if (!claude.skipped) {
 		await github.rest.issues.createComment({ ...target, body });
 	}
 }
 
 /** 合併 Codex 與 Claude 的結果，留言並寫入 ai-review status。 */
-async function finishReview({
-	github,
-	context,
-	core,
-	claude,
-	pullNumber,
-	headSha,
-	sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds))
-}) {
-	const pullTarget = {
-		owner: context.repo.owner,
-		repo: context.repo.repo,
-		pull_number: pullNumber,
-		per_page: 100
-	};
-	let codex;
-	for (let attempt = 1; attempt <= CODEX_WAIT_ATTEMPTS; attempt += 1) {
-		const [issueComments, reviews, reviewComments] = await Promise.all([
-			github.paginate(github.rest.issues.listComments, {
-				owner: context.repo.owner,
-				repo: context.repo.repo,
-				issue_number: pullNumber,
-				per_page: 100
-			}),
-			github.paginate(github.rest.pulls.listReviews, pullTarget),
-			github.paginate(github.rest.pulls.listReviewComments, pullTarget)
-		]);
-		codex = readCodexReview({ issueComments, reviews, reviewComments, headSha });
-		// Codex 沒有啟動或額度用完時不等待；已經開始的審查則等它完成。
-		if (!codex.inProgress || attempt === CODEX_WAIT_ATTEMPTS) break;
-		core.info(`等待 Codex Review 完成 (${attempt}/${CODEX_WAIT_ATTEMPTS})`);
-		await sleep(CODEX_WAIT_INTERVAL_MS);
-	}
+async function finishReview({ github, context, core, claude, pullNumber, headSha, sleep = wait }) {
+	const codex = await waitForCodex({ github, context, core, pullNumber, headSha, sleep });
 
 	const { data: pr } = await github.rest.pulls.get({
 		owner: context.repo.owner,
@@ -340,7 +360,7 @@ async function finishReview({
 		`Codex 完成：${codex.completed}，問題 ${codex.findings}；` +
 			`Claude 完成：${claude.completed}，問題 ${claude.findings.length}`
 	);
-	if (!claude.completed) core.warning(`Claude 沒有完成審查：${claude.reason}`);
+	if (!claude.completed && !claude.skipped) core.warning(`Claude 沒有完成審查：${claude.reason}`);
 	if (decision.state === 'success') core.notice(decision.description);
 	else core.setFailed(decision.description);
 }
@@ -352,5 +372,6 @@ module.exports = {
 	parseClaudeOutput,
 	prepareReview,
 	readClaudeResult,
-	readCodexReview
+	readCodexReview,
+	skippedClaude
 };
