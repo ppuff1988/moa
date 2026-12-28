@@ -1,3 +1,4 @@
+import { LOCALE_COOKIE, parseLocale } from '$lib/i18n/locale';
 import { getUserFromJWT } from '$lib/server/auth';
 import { db } from '$lib/server/db';
 import { user } from '$lib/server/db/schema';
@@ -5,7 +6,15 @@ import { lucia } from '$lib/server/lucia';
 import type { Handle } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 
-export const handle: Handle = async ({ event, resolve }) => {
+export const handle: Handle = async ({ event, resolve: resolveEvent }) => {
+	// 與根 layout 使用同一個 cookie，讓 app.html 的 <html lang> 一開始就是頁面實際的語言
+	const locale = parseLocale(event.cookies.get(LOCALE_COOKIE));
+	const resolve = (resolvedEvent: typeof event) =>
+		resolveEvent(resolvedEvent, {
+			transformPageChunk: ({ html }) =>
+				html.replace('<html lang="%lang%">', `<html lang="${locale}">`)
+		});
+
 	// 步驟一：優先以 Lucia Session 驗證（適用於所有瀏覽器請求）
 	const sessionId = event.cookies.get(lucia.sessionCookieName);
 

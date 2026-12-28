@@ -6,7 +6,7 @@
 	import { SITE_NAME, SITE_URL, SOCIAL_IMAGE, websiteSchema } from '$lib/content/site';
 	import { getMessages, provideLocale } from '$lib/i18n';
 	import { resolveText } from '$lib/i18n/display-text';
-	import { localeCookie, parseLocale, type Locale } from '$lib/i18n/locale';
+	import { localeCookie, OPEN_GRAPH_LOCALES, parseLocale, type Locale } from '$lib/i18n/locale';
 	import type { Snippet } from 'svelte';
 	import '../app.css';
 	import type { LayoutData } from './$types';
@@ -57,7 +57,7 @@
 
 	<!-- Open Graph / Facebook -->
 	<meta property="og:type" content="website" />
-	<meta property="og:locale" content="zh_TW" />
+	<meta property="og:locale" content={OPEN_GRAPH_LOCALES[locale]} />
 	<meta property="og:title" content={title} />
 	<meta property="og:description" content={description} />
 	<meta property="og:url" content={canonicalUrl} />
@@ -84,8 +84,7 @@
 
 <GTM gtmId={data?.gtmId || ''} />
 
-<!-- 伺服器渲染時 <html> 的語言固定，在此標示實際語言，英文版面調整才不會等到載入後才套用 -->
-<div class="layout" lang={locale}>
+<div class="layout">
 	<div class="background-blur"></div>
 	{@render children?.()}
 </div>

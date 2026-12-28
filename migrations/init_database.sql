@@ -11,6 +11,8 @@
 -- ==========================================
 -- 第一部分：清理現有表
 -- ==========================================
+-- 結構重建後，migration 紀錄必須一併清除，否則 db:migrate 會跳過尚未套用的變更
+DROP TABLE IF EXISTS schema_migrations;
 DROP TABLE IF EXISTS game_discussion_notes CASCADE;
 DROP TABLE IF EXISTS identification_votes CASCADE;
 DROP TABLE IF EXISTS artifact_vote_allocations CASCADE;
@@ -101,6 +103,8 @@ CREATE TABLE games (
 CREATE INDEX games_room_name_idx ON games(room_name);
 CREATE INDEX games_status_idx ON games(status);
 CREATE INDEX games_host_id_idx ON games(host_id);
+CREATE INDEX games_finished_score_idx ON games(finished_at DESC, id)
+    WHERE status = 'finished' AND total_score IS NOT NULL;
 
 -- 6. 角色表
 CREATE TABLE roles (
@@ -147,6 +151,7 @@ CREATE TABLE game_players (
 CREATE INDEX game_players_game_id_idx ON game_players(game_id);
 CREATE INDEX game_players_user_id_idx ON game_players(user_id);
 CREATE INDEX game_players_role_id_idx ON game_players(role_id);
+CREATE INDEX game_players_game_user_id_idx ON game_players(game_id, user_id, id DESC);
 
 -- 8. 遊戲文物表
 CREATE TABLE game_artifacts (

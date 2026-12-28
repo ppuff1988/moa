@@ -84,12 +84,12 @@ make check-env
 
 ### 資料庫相關
 
-| 指令                 | 說明                         |
-| -------------------- | ---------------------------- |
-| `npm run db:start`   | 啟動資料庫（Docker Compose） |
-| `npm run db:migrate` | 執行資料庫遷移               |
-| `npm run db:reset`   | 重置資料庫                   |
-| `npm run db:studio`  | 開啟 Drizzle Studio          |
+| 指令                 | 說明                                   |
+| -------------------- | -------------------------------------- |
+| `npm run db:start`   | 啟動資料庫（Docker Compose）           |
+| `npm run db:migrate` | 執行資料庫遷移                         |
+| `npm run db:reset`   | 刪除所有資料並重建結構，僅限開發資料庫 |
+| `npm run db:studio`  | 開啟 Drizzle Studio                    |
 
 ### 郵件隊列
 

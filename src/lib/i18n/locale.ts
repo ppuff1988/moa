@@ -19,6 +19,13 @@ export const LOCALE_SHORT_NAMES: Record<Locale, string> = {
 	en: 'EN'
 };
 
+/** Open Graph 使用的語言代碼（語言_地區）。 */
+export const OPEN_GRAPH_LOCALES: Record<Locale, string> = {
+	'zh-TW': 'zh_TW',
+	'zh-CN': 'zh_CN',
+	en: 'en_US'
+};
+
 export const LOCALE_COOKIE = 'moa_locale';
 
 /** cookie 可被任意修改，不支援的值一律視為預設語言。 */
