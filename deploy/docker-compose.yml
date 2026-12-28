@@ -1,0 +1,109 @@
+# 正式環境。主機只需要這個檔案與 /etc/moa/platform.env，由 deploy.sh 安裝到 /opt/moa，說明見 docs/PRODUCTION-DEPLOYMENT.md。
+# 缺少任何必要設定時 compose 直接報錯，不會用空值啟動；每個服務只拿到自己需要的設定。
+name: moa
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: '5'
+
+x-smtp: &smtp
+  SMTP_HOST: ${SMTP_HOST:?}
+  SMTP_PORT: ${SMTP_PORT:?}
+  SMTP_SECURE: ${SMTP_SECURE:?}
+  SMTP_USER: ${SMTP_USER:?}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:?}
+  SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:?}
+  SMTP_FROM_NAME: ${SMTP_FROM_NAME:?}
+
+services:
+  # 不對外開 port；主機上要查資料用 docker compose exec db psql
+  db:
+    <<: *service
+    image: postgres:16-alpine
+    mem_limit: 512m
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:?}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      # 用 TCP 檢查：第一次初始化時的暫時伺服器只聽 socket，不能算就緒
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # 由 deploy.sh 在舊服務停止後執行一次
+  migrate:
+    image: ghcr.io/ppuff1988/moa:v${IMAGE_TAG:?}
+    profiles: [tools]
+    command: ['node', 'scripts/run-migrations.js', '--repair-empty-games']
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    <<: *service
+    image: ghcr.io/ppuff1988/moa:v${IMAGE_TAG:?}
+    mem_limit: 512m
+    # 只有主機自己連得到，對外由 cloudflared 轉送
+    ports:
+      - '127.0.0.1:5173:5173'
+    environment:
+      <<: *smtp
+      NODE_ENV: production
+      PORT: 5173
+      SOCKET_PORT: 5173
+      DATABASE_URL: ${DATABASE_URL:?}
+      JWT_SECRET: ${JWT_SECRET:?}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-30d}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:?}
+      PUBLIC_GTM_ID: ${PUBLIC_GTM_ID:-}
+      DEPLOY_URL: ${DEPLOY_URL:?}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:5173/api/health']
+      interval: 10s
+      timeout: 5s
+      start_period: 40s
+      retries: 3
+
+  # 健康檢查寫在映像裡
+  email-worker:
+    <<: *service
+    image: ghcr.io/ppuff1988/moa:worker-v${IMAGE_TAG:?}
+    mem_limit: 256m
+    stop_grace_period: 45s # 需大於 email-queue.ts 的 QUEUE_STOP_TIMEOUT_MS
+    environment:
+      <<: *smtp
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # 從主機主動連到 Cloudflare，不必開放連入。GitHub 的部署連線也走這條 Tunnel，所以 deploy.sh 不會重建它。
+  # 使用主機網路才能同時連到 127.0.0.1 的網站與 SSH。
+  cloudflared:
+    <<: *service
+    image: cloudflare/cloudflared:2026.12.2
+    command: tunnel --no-autoupdate run
+    network_mode: host
+    mem_limit: 128m
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?}
+
+volumes:
+  postgres_data:

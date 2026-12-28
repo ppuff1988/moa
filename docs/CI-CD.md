@@ -57,338 +57,35 @@ Release 與 Hotfix 共用版本配置鎖。建立 Release 前會確認 `dev` 已
 
 2. **部署到伺服器**
    - 確認映像不登入也能下載
-   - 透過 SSH 連接到部署伺服器
    - 驗證 tag、package 版本與 SHA 一致
-   - checkout 指定 SHA，拉取版本化 App／Worker image
-   - 自動執行資料庫遷移
+   - 經 Cloudflare Tunnel 以 SSH 要求主機安裝指定版本
+   - 主機備份資料庫、執行 migration、啟動新版
 
 3. **健康檢查**
-   - 等待服務啟動
-   - 檢查 `/api/health` 端點
-   - 確保服務正常運行
+   - 主機等網站與寄信程式都通過健康檢查，失敗時退回前一版
+   - 從外部網址再確認一次
 
 4. **通知**
    - 發送部署結果到 Telegram
 
 ## 🔐 環境變數設定
 
-### GitHub Secrets 設定
-
-在 GitHub 專案中需要設定兩種類型的配置：
-
-> **💡 重要概念**：
->
-> - **Variables（變數）**：公開資訊，可在日誌中顯示
-> - **Secrets（密鑰）**：敏感資訊，在日誌中會被遮蔽為 `***`
-> - 本專案使用預設值機制：即使不設定 Secrets，CI 也能運行（但不安全）
-
----
-
-#### 📦 Repository 級別配置
-
-這些配置適用於所有 workflow 和環境。
-
-##### Secrets（密鑰）
-
-**設定位置**：Settings > Secrets and variables > Actions > Secrets
-
-這些是敏感資訊，會在日誌中被遮蔽：
-
-**GHCR 映像**
-
-不需要設定密鑰：CI 使用內建的 `GITHUB_TOKEN` 推送。第一次推送後，到套件的 **Package settings** > **Change visibility** 改成 **Public**（之後不能改回私有），正式主機才能不登入下載；在此之前部署會在動到主機前停止。改好後重新執行失敗的工作即可。
-
-**測試環境資料庫憑證（用於 CI 測試）**
-
-```
-TEST_DB_USER          # 測試資料庫使用者名稱（預設：moa_test_user）
-TEST_DB_PASSWORD      # 測試資料庫密碼（預設：moa_test_pass，建議自訂強密碼）
-TEST_DB_NAME          # 測試資料庫名稱（預設：moa_test_db）
-```
-
-> **⚠️ 關於測試資料庫 Secrets**：
->
-> 這些 Secrets 使用了**預設值機制**（fallback）：
->
-> - ✅ 如果設定了 Secret，CI 會使用你設定的值
-> - ⚠️ 如果未設定，CI 會使用預設值（`moa_test_user` / `moa_test_pass` / `moa_test_db`）
-> - 🔒 **強烈建議設定自訂的強密碼**，避免使用預設值
->
-> 預設值機制的好處：
->
-> - 向後兼容：即使未設定 Secrets，CI 也能正常運行
-> - 彈性配置：可根據需要自訂測試環境配置
-> - 開發友善：新加入的開發者不會因為缺少 Secrets 而無法跑 CI
-
-**設定步驟**：
-
-1. 前往 GitHub 專案頁面
-2. 點擊 **Settings** > **Secrets and variables** > **Actions**
-3. 確保在 **Secrets** 頁籤（預設）
-4. 點擊 **New repository secret**
-5. 輸入名稱和值，點擊 **Add secret**
-6. 依序新增所有需要的 Secrets
-
----
-
-#### 🤔 如何選擇 Variables vs Secrets？
-
-在設定 GitHub Actions 配置前，請參考以下決策指南：
-
-##### 📊 決策流程圖
-
-```
-這個資訊是否敏感？
-    ├─ 是（密碼、Token、私鑰等）
-    │   └─ 使用 Secret ✅
-    │
-    └─ 否（主機名稱、使用者名稱、路徑等）
-        └─ 使用 Variable ✅
-
-這個配置是否所有環境都相同？
-    ├─ 是（測試資料庫、通知 Bot 等）
-    │   └─ 使用 Repository 級別 ✅
-    │
-    └─ 否（生產/測試環境的主機、資料庫等）
-        └─ 使用 Environment 級別 ✅
-```
-
-##### 🔍 實際範例對照表
-
-| 資訊類型            | 範例值                     | 類型     | 級別        | 原因                       |
-| ------------------- | -------------------------- | -------- | ----------- | -------------------------- |
-| 測試資料庫密碼      | `test_pass_123`            | Secret   | Repository  | 敏感資訊，僅測試用         |
-| 生產伺服器 IP       | `54.123.45.67`             | Variable | Environment | 公開資訊，但不同環境不同   |
-| 生產伺服器 SSH 私鑰 | `-----BEGIN...`            | Secret   | Environment | 敏感資訊，不同環境不同     |
-| 部署路徑            | `/home/ubuntu/moa`         | Variable | Environment | 公開資訊，不同環境可能不同 |
-| 生產資料庫連線字串  | `postgres://user:pass@...` | Secret   | Environment | 包含密碼，不同環境不同     |
-| JWT 密鑰            | `random_secret_key`        | Secret   | Environment | 敏感資訊，不同環境應不同   |
-
-##### 💡 判斷原則
-
-**使用 Variable（變數）的時機：**
-
-- ✅ 可以公開顯示在日誌中
-- ✅ 不是密碼、Token、私鑰等敏感資訊
-- ✅ 例如：主機名稱、使用者名稱、埠號、路徑、網址
-
-**使用 Secret（密鑰）的時機：**
-
-- 🔒 絕對不能出現在日誌中
-- 🔒 包含敏感資訊
-- 🔒 例如：密碼、API Token、SSH 私鑰、資料庫連線字串（含密碼）、JWT 密鑰
-
-**使用 Repository 級別的時機：**
-
-- 🌐 所有環境都使用相同的值
-- 🌐 通用配置，不分環境
-- 🌐 例如：測試資料庫配置、共用的第三方 API Key
-
-**使用 Environment 級別的時機：**
-
-- 🎯 不同環境需要不同的值
-- 🎯 需要環境隔離和保護規則
-- 🎯 例如：生產/測試伺服器配置、不同環境的資料庫、不同的 JWT 密鑰
-
-##### ⚠️ 常見錯誤示範
-
-❌ **錯誤 1**：把 SSH 私鑰放在 Variable 中
-
-```yaml
-# ❌ 錯誤！私鑰會顯示在日誌中
-- run: echo "${{ vars.DEPLOY_SSH_KEY }}"
-```
-
-✅ **正確**：應該放在 Secret 中
-
-```yaml
-# ✅ 正確！Secret 會被遮蔽
-- run: echo "${{ secrets.DEPLOY_SSH_KEY }}" > key.pem
-```
-
-❌ **錯誤 2**：把生產資料庫 URL 放在 Repository Secret
-
-```yaml
-# ❌ 錯誤！所有環境都會用到同一個資料庫
-environment: production
-env:
-  DATABASE_URL: ${{ secrets.DATABASE_URL }} # Repository 級別
-```
-
-✅ **正確**：應該放在 Environment Secret
-
-```yaml
-# ✅ 正確！不同環境使用不同的資料庫
-environment: production # 使用 production 環境的 DATABASE_URL
-env:
-  DATABASE_URL: ${{ secrets.DATABASE_URL }} # Environment 級別
-```
-
-❌ **錯誤 3**：把公開的主機 IP 放在 Secret
-
-```yaml
-# ❌ 不必要！主機 IP 不是敏感資訊
-DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-```
-
-✅ **正確**：應該放在 Variable
-
-```yaml
-# ✅ 正確！主機 IP 可以公開
-DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
-```
-
-##### 📝 在 Workflow 中使用的語法
-
-**引用 Repository Variable**：
-
-```yaml
-${{ vars.VARIABLE_NAME }}
-# 例如：${{ vars.DEPLOY_URL }}
-```
-
-**引用 Repository Secret**：
-
-```yaml
-${{ secrets.SECRET_NAME }}
-# 例如：${{ secrets.TELEGRAM_BOT_TOKEN }}
-```
-
-**引用 Environment Variable/Secret**：
-
-```yaml
-jobs:
-  deploy:
-    environment: production # 指定環境
-    steps:
-      - run: echo "${{ vars.DEPLOY_HOST }}" # Environment Variable
-      - run: echo "${{ secrets.DEPLOY_SSH_KEY }}" # Environment Secret
-```
-
-> **💡 重點**：Environment 級別的配置優先權更高。如果同時存在 Repository 和 Environment 級別的同名配置，會使用 Environment 級別的值。
-
----
-
-#### 🌍 Environment Secrets（環境級別）
-
-**設定位置**：Settings > Environments
-
-環境級別的密鑰讓你可以為不同環境（生產、測試）設定不同的值，提供更好的隔離性和安全性。
-
-##### 步驟 1：創建環境
-
-1. 前往 **Settings** > **Environments**
-2. 點擊 **New environment**
-3. 創建以下環境：
-   - `production` - 生產環境
-   - `staging` - 測試環境（可選）
-
-##### 步驟 2：設定環境保護規則（推薦）
-
-在 **production** 環境中：
-
-1. 勾選 **Required reviewers**（需要審批才能部署）
-2. 添加可以批准部署的人員
-3. 勾選 **Wait timer**（可選，等待一段時間後才部署）
-
-##### 步驟 3：為每個環境添加配置
-
-在每個環境中，可以設定 **Variables**（變數）和 **Secrets**（密鑰）：
-
-**Environment Variables（環境變數 - 公開資訊）**
-
-```
-DEPLOY_HOST          # 伺服器 IP 或網域
-                     # 範例：
-                     # - production: 54.123.45.67
-                     # - staging: 54.123.45.68
-
-DEPLOY_USER          # SSH 使用者名稱
-                     # 範例：ubuntu 或 ec2-user
-
-DEPLOY_PORT          # SSH 埠號（預設 22）
-
-DEPLOY_PATH          # 專案部署路徑
-                     # 範例：/home/ubuntu/moa
-
-DEPLOY_URL           # 應用程式網址
-                     # 範例：
-                     # - production: https://moa.example.com
-                     # - staging: https://staging.moa.example.com
-
-POSTGRES_USER        # PostgreSQL 使用者名稱
-POSTGRES_DB          # PostgreSQL 資料庫名稱
-```
-
-**Environment Secrets（環境密鑰 - 敏感資訊）**
-
-```
-DEPLOY_SSH_KEY       # SSH 私鑰（完整內容，包含 BEGIN 和 END）
-                     # 範例：
-                     # -----BEGIN OPENSSH PRIVATE KEY-----
-                     # ...私鑰內容...
-                     # -----END OPENSSH PRIVATE KEY-----
-
-DEPLOY_SSH_KNOWN_HOSTS # 部署主機的 known_hosts 記錄，啟用嚴格主機驗證
-                       # 在可信網路取得：ssh-keyscan -H <部署主機>
-
-DATABASE_URL         # 資料庫連線字串（包含密碼）
-                     # 範例：postgres://user:pass@db:5432/dbname
-                     # ⚠️ 生產和測試環境應使用不同的資料庫
-                     # 💡 注意：使用 @db:5432（容器名稱）而非 @localhost:5432
-                     #    因為在 Docker Compose 中，容器間透過服務名稱通訊
-
-JWT_SECRET           # JWT 密鑰（至少 32 字元的隨機字串）
-                     # 生成方式：openssl rand -base64 48
-
-POSTGRES_PASSWORD    # PostgreSQL 密碼（建議使用強密碼）
-```
-
-**通知配置（可選 - Secrets）**
-
-```
-TELEGRAM_BOT_TOKEN   # Telegram Bot Token（用於部署通知）
-                     # 範例：123456789:ABCdefGHIjklMNOpqrsTUVwxyz
-                     # 取得方式：向 @BotFather 申請
-
-TELEGRAM_CHAT_ID     # Telegram Chat ID 或 Channel ID
-                     # 範例：-1001234567890（群組）或 123456789（個人）
-                     # 取得方式：使用 @userinfobot 或 @getmyid_bot
-```
-
-> **💡 區分原則**：
->
-> - **Variable（變數）**：使用者名稱、主機位址、埠號、路徑等公開資訊
-> - **Secret（密鑰）**：密碼、Token、私鑰、包含密碼的連線字串等敏感資訊
-
----
-
-#### 🔑 如何生成安全的密鑰
-
-**生成 JWT Secret**：
-
-```bash
-# 生成 48 字元的隨機密鑰
-openssl rand -base64 48
-```
-
-**生成資料庫密碼**：
-
-```bash
-# 生成 24 字元的隨機密碼
-openssl rand -base64 24
-```
-
-**獲取 SSH 私鑰**：
-
-```bash
-# 查看你的 SSH 私鑰（通常在這些位置）
-cat ~/.ssh/id_rsa
-cat ~/.ssh/id_ed25519
-
-# 或者生成新的 SSH 金鑰對
-ssh-keygen -t ed25519 -C "deploy-key-moa"
-```
+正式站的設定與密鑰（資料庫、JWT、Google、SMTP）只放在主機的 `/etc/moa/platform.env`，**不要存到 GitHub**。
+
+**設定位置**：Settings > Secrets and variables > Actions（Repository），以及 Settings > Environments > `production`。
+
+| 名稱                                                      | 級別         | 類型     | 用途                                                         |
+| --------------------------------------------------------- | ------------ | -------- | ------------------------------------------------------------ |
+| `PAT`                                                     | Repository   | Secret   | 自動建立分支／PR、標籤與觸發後續 workflow                    |
+| `CLAUDE_CODE_OAUTH_TOKEN`                                 | Repository   | Secret   | AI Review                                                    |
+| `TELEGRAM_BOT_TOKEN`、`TELEGRAM_CHAT_ID`                  | Repository   | Secret   | 測試失敗與部署通知                                           |
+| `TEST_DB_*`、`TEST_JWT_SECRET`                            | Repository   | Secret   | 選填。CI 的暫時資料庫，未設定時用預設值                      |
+| `DEPLOY_HOST`、`DEPLOY_SSH_KEY`、`DEPLOY_SSH_KNOWN_HOSTS` | `production` | Secret   | 連到主機，產生方式見[正式環境部署](PRODUCTION-DEPLOYMENT.md) |
+| `CF_ACCESS_CLIENT_ID`、`CF_ACCESS_CLIENT_SECRET`          | `production` | Secret   | 通過 Cloudflare Access                                       |
+| `DEPLOY_USER`、`DEPLOY_URL`                               | `production` | Variable | 部署帳號與網站網址                                           |
+
+- 推送映像使用內建的 `GITHUB_TOKEN`，不需另外設定。GHCR 套件的 visibility 必須是 **Public**（改成公開後不能改回私有）；不是時，部署會在動到主機前停止，改好後重新執行失敗的工作即可。
+- `production` 保留 **Required reviewers** 與只允許受保護分支的限制。
 
 **設定 Telegram Bot（用於部署通知）**：
 
@@ -430,7 +127,3 @@ ssh-keygen -t ed25519 -C "deploy-key-moa"
 > - Chat ID 可以是個人（正整數）或群組/頻道（負整數）
 > - 記得給 Bot 在群組中的發言權限
 > - 建議建立一個專門的部署通知頻道或群組
-
-```
-
-```

@@ -178,10 +178,6 @@ cp .env.example .env
 
 > 📖 **詳細設定步驟**：請參考 [Google OAuth 設定指南](docs/GOOGLE-OAUTH-SETUP.md)
 
-**映像（生產部署用）**
-
-- `APP_IMAGE`、`WORKER_IMAGE`: GHCR 上的版本化映像，例如 `ghcr.io/ppuff1988/moa:v1.2.3`、`ghcr.io/ppuff1988/moa:worker-v1.2.3`
-
 > ⚠️ **安全提醒**：在生產環境中，請務必修改 `POSTGRES_PASSWORD` 和 `JWT_SECRET` 為強密碼！
 
 ```bash
@@ -227,7 +223,7 @@ docker-compose down
 當版本化 `release/v*` 或 `hotfix/*` PR 合併到 `main` 後，會依序觸發發布與部署：
 
 - 🚀 **固定版本部署**：部署 Git tag、commit SHA 與 Docker image 完全一致的版本
-- 🏥 **健康檢查**：自動驗證服務是否正常運行
+- 🛟 **備份與退回**：部署前備份資料庫，新版沒有通過健康檢查時退回前一版
 - 💬 **Telegram 通知**：即時通知發布與部署結果
 
 repository owner 從 `main` 手動執行 `Prepare Release` 時，選擇的版本增量會先保存成綁定原始 workflow run 的 `release-request` Issue，再由單一版本協調器依序處理。Release PR 與完成標記會綁定精確 commit SHA；即使 GitHub Actions 取代同 concurrency group 的 pending run，發布請求仍可安全地從 repository state 恢復。

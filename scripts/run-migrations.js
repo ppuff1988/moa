@@ -123,7 +123,7 @@ async function runMigrations() {
 			console.log(`🎉 成功執行 ${executed} 個 migration(s)`);
 		}
 
-		// deploy-prod.sh 停止舊服務後才傳入此參數。每次部署都重查，涵蓋回退舊版
+		// deploy/deploy.sh 停止舊服務後才傳入此參數。每次部署都重查，涵蓋回退舊版
 		// 期間新增的空局；沿用已存在且可重複執行的 SQL，不變更 migration 紀錄。
 		if (process.argv.includes('--repair-empty-games')) {
 			const repair = await readFile(

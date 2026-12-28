@@ -141,140 +141,35 @@ jobs:
           chmod 600 ~/.ssh/deploy_key ~/.ssh/known_hosts
           ssh-keygen -l -f ~/.ssh/deploy_key >/dev/null
 
+      # 主機上的金鑰只能執行 moa-deploy <版本>（deploy/setup-host.sh），設定與密鑰都留在主機。
+      # 備份、migration、健康檢查與退回由 deploy/deploy.sh 處理，失敗不重試，避免重複中斷服務。
       - name: 部署指定版本
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ vars.DEPLOY_USER }}
-          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
           TUNNEL_SERVICE_TOKEN_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           TUNNEL_SERVICE_TOKEN_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          JWT_SECRET: ${{ secrets.JWT_SECRET }}
-          POSTGRES_USER: ${{ vars.POSTGRES_USER }}
-          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-          POSTGRES_DB: ${{ vars.POSTGRES_DB }}
-          PUBLIC_GTM_ID: ${{ vars.PUBLIC_GTM_ID }}
-          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
-          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-          GOOGLE_REDIRECT_URI: ${{ vars.GOOGLE_REDIRECT_URI }}
-          DEPLOY_URL: ${{ vars.DEPLOY_URL }}
-          SMTP_HOST: ${{ secrets.SMTP_HOST }}
-          SMTP_PORT: ${{ secrets.SMTP_PORT }}
-          SMTP_SECURE: ${{ secrets.SMTP_SECURE }}
-          SMTP_USER: ${{ secrets.SMTP_USER }}
-          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
-          SMTP_FROM_EMAIL: ${{ vars.SMTP_FROM_EMAIL }}
-          SMTP_FROM_NAME: ${{ vars.SMTP_FROM_NAME }}
           DEPLOY_VERSION: ${{ needs.resolve-release.outputs.version }}
-          DEPLOY_SHA: ${{ needs.resolve-release.outputs.release_sha }}
         run: |
-          set -euo pipefail
-
-          DEPLOY_HOST=$(printf '%s' "$DEPLOY_HOST" | tr -d '[:space:]')
-          TUNNEL_SERVICE_TOKEN_ID=$(printf '%s' "$TUNNEL_SERVICE_TOKEN_ID" | tr -d '[:space:]')
-          TUNNEL_SERVICE_TOKEN_SECRET=$(printf '%s' "$TUNNEL_SERVICE_TOKEN_SECRET" | tr -d '[:space:]')
-          for required in DEPLOY_HOST DEPLOY_USER DEPLOY_PATH TUNNEL_SERVICE_TOKEN_ID TUNNEL_SERVICE_TOKEN_SECRET; do
+          for required in DEPLOY_HOST DEPLOY_USER TUNNEL_SERVICE_TOKEN_ID TUNNEL_SERVICE_TOKEN_SECRET; do
             if [ -z "${!required}" ]; then
-              echo "必要部署設定 ${required} 未設定"
+              echo "::error::必要部署設定 ${required} 未設定"
               exit 1
             fi
           done
+          # cloudflared 從環境變數讀取 service token，不會出現在程序列表。
+          ssh -i ~/.ssh/deploy_key \
+            -o "ProxyCommand=cloudflared access ssh --hostname %h" \
+            -o UserKnownHostsFile=~/.ssh/known_hosts -o StrictHostKeyChecking=yes -o BatchMode=yes \
+            -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=6 \
+            "$DEPLOY_USER@$DEPLOY_HOST" "$DEPLOY_VERSION"
 
-          PROXY_SCRIPT=$(mktemp)
-          ENV_FILE=$(mktemp)
-          # shellcheck disable=SC2317
-          cleanup() { rm -f "$ENV_FILE" "$PROXY_SCRIPT"; }
-          trap cleanup EXIT
-
-          # $1 and token variables must expand when ProxyCommand runs, not while writing the script.
-          # shellcheck disable=SC2016
-          printf '%s\n' \
-            '#!/bin/sh' \
-            'exec cloudflared access ssh --hostname "$1" --service-token-id "$TUNNEL_SERVICE_TOKEN_ID" --service-token-secret "$TUNNEL_SERVICE_TOKEN_SECRET"' \
-            > "$PROXY_SCRIPT"
-          chmod 700 "$PROXY_SCRIPT"
-
-          CF_PROXY="$PROXY_SCRIPT %h"
-          SSH_OPTS=(-i ~/.ssh/deploy_key -o "ProxyCommand=$CF_PROXY" -o UserKnownHostsFile=~/.ssh/known_hosts -o StrictHostKeyChecking=yes -o ConnectTimeout=30 -o ServerAliveInterval=60 -o ServerAliveCountMax=3)
-          SCP_OPTS=(-i ~/.ssh/deploy_key -o "ProxyCommand=$CF_PROXY" -o UserKnownHostsFile=~/.ssh/known_hosts -o StrictHostKeyChecking=yes -o ConnectTimeout=30)
-
-          # shellcheck disable=SC2001
-          escape_squotes() { sed "s/'/'\"'\"'/g" <<< "$1"; }
-          write_kv() {
-            local key="$1"
-            local value
-            value=$(escape_squotes "$2")
-            printf "%s='%s'\n" "$key" "$value" >> "$ENV_FILE"
-          }
-
-          : > "$ENV_FILE"
-          write_kv APP_IMAGE "${IMAGE}:v${DEPLOY_VERSION}"
-          write_kv WORKER_IMAGE "${IMAGE}:worker-v${DEPLOY_VERSION}"
-          write_kv DEPLOY_VERSION "$DEPLOY_VERSION"
-          write_kv DEPLOY_SHA "$DEPLOY_SHA"
-          write_kv DATABASE_URL "$DATABASE_URL"
-          write_kv JWT_SECRET "$JWT_SECRET"
-          write_kv JWT_EXPIRES_IN '30d'
-          write_kv POSTGRES_USER "$POSTGRES_USER"
-          write_kv POSTGRES_PASSWORD "$POSTGRES_PASSWORD"
-          write_kv POSTGRES_DB "$POSTGRES_DB"
-          write_kv NODE_ENV 'production'
-          write_kv PUBLIC_GTM_ID "$PUBLIC_GTM_ID"
-          write_kv GOOGLE_CLIENT_ID "$GOOGLE_CLIENT_ID"
-          write_kv GOOGLE_CLIENT_SECRET "$GOOGLE_CLIENT_SECRET"
-          write_kv GOOGLE_REDIRECT_URI "$GOOGLE_REDIRECT_URI"
-          write_kv DEPLOY_URL "$DEPLOY_URL"
-          write_kv SMTP_HOST "$SMTP_HOST"
-          write_kv SMTP_PORT "$SMTP_PORT"
-          write_kv SMTP_SECURE "$SMTP_SECURE"
-          write_kv SMTP_USER "$SMTP_USER"
-          write_kv SMTP_PASSWORD "$SMTP_PASSWORD"
-          write_kv SMTP_FROM_EMAIL "$SMTP_FROM_EMAIL"
-          write_kv SMTP_FROM_NAME "$SMTP_FROM_NAME"
-
-          # DEPLOY_PATH is an administrator-controlled repository variable and expands locally.
-          # shellcheck disable=SC2029
-          ssh "${SSH_OPTS[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "echo SSH connection verified"
-
-          REMOTE_PATH=$(printf '%q' "$DEPLOY_PATH")
-          REMOTE_COMMAND="bash -s -- ${REMOTE_PATH} ${DEPLOY_SHA} ${DEPLOY_VERSION}"
-          max_attempts=3
-          attempt=1
-          while [ "$attempt" -le "$max_attempts" ]; do
-            # 前一次失敗可能已把遠端 .env 持久化回 rollback image；每次重試都先
-            # 重傳本次要求的 immutable image，避免舊版被誤報為部署成功。
-            # REMOTE_COMMAND contains only a validated SHA/version and an administrator path.
-            # shellcheck disable=SC2029
-            if scp "${SCP_OPTS[@]}" "$ENV_FILE" "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/.env" && \
-              ssh "${SSH_OPTS[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "$REMOTE_COMMAND" <<'REMOTE_SCRIPT'
-          set -euo pipefail
-          deploy_path="$1"
-          deploy_sha="$2"
-          deploy_version="$3"
-          cd "$deploy_path"
-          git fetch origin main --tags
-          tag_sha=$(git rev-list -n 1 "v${deploy_version}")
-          if [ "$tag_sha" != "$deploy_sha" ]; then
-            echo "遠端 tag v${deploy_version} 指向 $tag_sha，不是 $deploy_sha"
-            exit 1
-          fi
-          git checkout --detach "$deploy_sha"
-          ./deploy-prod.sh
-          REMOTE_SCRIPT
-            then
-              echo "部署成功: v${DEPLOY_VERSION} @ ${DEPLOY_SHA}"
-              exit 0
-            fi
-
-            if [ "$attempt" -lt "$max_attempts" ]; then
-              echo "部署失敗，10 秒後重試 (${attempt}/${max_attempts})"
-              sleep 10
-            fi
-            attempt=$((attempt + 1))
-          done
-
-          echo '部署達到最大重試次數'
-          exit 1
+      - name: 從外部網址確認
+        env:
+          DEPLOY_URL: ${{ vars.DEPLOY_URL }}
+        run: |
+          if curl -fsS -m 10 --retry 5 --retry-all-errors "$DEPLOY_URL/api/health"; then exit 0; fi
+          echo "::warning::主機上的新版已通過檢查，但 $DEPLOY_URL 沒有正常回應，請檢查 Cloudflare Tunnel"
 
       - name: 清理 SSH 金鑰
         if: always()

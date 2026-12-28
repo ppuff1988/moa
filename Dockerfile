@@ -46,6 +46,9 @@ RUN npm ci --omit=dev --ignore-scripts --prefer-offline --no-audit
 # Copy built application from builder
 COPY --from=builder /app/build ./build
 COPY --from=builder /app/scripts ./scripts
+COPY migrations ./migrations
+# deploy.sh 從映像取出這兩個檔案安裝到主機
+COPY deploy/docker-compose.yml deploy/deploy.sh ./deploy/
 COPY --from=builder /app/.env.example ./.env.example
 
 # Expose port
@@ -80,7 +83,7 @@ COPY src/lib/server/email-worker.ts ./src/lib/server/
 COPY src/lib/server/email.ts ./src/lib/server/
 COPY src/lib/server/db ./src/lib/server/db
 
-# Worker 已註冊消費者且最近能查詢隊列才算健康；deploy-prod.sh 會等待這個結果
+# Worker 已註冊消費者且最近能查詢隊列才算健康；deploy/deploy.sh 會等待這個結果
 HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=3 \
 	CMD ["node", "scripts/email-worker-health.js"]
 
