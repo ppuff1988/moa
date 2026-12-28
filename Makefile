@@ -1,4 +1,4 @@
-.PHONY: help clean ci-local setup-dev check-env docker-prod-up docker-prod-down
+.PHONY: help clean ci-local setup-dev check-env
 
 help: ## 顯示此幫助訊息
 	@echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
@@ -10,10 +10,6 @@ help: ## 顯示此幫助訊息
 	@echo "  make ci-local     - 本地 CI 檢查（lint、test、build）"
 	@echo "  make clean        - 清理建置檔案"
 	@echo "  make check-env    - 檢查開發環境"
-	@echo ""
-	@echo "生產環境指令（在主機上使用）："
-	@echo "  make docker-prod-up    - 啟動生產環境"
-	@echo "  make docker-prod-down  - 停止生產環境"
 	@echo ""
 	@echo "其他開發指令請使用 npm run [script]"
 	@echo "查看所有可用的 npm scripts: npm run"
@@ -54,10 +50,4 @@ ci-local: ## 在本地模擬 CI 流程
 
 check-env: ## 檢查開發環境
 	@bash .devcontainer/check-environment.sh
-
-docker-prod-up: ## 啟動生產環境 Docker 容器
-	@bash deploy-prod.sh
-
-docker-prod-down: ## 停止生產環境 Docker 容器
-	@bash down-prod.sh
 

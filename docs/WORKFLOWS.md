@@ -91,7 +91,7 @@ release/* (發布分支，可選)
 
 本專案使用原生 Git hooks 管理，在提交與推送時自動執行品質檢查。
 
-- **安裝 Hooks**: 執行 `npm install` 或手動執行 `bash install-hooks.sh`（Windows 使用 `install-hooks.ps1`）
+- **安裝 Hooks**: 執行 `npm install` 或手動執行 `bash install-hooks.sh`
 - **Pre-commit**: Prettier 格式化、ESLint 檢查（僅針對 staged 檔）
 - **Pre-push**: 已停用；既有工作區會在重新安裝 hooks 時移除殘留的 pre-push hook
 - **繞過 Hooks**（僅緊急）: 使用 `--no-verify` 參數
@@ -190,9 +190,9 @@ Ruleset 另外要求 PR、`lint`、`test-unit`、`test-api`、`ai-review` 與 co
   - Repository → Settings → Actions → General → Workflow permissions
   - 勾選「Read and write permissions」，並建議勾選「Allow GitHub Actions to create and approve pull requests」
 - Secrets/Variables：
-  - Docker：`DOCKER_USERNAME`、`DOCKER_PASSWORD`
-  - 部署：`DEPLOY_HOST`、`DEPLOY_SSH_KEY`、`DEPLOY_SSH_KNOWN_HOSTS`（Secrets），以及 `DEPLOY_USER`、`DEPLOY_PATH`、`DEPLOY_URL`（Variables）
-  - App：`DATABASE_URL`（Secret）、`JWT_SECRET`（Secret）、`POSTGRES_*`（Var/Secret）、`PUBLIC_GTM_ID`（Var）
+  - 映像：推送到 `ghcr.io/ppuff1988/moa`（僅 ARM64），使用內建的 `GITHUB_TOKEN`，不需另外設定；套件的 visibility 必須是 Public，正式主機才能不登入下載
+  - 部署：`DEPLOY_HOST`、`DEPLOY_SSH_KEY`、`DEPLOY_SSH_KNOWN_HOSTS`、`CF_ACCESS_*`（Secrets），以及 `DEPLOY_USER`、`DEPLOY_URL`（Variables）
+  - App 的設定與密鑰只放在正式主機，見[正式環境部署](PRODUCTION-DEPLOYMENT.md)
   - AI Review：`CLAUDE_CODE_OAUTH_TOKEN`（Secret）
   - 通知：`TELEGRAM_BOT_TOKEN`（Secret）、`TELEGRAM_CHAT_ID`（Secret）
 - 自動建立分支／PR 與自我 dispatch 使用 `PAT`，確保後續 workflow 會被觸發
@@ -206,4 +206,4 @@ Ruleset 另外要求 PR、`lint`、`test-unit`、`test-api`、`ai-review` 與 co
 
 ---
 
-最後更新: 2026-12-25
+最後更新: 2026-12-28

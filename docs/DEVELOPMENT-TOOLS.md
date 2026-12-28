@@ -113,8 +113,6 @@ make setup-dev         # 快速設定開發環境
 make ci-local          # 本地 CI 檢查（lint + test + build）
 make clean             # 清理建置檔案與快取
 make check-env         # 檢查開發環境配置
-make docker-prod-up    # 啟動生產環境
-make docker-prod-down  # 停止生產環境
 ```
 
 ### 詳細說明
@@ -190,34 +188,12 @@ bash .devcontainer/check-environment.sh
 make check-env
 ```
 
-### 生產環境部署
+### 正式環境部署
 
-**檔案**：`deploy-prod.sh`
-
-啟動生產環境 Docker 容器：
+見[正式環境部署](PRODUCTION-DEPLOYMENT.md)。部署程式的測試在獨立的 Docker 執行，不影響本機服務：
 
 ```bash
-bash deploy-prod.sh
-```
-
-或使用 Makefile：
-
-```bash
-make docker-prod-up
-```
-
-**檔案**：`down-prod.sh`
-
-停止生產環境 Docker 容器：
-
-```bash
-bash down-prod.sh
-```
-
-或使用 Makefile：
-
-```bash
-make docker-prod-down
+deploy/tests/run.sh
 ```
 
 ## 🎯 VS Code Tasks
@@ -322,26 +298,6 @@ git push --no-verify
    # Git hooks 會自動執行檢查
    ```
 
-### 生產環境部署
-
-```bash
-# 1. 設定環境變數
-cp .env.example .env
-# 編輯 .env
-
-# 2. 啟動生產環境
-make docker-prod-up
-
-# 3. 查看狀態
-docker compose -f docker-compose.prod.yml ps
-
-# 4. 查看日誌
-docker compose -f docker-compose.prod.yml logs -f
-
-# 5. 停止服務
-make docker-prod-down
-```
-
 ## 🐛 故障排除
 
 ### Git Hooks 未執行
@@ -379,10 +335,10 @@ npm run build
 
 ## 📚 相關文件
 
-- [開發規範文檔](.github/instructions/) - Copilot 指導文檔
-- [Dev Container 使用指南](.devcontainer/README.md)
-- [工作流程說明](docs/WORKFLOWS.md)
-- [CI/CD 設定](docs/CI-CD.md)
+- [開發規範文檔](../.github/instructions/) - Copilot 指導文檔
+- [Dev Container 使用指南](../.devcontainer/README.md)
+- [工作流程說明](WORKFLOWS.md)
+- [CI/CD 設定](CI-CD.md)
 
 ---
 

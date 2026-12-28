@@ -430,10 +430,27 @@ describe('release workflow contracts', () => {
 		).rejects.toThrow('無法安全 supersede');
 	});
 
+	it('deploys the images the release build publishes, after checking the host can pull them', () => {
+		const release = readWorkflow('ci-release.yml');
+		const deploy = readWorkflow('cd.yml');
+		const image = /^ {2}IMAGE: (\S+)$/m;
+
+		expect(release.match(image)?.[1]).toBe('ghcr.io/ppuff1988/moa');
+		expect(deploy.match(image)?.[1]).toBe(release.match(image)?.[1]);
+		for (const prefix of ['v', 'worker-v']) {
+			expect(release).toContain(`\${{ env.IMAGE }}:${prefix}\${{ steps.version.outputs.version }}`);
+			expect(deploy).toContain(`"${prefix}\${DEPLOY_VERSION}"`);
+		}
+		expect(release).toContain('registry: ghcr.io');
+		expect(`${release}${deploy}`).not.toMatch(/DOCKER_(USERNAME|PASSWORD)/);
+
+		const pullCheck = deploy.indexOf('docker manifest inspect');
+		expect(pullCheck).toBeGreaterThan(-1);
+		expect(pullCheck).toBeLessThan(deploy.indexOf('DEPLOY_SSH_KEY'));
+	});
+
 	it('deploys one immutable published version without duplicate event triggers', () => {
 		const workflow = readWorkflow('cd.yml');
-		const compose = readFileSync(resolve(process.cwd(), 'docker-compose.prod.yml'), 'utf8');
-		const deploy = readFileSync(resolve(process.cwd(), 'deploy-prod.sh'), 'utf8');
 
 		expect(workflow).toContain('workflow_call:');
 		expect(workflow).toContain('workflow_dispatch:');
@@ -450,30 +467,9 @@ describe('release workflow contracts', () => {
 		expect(workflow).not.toContain('releases/latest/download');
 		expect(workflow).not.toContain('appleboy/telegram-action@master');
 		expect(workflow).not.toContain('git pull origin main');
-		expect(workflow.indexOf('while [ "$attempt" -le "$max_attempts" ]')).toBeLessThan(
-			workflow.indexOf('scp "${SCP_OPTS[@]}" "$ENV_FILE"')
-		);
-
-		expect(compose).toContain('image: ${APP_IMAGE}');
-		expect(compose).toContain('image: ${WORKER_IMAGE}');
-		expect(deploy).toContain('docker run --rm');
-		expect(deploy).toContain('"${APP_IMAGE}"');
-		expect(deploy).toContain('PREVIOUS_APP_IMAGE');
-		expect(deploy).toContain("docker inspect --format '{{.Image}}' moa_app_prod");
-		expect(deploy).toContain('docker image tag "$PREVIOUS_APP_IMAGE_ID"');
-		expect(deploy).toContain('docker image tag "$PREVIOUS_WORKER_IMAGE_ID"');
-		expect(deploy).not.toContain("docker inspect --format '{{.Config.Image}}'");
-		expect(deploy).toContain('persist_image_selection');
-		expect(deploy).toContain('trap finalize_deployment EXIT');
-		expect(deploy).toContain('SWITCHOVER_STARTED=false');
-		expect(deploy).toContain('ROLLBACK_ATTEMPTED=false');
-		expect(deploy).toContain('if [ "$SWITCHOVER_STARTED" = "true" ]');
-		expect(deploy).toContain(
-			'if ! $DOCKER_COMPOSE -f docker-compose.prod.yml up -d app email-worker'
-		);
-		expect(deploy).toContain('DEPLOYMENT_SUCCEEDED=true');
-		expect(deploy).toContain('已持久化 rollback image 選擇');
-		expect(deploy).toContain('回復舊版本');
+		// 正式站的密鑰只在主機上，GitHub 只要求主機安裝指定版本
+		expect(workflow).toContain('"$DEPLOY_USER@$DEPLOY_HOST" "$DEPLOY_VERSION"');
+		expect(workflow).not.toMatch(/DATABASE_URL|JWT_SECRET|POSTGRES_|GOOGLE_|SMTP_/);
 	});
 
 	it('gives the email worker longer to stop than the queue waits for a sending email', () => {
@@ -485,91 +481,13 @@ describe('release workflow contracts', () => {
 					.replaceAll('_', '')
 			) / 1000;
 		const deployTimeout = Number(
-			read('deploy-prod.sh').match(/stop --timeout (\d+) app email-worker/)![1]
+			read('deploy/deploy.sh').match(/stop --timeout (\d+) app email-worker/)![1]
 		);
 
 		expect(deployTimeout).toBeGreaterThan(queueTimeout);
-		for (const compose of ['docker-compose.yml', 'docker-compose.prod.yml']) {
+		for (const compose of ['docker-compose.yml', 'deploy/docker-compose.yml']) {
 			const gracePeriod = Number(read(compose).match(/stop_grace_period: (\d+)s/)![1]);
 			expect(gracePeriod, compose).toBeGreaterThan(queueTimeout);
-		}
-	});
-
-	it('actively restores both previous images when service replacement fails', () => {
-		const fixture = mkdtempSync(resolve(tmpdir(), 'moa-deploy-rollback-'));
-		const composeLog = resolve(fixture, 'compose.log');
-
-		try {
-			writeFileSync(resolve(fixture, 'package.json'), '{"version":"1.1.14"}\n');
-			writeFileSync(
-				resolve(fixture, '.env'),
-				[
-					'APP_IMAGE=registry.example/moa:v2',
-					'WORKER_IMAGE=registry.example/moa:worker-v2',
-					'DATABASE_URL=postgresql://example'
-				].join('\n') + '\n'
-			);
-			writeFileSync(resolve(fixture, 'docker-compose.prod.yml'), 'services: {}\n');
-			writeFileSync(resolve(fixture, 'deploy-prod.sh'), readFileSync('deploy-prod.sh', 'utf8'));
-			writeFileSync(
-				resolve(fixture, 'docker'),
-				`#!/bin/sh
-case "$1" in
-  inspect)
-    case "$*" in
-      *moa_app_prod*) echo 'sha256:old-app' ;;
-      *moa_email_worker_prod*) echo 'sha256:old-worker' ;;
-    esac
-    ;;
-  ps) echo 'moa_postgres_prod healthy' ;;
-  image|run) exit 0 ;;
-esac
-exit 0
-`
-			);
-			writeFileSync(
-				resolve(fixture, 'docker-compose'),
-				`#!/bin/sh
-printf '%s|%s|%s\\n' "\${APP_IMAGE:-}" "\${WORKER_IMAGE:-}" "$*" >> "$MOA_COMPOSE_LOG"
-case "$*" in
-  *pull*) exit 0 ;;
-  *"up -d app email-worker"*)
-    if [ "\${APP_IMAGE:-}" = 'moa-rollback:app' ] && [ "\${WORKER_IMAGE:-}" = 'moa-rollback:worker' ]; then
-      exit 0
-    fi
-    exit 42
-    ;;
-esac
-exit 0
-`
-			);
-			for (const executable of ['deploy-prod.sh', 'docker', 'docker-compose']) {
-				chmodSync(resolve(fixture, executable), 0o755);
-			}
-			// Keep the fixture command directory explicit so the host Docker daemon is never touched.
-			const result = spawnSync('bash', ['deploy-prod.sh'], {
-				cwd: fixture,
-				env: {
-					...process.env,
-					PATH: `${fixture}:${process.env.PATH}`,
-					MOA_COMPOSE_LOG: composeLog
-				},
-				encoding: 'utf8'
-			});
-
-			expect(result.status).toBe(1);
-			const composeCalls = readFileSync(composeLog, 'utf8');
-			expect(composeCalls).toContain(
-				'registry.example/moa:v2|registry.example/moa:worker-v2|-f docker-compose.prod.yml up -d app email-worker'
-			);
-			expect(composeCalls).toContain(
-				'moa-rollback:app|moa-rollback:worker|-f docker-compose.prod.yml up -d app email-worker'
-			);
-			const persistedEnvironment = readFileSync(resolve(fixture, '.env'), 'utf8');
-			expect(persistedEnvironment).toContain('APP_IMAGE=moa-rollback:app');
-			expect(persistedEnvironment).toContain('WORKER_IMAGE=moa-rollback:worker');
-		} finally {
-			rmSync(fixture, { recursive: true, force: true });
 		}
 	});
 

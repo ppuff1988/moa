@@ -135,12 +135,21 @@ jobs:
           DATABASE_URL: postgresql://${{ secrets.TEST_DB_USER || 'moa_test_user' }}:${{ secrets.TEST_DB_PASSWORD || 'moa_test_pass' }}@localhost:5432/${{ secrets.TEST_DB_NAME || 'moa_test_db' }}
           JWT_SECRET: ${{ secrets.TEST_JWT_SECRET || 'test-secret-key-for-testing-only' }}
 
+  # 在獨立的 Docker 裡實際執行部署、退回、資料搬移與主機設定
+  test-deploy:
+    runs-on: ubuntu-24.04
+    needs: lint
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - run: deploy/tests/run.sh
+
   notify:
     name: 測試通知
     runs-on: ubuntu-latest
-    needs: [lint, test-unit, test-api]
+    needs: [lint, test-unit, test-api, test-deploy]
     # 只在測試失敗時通知
-    if: always() && (needs.lint.result == 'failure' || needs.test-unit.result == 'failure' || needs.test-api.result == 'failure')
+    if: always() && (needs.lint.result == 'failure' || needs.test-unit.result == 'failure' || needs.test-api.result == 'failure' || needs.test-deploy.result == 'failure')
     steps:
       - name: 📣 發送測試失敗通知
         uses: appleboy/telegram-action@214f06cfa3d3a588c1472116889437e7c6fd29b1 # v1.1.1
@@ -160,5 +169,6 @@ jobs:
             ${{ needs.lint.result == 'failure' && '• ❌ Lint 檢查失敗' || '' }}
             ${{ needs.test-unit.result == 'failure' && '• ❌ Unit 測試失敗' || '' }}
             ${{ needs.test-api.result == 'failure' && '• ❌ API 測試失敗' || '' }}
+            ${{ needs.test-deploy.result == 'failure' && '• ❌ 部署測試失敗' || '' }}
 
             [立即查看](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})

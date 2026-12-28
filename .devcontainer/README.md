@@ -240,4 +240,4 @@ docker compose -f .devcontainer/docker-compose.devcontainer.yml up -d
 - [VS Code Dev Containers 文件](https://code.visualstudio.com/docs/devcontainers/containers)
 - [Dev Container 規格](https://containers.dev/)
 - [專案主要 README](../README.md)
-- [Docker 最佳實作](.github/instructions/docker.instructions.md)
+- [Docker 最佳實作](../.github/instructions/docker.instructions.md)

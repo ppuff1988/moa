@@ -12,11 +12,9 @@
 2. [Docker 部署](#-docker-部署)
 3. [在代碼中使用](#-在代碼中使用)
 4. [命令參考](#-命令參考)
-5. [API 遷移指南](#-api-遷移指南)
-6. [配置說明](#-配置說明)
-7. [監控與管理](#-監控與管理)
-8. [故障排除](#-故障排除)
-9. [詳細文檔](#-詳細文檔)
+5. [配置說明](#️-配置說明)
+6. [監控與管理](#-監控與管理)
+7. [故障排除](#-故障排除)
 
 ---
 
@@ -190,9 +188,6 @@ services:
 # 啟動（開發環境）
 docker compose up -d
 
-# 啟動（生產環境）
-docker compose -f docker-compose.prod.yml up -d
-
 # 查看 worker 狀態
 docker ps | findstr worker
 
@@ -330,96 +325,6 @@ npm run worker:email
 npm run worker:email:prod
 ```
 
-### 使用 PM2（生產環境推薦）
-
-```powershell
-# 安裝 PM2
-npm install -g pm2
-
-# 啟動 Worker
-pm2 start scripts/email-worker.ts --name email-worker --interpreter tsx
-
-# 查看狀態
-pm2 status
-
-# 查看日誌
-pm2 logs email-worker
-
-# 重啟
-pm2 restart email-worker
-
-# 停止
-pm2 stop email-worker
-
-# 設定開機自啟
-pm2 startup
-pm2 save
-```
-
----
-
-## 🔄 API 遷移指南
-
-### 更新忘記密碼 API
-
-**檔案**: `src/routes/api/auth/forgot-password/+server.ts`
-
-**步驟 1**: 更新 import
-
-```typescript
-// 原本
-import { sendPasswordResetEmail } from '$lib/server/email';
-
-// 改為
-import { queuePasswordResetEmail } from '$lib/server/email';
-```
-
-**步驟 2**: 更新函數調用
-
-```typescript
-// 原本（阻塞式）
-const emailSent = await sendPasswordResetEmail(email, resetToken, baseUrl);
-if (!emailSent) {
-	return json({ message: '郵件發送失敗' }, { status: 500 });
-}
-
-// 改為（非阻塞式）
-const jobId = await queuePasswordResetEmail(email, resetToken, baseUrl);
-if (!jobId) {
-	return json({ message: '郵件發送失敗' }, { status: 500 });
-}
-```
-
-**完整範例對比**:
-
-```typescript
-// ❌ 舊方式（直接發送）
-export const POST: RequestHandler = async ({ request }) => {
-	// ... 驗證和生成 token ...
-
-	const emailSent = await sendPasswordResetEmail(email, resetToken, baseUrl);
-
-	if (!emailSent) {
-		return json({ message: '郵件發送失敗' }, { status: 500 });
-	}
-
-	return json({ message: '郵件已發送' });
-};
-
-// ✅ 新方式（使用隊列）
-export const POST: RequestHandler = async ({ request }) => {
-	// ... 驗證和生成 token ...
-
-	const jobId = await queuePasswordResetEmail(email, resetToken, baseUrl);
-
-	if (!jobId) {
-		return json({ message: '郵件發送失敗' }, { status: 500 });
-	}
-
-	return json({ message: '郵件已發送' });
-};
-```
-
 ---
 
 ## ⚙️ 配置說明
@@ -472,19 +377,11 @@ pg-boss 以批次為單位標記成功或失敗。一批多封時，其中一封
 ### 健康檢查與關機
 
 - Worker 註冊完成後，每 10 秒查詢一次隊列，成功才更新心跳檔。容器的 `HEALTHCHECK` 執行 `scripts/email-worker-health.js`，心跳超過 45 秒沒更新即為 `unhealthy`。SMTP 設定錯誤不會影響健康狀態，請看失敗任務數。
-- 收到 `SIGTERM` 或 `SIGINT` 時停止取件，最多等 30 秒讓寄送中的郵件完成，其餘留在隊列。`docker-compose*.yml` 的 `stop_grace_period` 與 `deploy-prod.sh` 的 `stop --timeout` 必須大於這個時間。
+- 收到 `SIGTERM` 或 `SIGINT` 時停止取件，最多等 30 秒讓寄送中的郵件完成，其餘留在隊列。`docker-compose.yml`、`deploy/docker-compose.yml` 的 `stop_grace_period` 與 `deploy/deploy.sh` 的 `stop --timeout` 必須大於這個時間。
 
 ### 調整效能
 
 需要更高吞吐量時增加 Worker，不要調高 `batchSize`。
-
-**多個 Worker**:
-
-```powershell
-# 使用 PM2 啟動多個實例
-pm2 start scripts/email-worker.ts --name email-worker-1 -i 1 --interpreter tsx
-pm2 start scripts/email-worker.ts --name email-worker-2 -i 1 --interpreter tsx
-```
 
 ---
 
@@ -533,19 +430,6 @@ docker logs -f moa_email_worker
 docker ps | findstr worker
 ```
 
-**PM2 環境**:
-
-```powershell
-# 查看狀態
-pm2 status
-
-# 查看日誌
-pm2 logs email-worker
-
-# 查看監控面板
-pm2 monit
-```
-
 ### 設置警報
 
 ```typescript
@@ -591,8 +475,6 @@ docker compose up -d db
 
    ```powershell
    docker ps | findstr worker
-   # 或
-   pm2 status
    ```
 
 2. 查看隊列狀態
@@ -605,8 +487,6 @@ docker compose up -d db
 
    ```powershell
    docker logs moa_email_worker
-   # 或
-   pm2 logs email-worker
    ```
 
 4. 檢查 SMTP 配置
@@ -644,14 +524,10 @@ npm run queue:clear
 
 **解決方案**:
 
-啟動多個 Worker：
+先確認 Worker 正在運行且 SMTP 正常。仍不夠快時再多啟動一個 Worker（容器名稱是固定的，不能用 `--scale`）：
 
 ```powershell
-# Docker
-docker compose up -d --scale email-worker=3
-
-# PM2
-pm2 start scripts/email-worker.ts --name email-worker -i 3 --interpreter tsx
+npm run worker:email
 ```
 
 ### 問題 5: Docker 容器無法啟動
@@ -690,30 +566,6 @@ docker compose up -d email-worker
 | 任務持久化 | ❌ 無    | ✅ 存在資料庫 |
 | 錯誤追蹤   | ❌ 困難  | ✅ 完整日誌   |
 | 併發控制   | ❌ 無    | ✅ 可配置     |
-
----
-
-## 📚 詳細文檔
-
-### 文檔清單
-
-| 文檔     | 位置                                    | 說明             |
-| -------- | --------------------------------------- | ---------------- |
-| 文檔索引 | `docs/EMAIL-QUEUE-INDEX.md`             | 所有文檔的導航   |
-| 快速入門 | `docs/EMAIL-QUEUE-QUICKSTART-PGBOSS.md` | 5 分鐘上手指南   |
-| 使用範例 | `docs/EMAIL-QUEUE-EXAMPLES.md`          | 10 個實用範例    |
-| 遷移指南 | `docs/EMAIL-QUEUE-MIGRATION.md`         | API 遷移詳細步驟 |
-| 測試指南 | `docs/EMAIL-QUEUE-TESTING.md`           | 完整測試流程     |
-| 完整指南 | `docs/EMAIL-QUEUE-PGBOSS.md`            | 詳細技術文檔     |
-| 系統總覽 | `docs/EMAIL-QUEUE-README.md`            | 架構和功能說明   |
-| 實現總結 | `docs/EMAIL-QUEUE-SUMMARY.md`           | 實現細節總結     |
-
-### 外部資源
-
-- [pg-boss 官方文檔](https://github.com/timgit/pg-boss)
-- [Nodemailer 文檔](https://nodemailer.com/)
-- [Docker Compose 文檔](https://docs.docker.com/compose/)
-- [PM2 文檔](https://pm2.keymetrics.io/)
 
 ---
 
@@ -764,34 +616,6 @@ docker compose up -d email-worker
 
 ---
 
-## 📦 已建立的檔案
-
-### 核心程式碼
-
-- `src/lib/server/email-queue.ts` - 郵件隊列管理器
-- `src/lib/server/email-worker.ts` - 郵件工作處理器
-- `src/lib/server/email.ts` - 郵件服務（已更新）
-- `src/routes/api/email-queue/status/+server.ts` - 狀態 API
-
-### 腳本
-
-- `scripts/email-worker.ts` - Worker 啟動腳本
-- `scripts/manage-email-queue.ts` - 隊列管理工具
-- `test-email-queue.bat` - Windows 測試腳本
-- `start-worker.bat` - Worker 啟動腳本
-
-### 配置
-
-- `docker-compose.yml` - 已添加 email-worker 服務
-- `docker-compose.prod.yml` - 生產環境配置
-- `package.json` - 已添加相關腳本
-
-### 文檔
-
-- 本文件及 `docs/` 目錄下的 8 個詳細文檔
-
----
-
 ## ✅ 檢查清單
 
 ### 首次部署
@@ -804,53 +628,7 @@ docker compose up -d email-worker
 
 ### 生產部署
 
-- [ ] 已更新 `.env.production`
-- [ ] 已構建 Docker 映像
-- [ ] 已配置 `docker-compose.prod.yml`
+- [ ] 主機的 `/etc/moa/platform.env` 已填 `SMTP_*`（見[正式環境部署](PRODUCTION-DEPLOYMENT.md)）
 - [ ] Worker 容器正常運行
 - [ ] 設置了監控和警報
 - [ ] 備份策略已就緒
-
----
-
-## 🎉 總結
-
-### 主要優勢
-
-1. ⚡ **極速回應**: API 回應時間降低 15-30 倍
-2. 🛡️ **高可靠性**: 自動重試 + 任務持久化
-3. 📊 **易監控**: 完整的管理工具和 API
-4. 🔄 **易擴展**: 支援多 Worker 實例
-5. 🐳 **易部署**: Docker 一鍵啟動
-
-### 核心功能
-
-- ✅ 非同步郵件發送
-- ✅ 自動重試機制（5 次）
-- ✅ 任務持久化（PostgreSQL）
-- ✅ 批次處理
-- ✅ 狀態監控
-- ✅ Docker 支援
-- ✅ 完整文檔
-
-### 立即開始
-
-```powershell
-# 方式 1: 本地開發
-npm run worker:email
-
-# 方式 2: Docker
-docker compose up -d
-
-# 發送測試郵件
-npm run queue:test
-
-# 查看狀態
-npm run queue:status
-```
-
----
-
-**需要幫助？** 查看 `docs/EMAIL-QUEUE-INDEX.md` 尋找相關文檔 🚀
-
-**系統已就緒！** 開始享受高效能的郵件發送服務！ 🎊
