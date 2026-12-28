@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { createGame, joinGame, generateUniqueRoomName } from '$lib/server/game';
+import { createRoom, generateUniqueRoomName } from '$lib/server/game';
 import { verifyAuthToken } from '$lib/server/api-helpers';
 
 export const POST: RequestHandler = async ({ request }) => {
@@ -47,7 +47,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	try {
 		// 自動生成唯一的5碼數字房間名稱
 		const roomName = await generateUniqueRoomName();
-		const game = await createGame(
+		const { game, player } = await createRoom(
 			roomName,
 			password,
 			user.id,
@@ -55,9 +55,6 @@ export const POST: RequestHandler = async ({ request }) => {
 			onlineVotingEnabled,
 			seatingMode
 		);
-
-		// 房主自動加入遊戲
-		const player = await joinGame(game.id, user.id, true);
 
 		return json(
 			{

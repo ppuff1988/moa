@@ -7,6 +7,7 @@ import { Server } from 'socket.io';
 import pg from 'pg';
 import { createSocketAuthenticator } from './socket-auth.js';
 import { requireJwtSecret } from './jwt-secret.js';
+import { fetchRoomUpdate } from './room-update.js';
 
 // 先加载環境變數量，再展开变量替换
 const myEnv = dotenvFlow.config();
@@ -235,63 +236,8 @@ try {
 
 				console.log(`✅ 用戶 ${userId} (${nickname}) 成功加入房間: ${roomName}`);
 
-				// 獲取更新的遊戲狀態和所有玩家資訊
-				const playersResult = await pool.query(
-					`SELECT 
-						gp.id,
-						gp.game_id,
-						gp.user_id,
-						gp.role_id,
-						gp.color,
-						gp.color_code,
-						gp.is_host,
-						gp.is_ready,
-							gp.is_online,
-							gp.room_presence,
-							gp.left_at,
-						gp.can_action,
-						gp.joined_at,
-						gp.last_active_at,
-						u.nickname,
-						u.avatar
-					FROM game_players gp
-					LEFT JOIN users u ON gp.user_id = u.id
-					WHERE gp.game_id = $1
-					ORDER BY gp.joined_at`,
-					[gameId]
-				);
-
 				// 廣播房間更新給所有玩家（包括剛加入的玩家）
-				io.to(roomName).emit('room-update', {
-					game: {
-						id: game.id,
-						roomName: game.room_name,
-						status: game.status,
-						currentTurn: game.current_turn,
-						hostId: game.host_id,
-						createdAt: game.created_at,
-						startedAt: game.started_at,
-						endedAt: game.ended_at
-					},
-					players: playersResult.rows.map((p) => ({
-						id: p.id,
-						gameId: p.game_id,
-						userId: p.user_id,
-						roleId: p.role_id,
-						color: p.color,
-						colorCode: p.color_code,
-						isHost: p.is_host,
-						isReady: p.is_ready,
-						isOnline: p.is_online,
-						roomPresence: p.room_presence,
-						leftAt: p.left_at,
-						canAction: p.can_action,
-						joinedAt: p.joined_at,
-						lastActiveAt: p.last_active_at,
-						nickname: p.nickname,
-						avatar: p.avatar
-					}))
-				});
+				io.to(roomName).emit('room-update', await fetchRoomUpdate(pool, gameId));
 
 				// 通知其他玩家有新玩家加入
 				socket.to(roomName).emit('player-joined', {
@@ -340,66 +286,8 @@ try {
 				if (gameId) {
 					console.log(`[leave-room] 已更新用戶 ${userId} 的離線狀態`);
 
-					// 獲取更新的遊戲狀態和所有玩家資訊
-					const playersResult = await pool.query(
-						`SELECT 
-							gp.id,
-							gp.game_id,
-							gp.user_id,
-							gp.role_id,
-							gp.color,
-							gp.color_code,
-							gp.is_host,
-							gp.is_ready,
-						gp.is_online,
-						gp.room_presence,
-						gp.left_at,
-							gp.can_action,
-							gp.joined_at,
-							gp.last_active_at,
-							u.nickname,
-							u.avatar
-						FROM game_players gp
-						LEFT JOIN users u ON gp.user_id = u.id
-						WHERE gp.game_id = $1
-						ORDER BY gp.joined_at`,
-						[gameId]
-					);
-
-					const gameDataResult = await pool.query('SELECT * FROM games WHERE id = $1', [gameId]);
-					const game = gameDataResult.rows[0];
-
 					// 通知房間內其他玩家
-					socket.to(roomName).emit('room-update', {
-						game: {
-							id: game.id,
-							roomName: game.room_name,
-							status: game.status,
-							currentTurn: game.current_turn,
-							hostId: game.host_id,
-							createdAt: game.created_at,
-							startedAt: game.started_at,
-							endedAt: game.ended_at
-						},
-						players: playersResult.rows.map((p) => ({
-							id: p.id,
-							gameId: p.game_id,
-							userId: p.user_id,
-							roleId: p.role_id,
-							color: p.color,
-							colorCode: p.color_code,
-							isHost: p.is_host,
-							isReady: p.is_ready,
-							isOnline: p.is_online,
-							roomPresence: p.room_presence,
-							leftAt: p.left_at,
-							canAction: p.can_action,
-							joinedAt: p.joined_at,
-							lastActiveAt: p.last_active_at,
-							nickname: p.nickname,
-							avatar: p.avatar
-						}))
-					});
+					socket.to(roomName).emit('room-update', await fetchRoomUpdate(pool, gameId));
 
 					console.log(
 						`[leave-room] ✅ 用戶 ${userId} (${nickname}) 已離開房間: ${roomName}，並通知其他玩家`

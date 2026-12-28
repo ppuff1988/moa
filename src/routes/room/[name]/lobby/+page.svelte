@@ -59,8 +59,11 @@
 		goto(`/room/${encodeURIComponent(roomName)}/game`, { replaceState: true, invalidateAll: true });
 	}
 
+	let destroyed = false;
+
 	onMount(async () => {
 		await roomLobby.initialize();
+		if (destroyed) return;
 
 		// 初始化完成後，檢查遊戲狀態，如果已經進入選角、遊戲中或完成就導向 game
 		const status = $gameStatus;
@@ -73,6 +76,7 @@
 	});
 
 	onDestroy(() => {
+		destroyed = true;
 		roomLobby.cleanup();
 	});
 </script>
