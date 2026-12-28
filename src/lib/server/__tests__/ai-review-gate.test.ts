@@ -277,7 +277,7 @@ function createHarness(options: {
 		state: 'open',
 		draft: false,
 		head: { sha: HEAD_SHA, repo: { full_name: 'ppuff1988/moa' } },
-		base: { sha: 'base-sha', ref: 'dev' }
+		base: { sha: 'base-sha', ref: 'main' }
 	};
 	const github = {
 		paginate: vi.fn(async (endpoint: unknown) => {

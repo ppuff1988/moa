@@ -1,26 +1,19 @@
 # yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
 name: CD
 
+# 部署一個已建置的版本。由 release.yml 呼叫，也可以手動執行來改裝先前的版本。
 on:
   workflow_call:
     inputs:
       version:
-        description: 不含 v 前綴的正式版本號
-        required: true
-        type: string
-      release_sha:
-        description: 版本 tag 對應的完整 commit SHA
+        description: 不含 v 的版本號
         required: true
         type: string
   workflow_dispatch:
     inputs:
       version:
-        description: 部署已發布版本（例如 1.2.3，不含 v）
+        description: 要安裝的版本（例如 1.7.0，不含 v）
         required: true
-        type: string
-      release_sha:
-        description: 可選；用來再次核對 tag 的完整 commit SHA
-        required: false
         type: string
 
 concurrency:
@@ -31,79 +24,33 @@ permissions:
   contents: read
 
 env:
-  # 與 ci-release.yml 的 IMAGE 相同
+  # 與 release.yml 的 IMAGE 相同
   IMAGE: ghcr.io/ppuff1988/moa
 
 jobs:
-  resolve-release:
-    name: 驗證部署版本
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    outputs:
-      version: ${{ steps.release.outputs.version }}
-      release_sha: ${{ steps.release.outputs.release_sha }}
-    steps:
-      - name: 驗證觸發來源與輸入
-        env:
-          VERSION: ${{ inputs.version }}
-          EXPECTED_SHA: ${{ inputs.release_sha }}
-          WORKFLOW_REF: ${{ github.ref }}
-        run: |
-          if [ "$WORKFLOW_REF" != "refs/heads/main" ]; then
-            echo "github.ref != 'refs/heads/main': production 部署只能從 main 執行"
-            exit 1
-          fi
-          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "版本格式錯誤: $VERSION"
-            exit 1
-          fi
-          if [ -n "$EXPECTED_SHA" ] && ! printf '%s' "$EXPECTED_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
-            echo 'release_sha 必須是完整的 40 位小寫 commit SHA'
-            exit 1
-          fi
-
-      - uses: actions/checkout@v6
-        with:
-          ref: v${{ inputs.version }}
-          fetch-depth: 0
-
-      - name: 核對 tag、commit 與 package 版本
-        id: release
-        env:
-          VERSION: ${{ inputs.version }}
-          EXPECTED_SHA: ${{ inputs.release_sha }}
-        run: |
-          DEPLOY_SHA=$(git rev-list -n 1 "v${VERSION}")
-          PACKAGE_VERSION=$(node -p "require('./package.json').version")
-
-          if [ "$PACKAGE_VERSION" != "$VERSION" ]; then
-            echo "tag v${VERSION} 的 package.json 版本是 v${PACKAGE_VERSION}"
-            exit 1
-          fi
-          if [ -n "$EXPECTED_SHA" ] && [ "$DEPLOY_SHA" != "$EXPECTED_SHA" ]; then
-            echo "tag v${VERSION} 指向 $DEPLOY_SHA，但預期是 $EXPECTED_SHA"
-            exit 1
-          fi
-
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "release_sha=$DEPLOY_SHA" >> "$GITHUB_OUTPUT"
-          echo "部署版本已固定: v${VERSION} @ ${DEPLOY_SHA}"
-
   deploy-production:
     name: 部署到生產環境
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    needs: resolve-release
     environment: production
     steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ needs.resolve-release.outputs.release_sha }}
+      - name: 檢查來源與版本
+        env:
+          DEPLOY_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::只能從 main 部署"
+            exit 1
+          fi
+          if ! [[ $DEPLOY_VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::版本格式錯誤，請填 1.7.0 這種格式"
+            exit 1
+          fi
 
       # 主機不登入 GHCR。先以未登入的身分確認映像存在且公開，失敗時還沒有動到主機
       - name: 確認主機可下載映像
         env:
-          DEPLOY_VERSION: ${{ needs.resolve-release.outputs.version }}
+          DEPLOY_VERSION: ${{ inputs.version }}
         run: |
           DOCKER_CONFIG=$(mktemp -d)
           export DOCKER_CONFIG
@@ -149,7 +96,7 @@ jobs:
           DEPLOY_USER: ${{ vars.DEPLOY_USER }}
           TUNNEL_SERVICE_TOKEN_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           TUNNEL_SERVICE_TOKEN_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
-          DEPLOY_VERSION: ${{ needs.resolve-release.outputs.version }}
+          DEPLOY_VERSION: ${{ inputs.version }}
         run: |
           for required in DEPLOY_HOST DEPLOY_USER TUNNEL_SERVICE_TOKEN_ID TUNNEL_SERVICE_TOKEN_SECRET; do
             if [ -z "${!required}" ]; then
@@ -178,8 +125,8 @@ jobs:
   notify:
     name: 發送部署通知
     runs-on: ubuntu-latest
-    needs: [resolve-release, deploy-production]
-    if: always() && needs.resolve-release.result != 'skipped'
+    needs: deploy-production
+    if: always()
     steps:
       - uses: appleboy/telegram-action@214f06cfa3d3a588c1472116889437e7c6fd29b1 # v1.1.1
         with:
@@ -190,7 +137,6 @@ jobs:
             🚀 *部署通知*
 
             *狀態:* ${{ needs.deploy-production.result == 'success' && '✅ 成功' || '❌ 失敗' }}
-            *版本:* `v${{ needs.resolve-release.outputs.version }}`
-            *Commit:* `${{ needs.resolve-release.outputs.release_sha }}`
+            *版本:* `v${{ inputs.version }}`
             *觸發者:* `${{ github.actor }}`
             [查看工作流程](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})

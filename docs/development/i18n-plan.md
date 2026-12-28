@@ -39,7 +39,7 @@
 1. 下列指令必須沒有輸出；階段 5 只能出現 1.3 列出的檔案：
 
    ```bash
-   git diff --name-only origin/dev... | grep -E '^(migrations|scripts|src/lib/server|src/routes/api|\.github)/|hooks\.server|vite\.config|svelte\.config|Dockerfile|^package' | grep -v '__tests__/'
+   git diff --name-only origin/main... | grep -E '^(migrations|scripts|src/lib/server|src/routes/api|\.github)/|hooks\.server|vite\.config|svelte\.config|Dockerfile|^package' | grep -v '__tests__/'
    ```
 
 2. 繁中畫面文字逐字不變，現有單元、元件、API 與 E2E 測試維持通過。

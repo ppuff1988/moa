@@ -1,0 +1,147 @@
+name: Release
+
+run-name: 發布 main（${{ inputs.bump }}）
+
+# 把 main 目前的內容發布成新版本：決定版本 → 建置映像 → 核准後部署 → 建立 GitHub Release。
+# 中途失敗時，在該次執行按 Re-run failed jobs，會沿用同一個版本與 commit。
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 版本增量；auto 依 Conventional Commits 判斷
+        required: true
+        default: auto
+        type: choice
+        options: [auto, patch, minor, major]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # 與 cd.yml 的 IMAGE 相同
+  IMAGE: ghcr.io/ppuff1988/moa
+
+jobs:
+  version:
+    name: 決定版本
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: 只能從 main 發布
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::請從 main 執行"
+          exit 1
+
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          # GITHUB_TOKEN 不能為修改過 workflow 的 commit 建立標籤。
+          token: ${{ secrets.PAT }}
+
+      # 建置前就建立標籤：版本號不會重複使用，主機上不會有內容不同但版本相同的映像。
+      - name: 建立版本標籤
+        id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          version=$(.github/scripts/next-version.sh "$BUMP")
+          previous=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' | sort -V | tail -n 1)
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag -a "v$version" -m "Release v$version"
+          git push origin "v$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          {
+            echo "## v$version"
+            echo
+            echo "與 $previous 相比的修改："
+            echo
+            git log --no-merges --format='- %s' "$previous..HEAD"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    name: 建置映像
+    # 正式主機是 ARM64，用同架構的 runner 建置，不必模擬
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    needs: version
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - { target: app, prefix: '', cache: latest }
+          - { target: worker, prefix: worker-, cache: worker }
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: ${{ matrix.target }}
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ matrix.cache }}
+            ${{ env.IMAGE }}:${{ matrix.prefix }}v${{ needs.version.outputs.version }}
+          cache-from: type=registry,ref=${{ env.IMAGE }}:${{ matrix.cache }}
+          cache-to: type=inline
+          platforms: linux/arm64
+          # 讓 GHCR 套件連結到這個 repository
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          pull: true
+
+  deploy:
+    name: 部署
+    needs: [version, build]
+    uses: ./.github/workflows/cd.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+    secrets: inherit
+
+  publish:
+    name: 建立 GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [version, deploy]
+    permissions:
+      contents: write
+    steps:
+      - run: gh release create "v$VERSION" --verify-tag --generate-notes --title "Release v$VERSION"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.version }}
+
+  notify:
+    name: 發布失敗通知
+    runs-on: ubuntu-latest
+    needs: [version, build, publish]
+    # 部署結果由 cd.yml 通知，這裡只補上部署以外的失敗。
+    if: ${{ always() && contains(needs.*.result, 'failure') }}
+    steps:
+      - uses: appleboy/telegram-action@214f06cfa3d3a588c1472116889437e7c6fd29b1 # v1.1.1
+        with:
+          to: ${{ secrets.TELEGRAM_CHAT_ID }}
+          token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          format: markdown
+          message: |
+            ❌ *版本發布失敗*
+
+            *版本:* `v${{ needs.version.outputs.version }}`
+            [查看詳情](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})

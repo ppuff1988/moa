@@ -1,0 +1,27 @@
+name: Auto Merge
+
+# 開啟 GitHub 內建的自動合併：ruleset 的必過項目與討論都完成後，GitHub 會自行 squash 合併並刪除分支。
+# 不想自動合併時，把 PR 設為 draft，或在 PR 頁面按 Disable auto-merge。
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  enable:
+    name: 開啟自動合併
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # 只處理 repository owner 從本 repository 開的 PR。
+    if: |
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == github.repository_owner
+    steps:
+      - run: gh pr merge "$PULL_REQUEST" --auto --squash
+        env:
+          # GITHUB_TOKEN 不能合併修改 workflow 的 PR。
+          GH_TOKEN: ${{ secrets.PAT }}
+          PULL_REQUEST: ${{ github.event.pull_request.html_url }}

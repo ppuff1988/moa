@@ -15,7 +15,7 @@
 
 ## 部署新版
 
-執行 `Prepare Release` 發版，合併到 `main` 後自動部署，流程見 [WORKFLOWS.md](WORKFLOWS.md)。要改裝已發布的版本，從 `main` 手動執行 `CD` 並填版本號；不經過 GitHub 時，在主機執行 `sudo moa-deploy <版本>`，效果相同。
+執行 `Release` 發版，核准後部署，流程見 [WORKFLOWS.md](WORKFLOWS.md#發布流程)。要改裝已發布的版本，從 `main` 手動執行 `CD` 並填版本號；不經過 GitHub 時，在主機執行 `sudo moa-deploy <版本>`，效果相同。
 
 `moa-deploy` 依序執行：
 
@@ -61,7 +61,7 @@ GitHub 的 `production` environment 只需要：
    ```
 
 2. **建立 Tunnel**：在 Cloudflare Zero Trust 依序操作。
-   1. Access → Applications：替新的 SSH 主機名稱（例如 `moa-ssh.<網域>`）建立應用程式，政策的 Action 選 **Service Auth**，只允許 GitHub 使用的 service token。**先做這一步**，SSH 才不會有未受保護的時間。
+   1. Access → Applications：替新的 SSH 主機名稱（例如 `moa-ssh.<網域>`，搬移時不能和舊主機使用的名稱相同）建立應用程式，政策的 Action 選 **Service Auth**，只允許 GitHub 使用的 service token。**先做這一步**，SSH 才不會有未受保護的時間。
    2. Networks → Tunnels：建立 `moa-production`，類型選 Cloudflared，複製 token。不需要照畫面安裝。
    3. 在這個 Tunnel 加入主機名稱：`moa-ssh.<網域>` → `ssh://127.0.0.1:22`。網站的網域等正式切換時再加。
 
@@ -85,7 +85,7 @@ GitHub 的 `production` environment 只需要：
 
 ## 從舊主機搬移
 
-第一個能裝在新主機的版本，是第一個包含 `deploy/` 的版本。發版時 `production` 會要求核准兩次以上：先核准「建置不可變 Docker 映像」，到「部署到生產環境」時**先不要核准**，用這個版本完成下面的步驟。GHCR 套件第一次建立時是私有的，先到 Package settings 改成 Public。
+第一個能裝在新主機的版本，是第一個包含 `deploy/` 的版本。發版到等待核准 `production` 時**先不要核准**，用這個版本完成下面的步驟。GHCR 套件第一次建立時是私有的，先到 Package settings 改成 Public。
 
 ### 1. 試跑
 
