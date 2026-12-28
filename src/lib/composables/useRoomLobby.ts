@@ -34,6 +34,10 @@ export function useRoomLobby(roomName: string) {
 	let socket: ReturnType<typeof getSocket> = null;
 	let pollingInterval: ReturnType<typeof setInterval> | null = null;
 	let hasForceEnded = false;
+	// 離開大廳後，進行中的初始化與請求不得再更新狀態、導頁或啟動輪詢。
+	let isDisposed = false;
+	let initialFetchTimer: ReturnType<typeof setTimeout> | null = null;
+	let startNavigationTimer: ReturnType<typeof setTimeout> | null = null;
 
 	// Derived store to check if all players are ready
 	const checkAllPlayersReady = derived(players, ($players) => {
@@ -61,12 +65,28 @@ export function useRoomLobby(roomName: string) {
 		}, 100);
 	}
 
+	// 部分更新缺少設定時保留目前的值，避免準備按鈕與模式說明短暫消失。
+	function applyGameData(game: Partial<GameData>) {
+		if (game.status !== undefined) gameStatus.set(game.status);
+		if (typeof game.autoAssignRolesAndColors === 'boolean') {
+			autoAssignRolesAndColors.set(game.autoAssignRolesAndColors);
+		}
+		if (typeof game.onlineVotingEnabled === 'boolean') {
+			onlineVotingEnabled.set(game.onlineVotingEnabled);
+		}
+		const user = get(currentUser);
+		if (user && game.hostId !== undefined) {
+			isHost.set(game.hostId === user.id);
+		}
+	}
+
 	// 獲取房間狀態（用於 polling）
 	async function fetchRoomState() {
 		try {
 			const roomResponse = await fetch(`/api/room/${encodeURIComponent(roomName)}`, {
 				credentials: 'include'
 			});
+			if (isDisposed) return false;
 
 			if (!roomResponse.ok) {
 				if (roomResponse.status === 401) {
@@ -83,6 +103,7 @@ export function useRoomLobby(roomName: string) {
 			}
 
 			const roomData = await roomResponse.json();
+			if (isDisposed) return false;
 
 			// 驗證數據結構
 			if (roomData && roomData.game) {
@@ -91,13 +112,7 @@ export function useRoomLobby(roomName: string) {
 					handleForceEnded();
 					return false;
 				}
-				gameStatus.set(roomData.game.status);
-				autoAssignRolesAndColors.set(Boolean(roomData.game.autoAssignRolesAndColors));
-				onlineVotingEnabled.set(Boolean(roomData.game.onlineVotingEnabled));
-				const user = get(currentUser);
-				if (user) {
-					isHost.set(roomData.game.hostId === user.id);
-				}
+				applyGameData(roomData.game);
 			}
 
 			if (roomData && roomData.players && Array.isArray(roomData.players)) {
@@ -154,6 +169,7 @@ export function useRoomLobby(roomName: string) {
 				throw new Error('無法獲取用戶信息');
 			}
 			const userData = await userResponse.json();
+			if (isDisposed) return;
 			currentUser.set(userData);
 
 			// Initialize socket connection first
@@ -174,18 +190,21 @@ export function useRoomLobby(roomName: string) {
 					// Fallback: do not block room loading if the socket is still connecting.
 					setTimeout(resolve, 1000);
 				});
+				if (isDisposed) return;
 			}
 
 			// Wait a bit for socket join to complete, then fetch room state
 			// The socket event will populate most data, but we fetch to ensure consistency
-			setTimeout(async () => {
+			initialFetchTimer = setTimeout(async () => {
+				initialFetchTimer = null;
 				const success = await fetchRoomState();
-				if (success) {
+				if (success && !isDisposed) {
 					// 啟動 polling 機制作為 socket 的備份
 					startPolling();
 				}
 			}, 500);
 		} catch (error) {
+			if (isDisposed) return;
 			console.error('初始化房間失敗:', error);
 			addNotification((m) => m.lobby.loadFailed, 'error');
 			await goto('/', { replaceState: true });
@@ -212,19 +231,13 @@ export function useRoomLobby(roomName: string) {
 		socket.on('connect', joinRoomSocket);
 
 		// Room update event
-		socket.on('room-update', (data: { game: GameData; players: Player[] }) => {
+		socket.on('room-update', (data: { game?: Partial<GameData>; players?: Player[] }) => {
 			if (data.players) {
 				players.set(data.players);
 			}
 
 			if (data.game) {
-				gameStatus.set(data.game.status);
-				autoAssignRolesAndColors.set(Boolean(data.game.autoAssignRolesAndColors));
-				onlineVotingEnabled.set(Boolean(data.game.onlineVotingEnabled));
-				const user = get(currentUser);
-				if (user) {
-					isHost.set(data.game.hostId === user.id);
-				}
+				applyGameData(data.game);
 			}
 		});
 
@@ -263,7 +276,7 @@ export function useRoomLobby(roomName: string) {
 			addNotification((m) => m.lobby.gameStarting, 'success');
 			// Navigate to game page
 			const targetPath = `/room/${encodeURIComponent(roomName)}/game`;
-			setTimeout(() => {
+			startNavigationTimer = setTimeout(() => {
 				void goto(targetPath, { replaceState: false });
 			}, 1000);
 		});
@@ -281,6 +294,7 @@ export function useRoomLobby(roomName: string) {
 
 				if (roomResponse.ok) {
 					const roomData = await roomResponse.json();
+					if (isDisposed) return;
 					if (roomData && roomData.game) {
 						gameStatus.set(roomData.game.status);
 					}
@@ -515,6 +529,9 @@ export function useRoomLobby(roomName: string) {
 
 	// Cleanup
 	function cleanup() {
+		isDisposed = true;
+		if (initialFetchTimer) clearTimeout(initialFetchTimer);
+		if (startNavigationTimer) clearTimeout(startNavigationTimer);
 		// 停止 polling
 		stopPolling();
 		// 清理監聽器
