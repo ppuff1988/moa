@@ -15,6 +15,27 @@ export interface UpdateEntry {
  */
 export const updates: readonly [UpdateEntry, ...UpdateEntry[]] = [
 	{
+		version: '1.6.1',
+		date: '2026-12-28',
+		items: {
+			'zh-TW': [
+				'修正重新連線或返回房間後，畫面沒有更新到最新狀態的問題',
+				'登入時 Email 不再區分大小寫',
+				'驗證信暫時無法寄出時會明確提示，先前收到的連結在期限內仍可使用'
+			],
+			'zh-CN': [
+				'修复重新连接或返回房间后，画面没有更新到最新状态的问题',
+				'登录时邮箱不再区分大小写',
+				'验证邮件暂时无法发送时会明确提示，之前收到的链接在有效期内仍可使用'
+			],
+			en: [
+				'Fixed the screen not catching up to the latest state after reconnecting or returning to a room',
+				'Email addresses are no longer case-sensitive when logging in',
+				'You are now told when a verification email cannot be sent, and links you already received keep working until they expire'
+			]
+		}
+	},
+	{
 		version: '1.5.0',
 		date: '2026-12-27',
 		items: {
