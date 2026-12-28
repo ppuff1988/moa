@@ -259,7 +259,7 @@ async function prepareReview({ github, context, core, sleep = wait }) {
 			pr.state !== 'open' ||
 			pr.draft ||
 			pr.head.repo?.full_name !== repository ||
-			!['dev', 'main'].includes(pr.base.ref)
+			pr.base.ref !== 'main'
 		) {
 			core.notice(`跳過 PR #${pr.number}：不適用 AI Review`);
 			continue;

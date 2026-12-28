@@ -83,8 +83,8 @@ MOA 是「古董局中局」非官方桌遊輔助網站，支援實體與線上�
 - 新 schema 同步更新 Drizzle 與 `migrations/`。新增下一個可用編號的 `NNNN_description.sql`；runner 按檔名排序並以完整檔名追蹤，保留已存在的 migration 名稱與內容。
 - 同步檢查 `init_database.sql`、`reset_games.sql` 與測試 fixtures 的外鍵清除順序，驗證舊庫升級及全新初始化。
 - 部署時 migration 可能與舊服務同時存在，維持向後相容並先套 schema。不要為驗證功能對一般開發或正式資料庫執行 reset、drop 或清空。
-- 使用者已指定的分支與命名優先。一般新功能依工作流程從 `dev` 建立 `feature/*`；沿用任務已有的 `feat/*`，不為命名另行改分支。
-- 功能 PR 通常指向 `dev`；hotfix 依工作流程處理。建立 PR 前檢查基底差異，不直接推送 `main` 或 `dev`。
+- 使用者已指定的分支與命名優先。一般工作從 `main` 建立 `feature/*` 或 `fix/*`；沿用任務已有的 `feat/*`，不為命名另行改分支。
+- PR 指向 `main`，條件符合後會自動合併；尚未完成或不能上線的修改使用 draft。建立 PR 前檢查基底差異，不直接推送 `main`。
 - Commit 與 PR 標題使用 Conventional Commits。依使用者授權範圍執行 commit、push、PR、合併或部署；一般實作不視為已要求發布。
 - Commit 只納入本次授權範圍的修改，保留其他未提交成果；不覆寫使用者改動、不任意 reset 或 force push，不例行略過 Git hooks。
-- 不手動調升版本來完成一般功能；版本、release 與部署沿用既有自動化流程。
+- 版本以 git tag 為準，不修改 `package.json` 的 `version`；版本、release 與部署沿用既有自動化流程。

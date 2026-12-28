@@ -13,7 +13,7 @@
 
 ## 🔄 CI 流程
 
-當 Pull Request 指向 `dev` 或 `main` 時，會自動執行以下檢查：
+當 Pull Request 指向 `main` 時，會自動執行以下檢查：
 
 ### 1. 程式碼檢查 (Lint)
 
@@ -40,24 +40,24 @@
 ### 5. 建置檢查
 
 - 確保應用程式可以成功建置
-- 驗證 Docker 映像可以正確建置
+
+### 6. 部署測試
+
+- 在獨立的 Docker 裡實際執行部署、失敗退回、資料搬移與主機設定
 
 ## 🚀 CD 流程
 
-當版本化 Release／Hotfix PR 合併到 `main` 後，會依序執行發布與部署：
-
-Release 與 Hotfix 共用版本配置鎖。建立 Release 前會確認 `dev` 已包含最新 `main`；ready Hotfix 會搶占進行中的 Release PR，先重新開啟並保留其 durable request，再移除舊 Release branch。Hotfix 完成並同步回 `dev` 後，原 Release request 會依新版本基線重新建立，避免緊急修復被失敗的 Release 卡住或兩個 PR 配置到相同版本。
+合併到 `main` 不會自動上線。手動執行 `Release` 時，會把 `main` 當下的內容發布成新版本，核准一次後部署。版本規則、失敗處理與退回方式見[工作流程的發布流程](WORKFLOWS.md#發布流程)。
 
 ### 部署步驟
 
 1. **建置 Docker 映像**
    - 建立 ARM64 映像（正式主機的架構）
    - 推送到 GHCR：`ghcr.io/ppuff1988/moa`
-   - App 標記為 `latest`、`vX.Y.Z` 和完整 commit SHA，Worker 使用 `worker` 開頭的對應標籤
+   - App 標記為 `latest` 與 `vX.Y.Z`，Worker 標記為 `worker` 與 `worker-vX.Y.Z`
 
 2. **部署到伺服器**
    - 確認映像不登入也能下載
-   - 驗證 tag、package 版本與 SHA 一致
    - 經 Cloudflare Tunnel 以 SSH 要求主機安裝指定版本
    - 主機備份資料庫、執行 migration、啟動新版
 
@@ -76,7 +76,7 @@ Release 與 Hotfix 共用版本配置鎖。建立 Release 前會確認 `dev` 已
 
 | 名稱                                                      | 級別         | 類型     | 用途                                                         |
 | --------------------------------------------------------- | ------------ | -------- | ------------------------------------------------------------ |
-| `PAT`                                                     | Repository   | Secret   | 自動建立分支／PR、標籤與觸發後續 workflow                    |
+| `PAT`                                                     | Repository   | Secret   | 建立版本標籤、開啟 PR 的自動合併                             |
 | `CLAUDE_CODE_OAUTH_TOKEN`                                 | Repository   | Secret   | AI Review                                                    |
 | `TELEGRAM_BOT_TOKEN`、`TELEGRAM_CHAT_ID`                  | Repository   | Secret   | 測試失敗與部署通知                                           |
 | `TEST_DB_*`、`TEST_JWT_SECRET`                            | Repository   | Secret   | 選填。CI 的暫時資料庫，未設定時用預設值                      |

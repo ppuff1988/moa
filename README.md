@@ -211,7 +211,7 @@ docker-compose down
 
 ### 持續整合（CI）
 
-當 Pull Request 指向 `dev` 或 `main` 時，會自動執行：
+當 Pull Request 指向 `main` 時，會自動執行：
 
 - ✅ **程式碼檢查**：ESLint + Prettier + TypeScript 類型檢查
 - ✅ **API 測試**：完整的後端 API 測試
@@ -220,33 +220,31 @@ docker-compose down
 
 ### 持續部署（CD）
 
-當版本化 `release/v*` 或 `hotfix/*` PR 合併到 `main` 後，會依序觸發發布與部署：
+合併到 `main` 不會自動上線。手動執行 `Release` 時，會把 `main` 當下的內容發布成新版本：
 
-- 🚀 **固定版本部署**：部署 Git tag、commit SHA 與 Docker image 完全一致的版本
+- 🚀 **固定版本部署**：每個版本號只建置一次，不會重複使用
 - 🛟 **備份與退回**：部署前備份資料庫，新版沒有通過健康檢查時退回前一版
 - 💬 **Telegram 通知**：即時通知發布與部署結果
-
-repository owner 從 `main` 手動執行 `Prepare Release` 時，選擇的版本增量會先保存成綁定原始 workflow run 的 `release-request` Issue，再由單一版本協調器依序處理。Release PR 與完成標記會綁定精確 commit SHA；即使 GitHub Actions 取代同 concurrency group 的 pending run，發布請求仍可安全地從 repository state 恢復。
 
 ### 工作流程
 
 ```
-Versioned PR merged to main
+手動執行 Release
     ↓
-📦 CI Release: 建置不可變 Docker 映像與 tag
+🏷️ 決定版本並建立標籤
     ↓
-✅ 映像與 tag 驗證完成
+📦 建置映像
     ↓
-🚀 CD: 自動部署到生產環境
+👤 核准部署
     ↓
-🏥 健康檢查
+🚀 備份、更新、健康檢查（失敗時退回前一版）
     ↓
-✅ 部署完成
+✅ 建立 GitHub Release
 ```
 
 ### 手動部署
 
-除了自動部署，也可以在 GitHub Actions 的 `CD` 頁面從 `main` 手動選擇已發布版本部署。
+要改裝先前的版本，在 GitHub Actions 的 `CD` 頁面從 `main` 手動執行並填版本號。
 
 詳細設定請參考：📖 **[CI/CD 設定指南](docs/CI-CD.md)**
 

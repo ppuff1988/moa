@@ -10,27 +10,11 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 function readWorkflow(name: string): string {
 	const path = resolve(process.cwd(), '.github/workflows', name);
 	return existsSync(path) ? readFileSync(path, 'utf8') : '';
-}
-
-function readGithubScript(name: string, stepId: string): string {
-	const lines = readWorkflow(name).split('\n');
-	const idIndex = lines.findIndex((line) => line.trim() === `id: ${stepId}`);
-	const scriptIndex = lines.findIndex(
-		(line, index) => index > idIndex && line.trim() === 'script: |'
-	);
-	if (idIndex < 0 || scriptIndex < 0) return '';
-
-	const script: string[] = [];
-	for (const line of lines.slice(scriptIndex + 1)) {
-		if (line && !line.startsWith('            ')) break;
-		script.push(line.startsWith('            ') ? line.slice(12) : '');
-	}
-	return script.join('\n');
 }
 
 function runDevcontainerCheck(nodeVersion: string, engineRange: string): string {
@@ -103,342 +87,132 @@ describe('devcontainer Node.js engine validation', () => {
 	});
 });
 
+/** 在暫存的 git repository 執行 next-version.sh；第一個 commit 會標上 tag。 */
+function nextVersion(bump: string, commits: string[], tags = ['v1.7.0']) {
+	const cwd = mkdtempSync(join(tmpdir(), 'moa-next-version-'));
+	const run = (command: string, args: string[]) => {
+		const result = spawnSync(command, args, {
+			cwd,
+			encoding: 'utf8',
+			env: {
+				PATH: process.env.PATH,
+				HOME: cwd,
+				GIT_CONFIG_NOSYSTEM: '1',
+				GIT_AUTHOR_NAME: 'test',
+				GIT_AUTHOR_EMAIL: 'test@example.com',
+				GIT_COMMITTER_NAME: 'test',
+				GIT_COMMITTER_EMAIL: 'test@example.com'
+			}
+		});
+		if (result.error) throw result.error;
+		return result;
+	};
+	const git = (...args: string[]) => {
+		const result = run('git', args);
+		expect(result.status, result.stderr).toBe(0);
+	};
+
+	try {
+		git('init', '-q');
+		git('commit', '-q', '--allow-empty', '-m', 'feat!: released already');
+		for (const tag of tags) git('tag', tag);
+		for (const message of commits) git('commit', '-q', '--allow-empty', '-m', message);
+		const { status, stdout, stderr } = run('bash', [
+			resolve(process.cwd(), '.github/scripts/next-version.sh'),
+			bump
+		]);
+		return { status, version: stdout.trim(), stderr };
+	} finally {
+		rmSync(cwd, { recursive: true, force: true });
+	}
+}
+
+describe('next release version', () => {
+	it.each([
+		['auto', ['fix: a', 'docs: feat: not a feature'], '1.7.1'],
+		['auto', ['fix: a', 'feat(room): b', 'chore: c'], '1.8.0'],
+		['auto', ['feat: a', 'fix(api)!: b'], '2.0.0'],
+		['auto', ['fix: a\n\nBREAKING CHANGE: b'], '2.0.0'],
+		['auto', ['fix: a\n\nfeat: mentioned in the body'], '1.7.1'],
+		['patch', ['feat: a'], '1.7.1'],
+		['minor', ['fix: a'], '1.8.0'],
+		['major', ['fix: a'], '2.0.0']
+	])('%s with %j becomes %s', (bump, commits, expected) => {
+		expect(nextVersion(bump, commits)).toMatchObject({ status: 0, version: expected });
+	});
+
+	it('continues from the highest release tag and ignores other tags', () => {
+		const tags = ['v1.9.0', 'v1.10.0', 'v2.0.0-rc.1', 'nightly'];
+		expect(nextVersion('patch', ['fix: a'], tags).version).toBe('1.10.1');
+	});
+
+	it('refuses to release when nothing changed or the input is invalid', () => {
+		for (const result of [
+			nextVersion('minor', []),
+			nextVersion('patch', ['fix: a'], []),
+			nextVersion('1.8.0', ['fix: a'])
+		]) {
+			expect(result.status).not.toBe(0);
+			expect(result.version).toBe('');
+			expect(result.stderr).toContain('::error::');
+		}
+	});
+});
+
 describe('release workflow contracts', () => {
 	it('does not execute notification actions from mutable branches', () => {
-		const workflows = [
-			'ci-test.yml',
-			'ci-release.yml',
-			'cd.yml',
-			'auto-merge-dev.yml',
-			'auto-merge-hotfix.yml',
-			'sync-main-to-dev.yml'
-		].map(readWorkflow);
-
-		for (const workflow of workflows) {
-			expect(workflow).not.toMatch(/appleboy\/telegram-action@(master|main|latest)/);
+		for (const workflow of ['ci-test.yml', 'release.yml', 'cd.yml'].map(readWorkflow)) {
+			expect(workflow).toContain('appleboy/telegram-action@');
+			expect(workflow).not.toMatch(/appleboy\/telegram-action@(?![0-9a-f]{40}\b)/);
 		}
 	});
 
-	it('persists manual release requests before dispatching the version coordinator', () => {
-		const workflow = readWorkflow('prepare-release.yml');
-		const autoVersion = readWorkflow('auto-version.yml');
-		const autoMerge = readWorkflow('auto-merge-release.yml');
+	it('lets GitHub merge owner pull requests only after the required checks', () => {
+		const workflow = readWorkflow('auto-merge.yml');
 
-		expect(workflow).toContain('name: Prepare Release');
-		expect(workflow).toContain('workflow_dispatch:');
-		expect(workflow).toContain('moa-release-request');
-		expect(workflow).toContain("labels: ['release-request']");
-		expect(workflow).toContain("workflow_id: 'auto-version.yml'");
-		expect(workflow).toContain("ref: 'main'");
-		expect(workflow).toContain("context.ref !== 'refs/heads/main'");
-		expect(workflow).toContain('context.actor !== context.repo.owner');
-		expect(workflow).not.toContain('group: version-preparation');
-		expect(workflow).not.toContain('enablePullRequestAutoMerge');
-		expect(workflow).not.toContain('git push origin main');
-		expect(workflow).not.toContain('git push origin dev');
-
-		expect(autoVersion).toContain('group: version-preparation');
-		expect(autoVersion).toContain('issues:');
-		expect(autoVersion).toContain("labels: 'release-request'");
-		expect(autoVersion).toContain('moa-release-request');
-		expect(autoVersion).toContain("branch: 'dev'");
-		expect(autoVersion).toContain('release/v${NEW_VERSION}');
-		expect(autoVersion).toContain("base: 'main'");
-		expect(autoVersion).toContain('git merge-base --is-ancestor origin/main HEAD');
-		expect(autoVersion).toContain('head -n 1 || true');
-		expect(autoVersion).toContain('npm version "$BUMP_TYPE" --no-git-tag-version --ignore-scripts');
-		expect(autoVersion).toContain("state: 'closed'");
-		expect(autoVersion).toContain('recentClosedPulls');
-		expect(autoVersion).toContain('github.rest.actions.getWorkflowRun');
-		expect(autoVersion).toContain("run.path === '.github/workflows/prepare-release.yml'");
-		expect(autoVersion).toContain("issue.author_association !== 'OWNER'");
-		expect(autoVersion).toContain("pull.author_association === 'OWNER'");
-		expect(autoVersion).toContain('await authenticateReleaseRequest(issue)');
-		expect(autoVersion.match(/authenticateReleaseRequest\(issue\)/g)).toHaveLength(5);
-		expect(autoVersion).toContain('expectedCompletion');
-		expect(autoVersion).toContain('expectedPreparation');
-		expect(autoVersion).toContain('release_sha=');
-		expect(autoVersion).toContain('RELEASE_SHA: ${{ steps.push_release.outputs.release_sha }}');
-		expect(autoVersion).toContain('pr.head.sha !== process.env.RELEASE_SHA');
-		expect(autoVersion).toContain('github.rest.issues.createComment');
-		expect(autoVersion).toContain('Release request #${requestNumber} 已由 PR');
-		expect(autoVersion).toContain('git diff --quiet "origin/${RELEASE_BRANCH}" -- .');
-		expect(autoVersion).toContain("pr.author_association !== 'OWNER'");
-		expect(autoMerge).toContain("startsWith(github.event.workflow_run.head_branch, 'release/v')");
-		expect(autoMerge).toContain("pr.author_association !== 'OWNER'");
-		expect(autoMerge).toContain('github.rest.actions.getWorkflowRun');
-		expect(autoMerge).toContain("run.path === '.github/workflows/prepare-release.yml'");
-		expect(autoMerge).toContain('expectedPreparation');
-		expect(autoMerge).toContain('pr.head.sha');
-		expect(autoMerge).toContain('compareVersions(headVersion, baseVersion) <= 0');
-		expect(autoMerge).toContain("mergeMethod: 'MERGE'");
+		expect(workflow).toContain('--auto --squash');
+		expect(workflow).toContain('head.repo.full_name == github.repository');
+		expect(workflow).toContain('user.login == github.repository_owner');
+		expect(workflow).toContain('!github.event.pull_request.draft');
+		// 這個 workflow 持有 PAT，不可取得或執行 PR 的程式碼
+		expect(workflow).not.toContain('uses:');
 	});
 
-	it('serializes hotfixes by repository state and advances the queue after main changes', () => {
-		const workflow = readWorkflow('auto-version.yml');
+	it('releases only on request, from main, with one approval right before deployment', () => {
+		const release = readWorkflow('release.yml');
+		const deploy = readWorkflow('cd.yml');
 
-		expect(workflow).toContain('pull_request_target:');
-		expect(workflow).not.toMatch(/^ {2}pull_request:$/m);
-		expect(workflow).toContain("github.event.pull_request.author_association == 'OWNER'");
-		expect(workflow).toContain('github.event.pull_request.user.login == github.repository_owner');
-		expect(workflow).toContain('types: [opened, reopened, synchronize, ready_for_review, closed]');
-		expect(workflow).toContain('push:');
-		expect(workflow).toContain('branches: [main, dev]');
-		expect(workflow).toContain('group: version-preparation');
-		expect(workflow).toContain('github.paginate(github.rest.pulls.list');
-		expect(workflow).toContain("pull.head.ref.startsWith('release/v')");
-		expect(workflow.match(/const trustedHotfixPull = \(pull\) =>/g)).toHaveLength(2);
-		expect(workflow.match(/filter\(\(pull\) => trustedHotfixPull\(pull\)\)/g)).toHaveLength(2);
-		expect(workflow).toContain('等待 Release PR');
-		expect(workflow).toContain("startsWith(github.event.pull_request.head.ref, 'release/v')");
-		expect(workflow).toContain('const selectedPr = hotfixPulls[0];');
-		expect(workflow.match(/!pull\.draft/g)).toHaveLength(2);
-		expect(workflow).not.toContain('if (selectedPr.draft)');
-		expect(workflow.indexOf('const selectedPr = hotfixPulls[0];')).toBeLessThan(
-			workflow.indexOf('等待 Release PR')
+		expect(release.slice(release.indexOf('on:'), release.indexOf('concurrency:'))).toMatch(
+			/^on:\n {2}workflow_dispatch:\n(?! {2}\w)/
 		);
-		expect(workflow).toContain("state: 'open'");
-		expect(workflow).toContain('github.rest.git.getRef');
-		expect(workflow).toContain('releaseRef.object.sha !== pull.head.sha');
-		expect(workflow).toContain('github.rest.git.deleteRef');
-		expect(workflow).toContain('搶占 Release PR');
-		expect(workflow).toContain('preemptedPullNumbers');
-		expect(workflow).toContain('activeReleasePulls');
-		expect(workflow).toContain('完成先前中斷的 Release PR');
-		expect(workflow).toContain("core.setOutput('kind', 'release')");
-		expect(workflow).toContain("core.setOutput('kind', 'hotfix')");
-		expect(workflow).toContain('目前工作已不是版本佇列首項');
-		expect(workflow.indexOf('uses: actions/setup-node@v6')).toBeLessThan(
-			workflow.indexOf('uses: actions/checkout@v6')
-		);
-		expect(
-			workflow.match(
-				/if: steps\.queue\.outputs\.has_work == 'true' && steps\.queue\.outputs\.kind == 'release'/g
-			)
-		).toHaveLength(4);
-		expect(workflow).toContain('working-directory: ${{ runner.temp }}');
-		expect(workflow).toContain('--ignore-scripts --registry=https://registry.npmjs.org');
-		expect(workflow).not.toContain('cache: npm');
-		expect(workflow).not.toContain('git merge --no-edit origin/main');
-		expect(workflow).toContain('github.rest.repos.merge');
-		expect(workflow).toContain("core.setOutput('main_sha', mainBranch.commit.sha)");
-		expect(workflow).toContain('github.rest.repos.compareCommitsWithBasehead');
-		expect(workflow).toContain('mainBranch.commit.sha !== selectedMainSha');
-		expect(workflow).not.toContain('reservedVersions');
-		expect(workflow).not.toContain(
-			'npm version "$EXPECTED_VERSION" --no-git-tag-version --ignore-scripts'
-		);
-		expect(workflow).not.toContain('git push origin "HEAD:${HEAD_BRANCH}"');
-		expect(workflow).toContain('github.rest.git.createBlob');
-		expect(workflow).toContain('github.rest.git.createTree');
-		expect(workflow).toContain('github.rest.git.createCommit');
-		expect(workflow).toContain('github.rest.git.updateRef');
-		expect(workflow).toContain('force: false');
-		expect(workflow).not.toContain('git push origin main');
-		expect(workflow).not.toContain('git push origin dev');
+		expect(release).toContain("github.ref != 'refs/heads/main'");
+		expect(release).not.toContain('environment:');
+		expect(deploy.match(/environment: production/g)).toHaveLength(1);
 	});
 
-	it('merges main back into dev without squashing its ancestry', () => {
-		const workflow = readWorkflow('sync-main-to-dev.yml');
-		const autoMerge = readWorkflow('auto-merge-dev.yml');
+	it('reserves the version before building and publishes the release after deployment', () => {
+		const release = readWorkflow('release.yml');
 
-		expect(workflow).toContain('pull_request:');
-		expect(workflow).toContain('types: [closed]');
-		expect(workflow).toContain('github.event.pull_request.merged == true');
-		expect(workflow).toContain("head: 'main'");
-		expect(workflow).toContain("base: 'dev'");
-		expect(workflow).not.toContain('enablePullRequestAutoMerge');
-		expect(autoMerge).toContain("github.event.workflow_run.event == 'pull_request'");
-		expect(autoMerge).toContain("sourceBranch === 'main' ? 'merge' : 'squash'");
-		expect(autoMerge).toContain('等待 AI Review');
-	});
-
-	it.each([
-		['手動執行', 'workflow_dispatch', { action: undefined }],
-		['PR 合併', 'pull_request', { action: 'closed' }]
-	])('sends a sync notification Telegram can parse：%s', async (_name, eventName, payload) => {
-		const script = readGithubScript('sync-main-to-dev.yml', 'compose');
-		const github = {
-			rest: {
-				repos: {
-					getContent: vi.fn(async () => ({
-						data: {
-							content: Buffer.from(JSON.stringify({ version: '1.4.2' })).toString('base64')
-						}
-					}))
-				},
-				pulls: {
-					list: vi.fn(async () => ({
-						data: [{ html_url: 'https://github.com/ppuff1988/moa/pull/166' }]
-					}))
-				}
-			}
-		};
-		const core = { setOutput: vi.fn() };
-		const context = { repo: { owner: 'ppuff1988', repo: 'moa_app' }, eventName, payload };
-		const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-
-		await new AsyncFunction('github', 'context', 'core', 'Buffer', 'process', script)(
-			github,
-			context,
-			core,
-			Buffer,
-			{ env: { RESULT: 'success' } }
-		);
-
-		const text = core.setOutput.mock.calls.find(([name]) => name === 'text')?.[1] as string;
-		// Telegram 會把反引號以外的底線視為斜體開頭；不成對就拒收整則訊息。
-		expect(text).toContain(`\`${payload.action ?? eventName}\``);
-		expect(text.replace(/`[^`]*`/g, '')).not.toContain('_');
-	});
-
-	it('reconciles every merged version and marks completion only after deployment', () => {
-		const workflow = readWorkflow('ci-release.yml');
-		const buildDockerJob = workflow.slice(
-			workflow.indexOf('\n  build-docker:'),
-			workflow.indexOf('\n  prepare-tag:')
-		);
-		const createReleaseJob = workflow.slice(
-			workflow.indexOf('\n  create-release:'),
-			workflow.indexOf('\n  notify:')
-		);
-
-		expect(workflow).toContain('pull_request:');
-		expect(workflow).toContain('types: [closed]');
-		expect(workflow).toContain('schedule:');
-		expect(workflow).toContain("cron: '17 19 * * *'");
-		expect(workflow).not.toContain("cron: '*/30 * * * *'");
-		expect(workflow).toContain("pull.head.ref.startsWith('release/v')");
-		expect(workflow).toContain("pull.head.ref.startsWith('hotfix/')");
-		expect(workflow).toContain('name: 選取最舊的未發布版本');
-		expect(workflow).toContain('github.paginate(github.rest.pulls.list');
-		expect(workflow).toContain('pull.merge_commit_sha');
-		expect(workflow).toContain('github.rest.repos.getReleaseByTag');
-		expect(workflow).toContain('github.rest.repos.listReleases');
-		expect(workflow).toContain('latestPublishedVersion');
-		expect(workflow).toContain('compareVersions(version, latestPublishedVersion) <= 0');
-		expect(workflow).toContain('const pendingReleases = [];');
-		expect(workflow).toContain('pendingReleases.push({ pull, version });');
-		expect(workflow).toContain('pendingReleases.findLastIndex');
-		expect(workflow).toContain('github.rest.repos.compareCommitsWithBasehead');
-		expect(workflow).toContain("!['ahead', 'identical'].includes(comparison.status)");
-		expect(workflow).toContain('const selectedRelease = pendingReleases[selectedIndex];');
-		expect(workflow).toContain('async function resolveTagCommit(version)');
-		expect(workflow).toContain('既有 tag v${version}');
-		expect(workflow).toContain('ref: ${{ needs.select-release.outputs.release_sha }}');
-		expect(
-			workflow.match(/ref: \$\{\{ needs\.select-release\.outputs\.release_sha \}\}/g)
-		).toHaveLength(2);
-		expect(workflow).toContain("workflow_id: 'ci-release.yml'");
-		expect(workflow).toContain('uses: ./.github/workflows/cd.yml');
-		expect(workflow).toContain("needs.deploy-production.result == 'success'");
-		expect(workflow).toContain('tagCommit !== releaseSha');
-		expect(workflow).toContain('generate_release_notes: true');
-		expect(buildDockerJob).toContain('    environment: production');
-		expect((buildDockerJob.match(/^\s+pull: true$/gm) ?? []).length).toBe(2);
-		expect(createReleaseJob).toContain('    environment: production');
-		expect(workflow).not.toContain(
-			"github.rest.actions.createWorkflowDispatch({\n                owner: context.repo.owner,\n                repo: context.repo.repo,\n                workflow_id: 'cd.yml'"
-		);
-		expect(workflow).not.toContain('ref: main');
-		expect(workflow).not.toContain("workflows: ['Auto Version Bump']");
-	});
-
-	it('lets a later descendant hotfix supersede a failed release', async () => {
-		const selector = readGithubScript('ci-release.yml', 'release');
-		const pullsList = vi.fn();
-		const releasesList = vi.fn();
-		const mergedPulls = [
-			{
-				number: 120,
-				merged_at: '2026-08-30T10:00:00Z',
-				merge_commit_sha: 'release-sha',
-				head: { ref: 'release/v1.2.0', repo: { full_name: 'ppuff1988/moa' } }
-			},
-			{
-				number: 121,
-				merged_at: '2026-08-30T11:00:00Z',
-				merge_commit_sha: 'hotfix-sha',
-				head: { ref: 'hotfix/production', repo: { full_name: 'ppuff1988/moa' } }
-			}
-		];
-		const versionBySha = new Map([
-			['release-sha', '1.2.0'],
-			['hotfix-sha', '1.2.1']
-		]);
-		const github = {
-			paginate: vi.fn(async (endpoint: unknown) => (endpoint === pullsList ? mergedPulls : [])),
-			rest: {
-				pulls: { list: pullsList },
-				repos: {
-					listReleases: releasesList,
-					getContent: vi.fn(async ({ ref }: { ref: string }) => ({
-						data: {
-							content: Buffer.from(JSON.stringify({ version: versionBySha.get(ref) })).toString(
-								'base64'
-							)
-						}
-					})),
-					compareCommitsWithBasehead: vi.fn(async () => ({ data: { status: 'ahead' } }))
-				},
-				git: {
-					getRef: vi.fn(async () => {
-						throw Object.assign(new Error('not found'), { status: 404 });
-					}),
-					getTag: vi.fn()
-				}
-			}
-		};
-		const core = {
-			info: vi.fn(),
-			notice: vi.fn(),
-			warning: vi.fn(),
-			setOutput: vi.fn()
-		};
-		const context = {
-			eventName: 'schedule',
-			ref: 'refs/heads/main',
-			repo: { owner: 'ppuff1988', repo: 'moa' },
-			payload: { repository: { full_name: 'ppuff1988/moa' } }
-		};
-		const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-
-		await new AsyncFunction('github', 'context', 'core', 'Buffer', selector)(
-			github,
-			context,
-			core,
-			Buffer
-		);
-
-		expect(github.rest.repos.compareCommitsWithBasehead).toHaveBeenCalledWith(
-			expect.objectContaining({ basehead: 'release-sha...hotfix-sha' })
-		);
-		expect(core.setOutput).toHaveBeenCalledWith('has_release', 'true');
-		expect(core.setOutput).toHaveBeenCalledWith('release_sha', 'hotfix-sha');
-		expect(core.setOutput).toHaveBeenCalledWith('version', '1.2.1');
-
-		github.rest.repos.compareCommitsWithBasehead.mockResolvedValueOnce({
-			data: { status: 'diverged' }
-		});
-		await expect(
-			new AsyncFunction('github', 'context', 'core', 'Buffer', selector)(
-				github,
-				context,
-				core,
-				Buffer
-			)
-		).rejects.toThrow('無法安全 supersede');
+		expect(release).toContain('git push origin "v$version"');
+		expect(release).toMatch(/ {2}build:[\s\S]*?needs: version\n/);
+		expect(release).toMatch(/ {2}deploy:[\s\S]*?needs: \[version, build\]\n/);
+		expect(release).toMatch(/ {2}publish:[\s\S]*?needs: \[version, deploy\]\n/);
+		expect(release).toContain('--verify-tag');
 	});
 
 	it('deploys the images the release build publishes, after checking the host can pull them', () => {
-		const release = readWorkflow('ci-release.yml');
+		const release = readWorkflow('release.yml');
 		const deploy = readWorkflow('cd.yml');
 		const image = /^ {2}IMAGE: (\S+)$/m;
 
 		expect(release.match(image)?.[1]).toBe('ghcr.io/ppuff1988/moa');
 		expect(deploy.match(image)?.[1]).toBe(release.match(image)?.[1]);
+		expect(release).toContain(
+			'${{ env.IMAGE }}:${{ matrix.prefix }}v${{ needs.version.outputs.version }}'
+		);
+		expect(release).toContain("target: app, prefix: ''");
+		expect(release).toContain('target: worker, prefix: worker-');
 		for (const prefix of ['v', 'worker-v']) {
-			expect(release).toContain(`\${{ env.IMAGE }}:${prefix}\${{ steps.version.outputs.version }}`);
 			expect(deploy).toContain(`"${prefix}\${DEPLOY_VERSION}"`);
 		}
 		expect(release).toContain('registry: ghcr.io');
@@ -448,25 +222,18 @@ describe('release workflow contracts', () => {
 		expect(pullCheck).toBeGreaterThan(-1);
 		expect(pullCheck).toBeLessThan(deploy.indexOf('DEPLOY_SSH_KEY'));
 	});
-
-	it('deploys one immutable published version without duplicate event triggers', () => {
+	it('only asks the host to install a validated version', () => {
 		const workflow = readWorkflow('cd.yml');
 
 		expect(workflow).toContain('workflow_call:');
 		expect(workflow).toContain('workflow_dispatch:');
-		expect(workflow).not.toContain('workflow_run:');
-		expect(workflow).not.toMatch(/^ {2}release:$/m);
 		expect(workflow).toContain('cancel-in-progress: false');
-		expect(workflow).toContain("github.ref != 'refs/heads/main'");
-		expect(workflow).toContain('git rev-list -n 1 "v${VERSION}"');
-		expect(workflow).toContain('EXPECTED_SHA');
-		expect(workflow).toContain('DEPLOY_SHA');
+		expect(workflow).toContain('"$GITHUB_REF" != refs/heads/main');
+		expect(workflow).toContain('^[0-9]+\\.[0-9]+\\.[0-9]+$');
 		expect(workflow).toContain('DEPLOY_SSH_KNOWN_HOSTS');
 		expect(workflow).toContain('StrictHostKeyChecking=yes');
-		expect(workflow).toContain('660b348d473bba81997445b534e7eaefaf4c4e16331866922326c338a7013dd9');
+		expect(workflow).toContain('sha256sum --check --strict');
 		expect(workflow).not.toContain('releases/latest/download');
-		expect(workflow).not.toContain('appleboy/telegram-action@master');
-		expect(workflow).not.toContain('git pull origin main');
 		// 正式站的密鑰只在主機上，GitHub 只要求主機安裝指定版本
 		expect(workflow).toContain('"$DEPLOY_USER@$DEPLOY_HOST" "$DEPLOY_VERSION"');
 		expect(workflow).not.toMatch(/DATABASE_URL|JWT_SECRET|POSTGRES_|GOOGLE_|SMTP_/);
@@ -490,366 +257,11 @@ describe('release workflow contracts', () => {
 			expect(gracePeriod, compose).toBeGreaterThan(queueTimeout);
 		}
 	});
-
-	it('waits for the hotfix version bump and uses native merge auto-merge', () => {
-		const workflow = readWorkflow('auto-merge-hotfix.yml');
-
-		expect(workflow).toContain(
-			'group: auto-merge-hotfix-${{ github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.id }}-${{ github.event.workflow_run.head_sha }}'
-		);
-		expect(workflow.match(/await getHotfixQueue\(\)/g)).toHaveLength(2);
-		expect(workflow).toContain('cancel-in-progress: true');
-		expect(workflow).toContain('headVersion === baseVersion');
-		expect(workflow).toContain('const queueHead = hotfixPulls[0];');
-		expect(workflow).toContain('queueHead.number !== pr.number');
-		expect(workflow.match(/pull\.author_association === 'OWNER'/g)).toHaveLength(1);
-		expect(workflow.match(/pull\.user\?\.login === context\.repo\.owner/g)).toHaveLength(1);
-		expect(workflow).toContain("pr.author_association !== 'OWNER'");
-		expect(workflow).toContain('pr.user?.login !== context.repo.owner');
-		expect(workflow).toContain('enablePullRequestAutoMerge');
-		expect(workflow).toContain("mergeMethod: 'MERGE'");
-		expect(workflow).not.toContain("merge_method: 'squash'");
-	});
-
-	describe.each([
-		{ kind: 'release', headRef: 'release/v1.5.0', headVersion: '1.5.0' },
-		{ kind: 'hotfix', headRef: 'hotfix/example', headVersion: '1.4.3' }
-	])('merges a reviewed $kind pull request', ({ kind, headRef, headVersion }) => {
-		const headSha = 'a'.repeat(40);
-		const owner = 'ppuff1988';
-		const pull = {
-			number: 7,
-			node_id: 'PR_node',
-			html_url: 'https://github.com/ppuff1988/moa/pull/7',
-			body: '- Request: #5\n',
-			state: 'open',
-			draft: false,
-			mergeable_state: 'clean',
-			author_association: 'OWNER',
-			user: { login: owner },
-			head: { sha: headSha, ref: headRef, repo: { full_name: 'ppuff1988/moa' } },
-			base: { sha: 'base-sha', ref: 'main' }
-		};
-
-		async function run(enableAutoMerge: () => Promise<unknown>) {
-			const merge = vi.fn();
-			const graphql = vi.fn(enableAutoMerge);
-			const github = {
-				graphql,
-				paginate: vi.fn(async (list: () => unknown) => list()),
-				rest: {
-					pulls: { get: vi.fn(async () => ({ data: pull })), list: () => [pull], merge },
-					issues: {
-						get: vi.fn(async () => ({
-							data: {
-								state: 'closed',
-								labels: ['release-request'],
-								author_association: 'OWNER',
-								user: { login: owner },
-								body: '<!-- moa-release-request bump=auto run_id=9 -->'
-							}
-						})),
-						listComments: () => [
-							{
-								author_association: 'OWNER',
-								body: `Release commit \`${headSha}\` 已準備\nRelease PR #7 已建立：${pull.html_url}（commit \`${headSha}\`）`
-							}
-						]
-					},
-					actions: {
-						getWorkflowRun: vi.fn(async () => ({
-							data: {
-								path: '.github/workflows/prepare-release.yml',
-								event: 'workflow_dispatch',
-								head_branch: 'main',
-								actor: { login: owner }
-							}
-						}))
-					},
-					repos: {
-						getContent: vi.fn(async ({ ref }: { ref: string }) => ({
-							data: {
-								content: Buffer.from(
-									JSON.stringify({ version: ref === headSha ? headVersion : '1.4.2' })
-								).toString('base64')
-							}
-						})),
-						listCommitStatusesForRef: vi.fn(async () => ({
-							data: [
-								{
-									context: 'ai-review',
-									state: 'success',
-									created_at: '2026-12-25T00:15:00Z',
-									creator: { login: 'github-actions[bot]' }
-								}
-							]
-						}))
-					}
-				}
-			};
-			const context = {
-				repo: { owner, repo: 'moa' },
-				payload: {
-					repository: { full_name: 'ppuff1988/moa' },
-					workflow_run: {
-						head_sha: headSha,
-						updated_at: '2026-12-25T00:10:00Z',
-						pull_requests: [{ number: 7, base: { sha: 'base-sha', ref: 'main' } }]
-					}
-				}
-			};
-			const core = { info: vi.fn(), notice: vi.fn(), warning: vi.fn() };
-			const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-			const result: Promise<void> = new AsyncFunction(
-				'github',
-				'context',
-				'core',
-				'Buffer',
-				readGithubScript(`auto-merge-${kind}.yml`, 'merge')
-			)(github, context, core, Buffer);
-			await result.catch(() => {});
-			return { result, merge, graphql };
-		}
-
-		it('enables auto-merge while requirements are still pending', async () => {
-			const { result, merge, graphql } = await run(async () => ({}));
-
-			await result;
-			expect(graphql).toHaveBeenCalledWith(expect.stringContaining('enablePullRequestAutoMerge'), {
-				pullRequestId: 'PR_node',
-				mergeMethod: 'MERGE'
-			});
-			expect(merge).not.toHaveBeenCalled();
-		});
-
-		it('merges the reviewed commit directly when the pull request is already clean', async () => {
-			const { result, merge } = await run(async () => {
-				throw new Error(
-					'Request failed due to following response errors:\n - Pull request Pull request is in clean status'
-				);
-			});
-
-			await result;
-			expect(merge).toHaveBeenCalledExactlyOnceWith({
-				owner,
-				repo: 'moa',
-				pull_number: 7,
-				sha: headSha,
-				merge_method: 'merge'
-			});
-		});
-
-		it('does not merge when auto-merge fails for any other reason', async () => {
-			const { result, merge } = await run(async () => {
-				throw new Error('Pull request Pull request is in unstable status');
-			});
-
-			await expect(result).rejects.toThrow('unstable status');
-			expect(merge).not.toHaveBeenCalled();
-		});
-	});
-
-	it('only auto-merges generated same-repository release requests', () => {
-		const workflow = readWorkflow('auto-merge-release.yml');
-
-		expect(workflow).toContain('pr.head.repo?.full_name !== context.payload.repository.full_name');
-		expect(workflow).toContain('validateReleaseRequest(pr)');
-		expect(workflow).toContain('release-request');
-		expect(workflow).toContain('moa-release-request');
-		expect(workflow).toContain('Release PR #${pr.number} 已建立');
-		expect(workflow).toContain("comment.author_association === 'OWNER'");
-	});
-
-	it('uses the automation PAT when bot changes must trigger another workflow', () => {
-		const prepareRelease = readWorkflow('prepare-release.yml');
-		const autoVersion = readWorkflow('auto-version.yml');
-		const autoMergeDev = readWorkflow('auto-merge-dev.yml');
-		const autoMergeRelease = readWorkflow('auto-merge-release.yml');
-		const autoMergeHotfix = readWorkflow('auto-merge-hotfix.yml');
-		const syncMainToDev = readWorkflow('sync-main-to-dev.yml');
-
-		expect(prepareRelease).toContain('github-token: ${{ secrets.PAT }}');
-		expect(prepareRelease).toContain('github.rest.actions.createWorkflowDispatch');
-		expect(autoVersion).toContain('token: ${{ secrets.PAT }}');
-		expect(autoMergeDev).toContain('github-token: ${{ secrets.PAT }}');
-		expect(autoMergeRelease).toContain('github-token: ${{ secrets.PAT }}');
-		expect(autoMergeHotfix).toContain('github-token: ${{ secrets.PAT }}');
-		expect(syncMainToDev).toContain('github-token: ${{ secrets.PAT }}');
-	});
-
-	it.each(['auto-merge-dev.yml', 'auto-merge-release.yml', 'auto-merge-hotfix.yml'])(
-		'binds CI and a passing AI review to the current head in %s',
-		(workflowName) => {
-			const workflow = readWorkflow(workflowName);
-
-			expect(workflow).toContain('pr.head.sha !== context.payload.workflow_run.head_sha');
-			expect(workflow).toContain('pr.base.sha !== associatedPR.base.sha');
-			expect(workflow).toContain('pr.base.ref !== associatedPR.base.ref');
-			expect(workflow).toContain('const reviewedBaseSha = pr.base.sha');
-			expect(workflow).toContain('const reviewedBaseRef = pr.base.ref');
-			expect(workflow).toContain('pr.base.sha !== reviewedBaseSha');
-			expect(workflow).toContain('pr.base.ref !== reviewedBaseRef');
-			expect(workflow).toContain("pr.state !== 'open' || pr.draft");
-			expect(workflow).toContain(
-				'${{ github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.id }}-${{ github.event.workflow_run.head_sha }}'
-			);
-			expect(workflow).toContain('await waitForAiReview(pr)');
-			expect(workflow).toContain("status.context === 'ai-review'");
-			expect(workflow).toContain("status.creator?.login === 'github-actions[bot]'");
-			expect(workflow).toContain('Date.parse(status.created_at) >= ciCompletedAt');
-			// 結果只能由 AI Review workflow 回報，自動合併流程不能自行寫入。
-			expect(workflow).not.toContain('createCommitStatus');
-			expect(workflow).not.toContain('codex-review');
-			expect(workflow).toContain('PR 在 AI Review 期間有新 commit');
-			expect(workflow).not.toContain("pr.mergeable_state === 'unstable'");
-		}
-	);
-
-	it('passes the reviewed head SHA to the direct dev merge API', () => {
-		const workflow = readWorkflow('auto-merge-dev.yml');
-
-		expect(workflow).toContain('sha: reviewedSha');
-	});
-
-	it.each(['auto-merge-dev.yml', 'auto-merge-release.yml', 'auto-merge-hotfix.yml'])(
-		'ignores stale successful CI without cancelling the current head in %s',
-		(workflowName) => {
-			const workflow = readWorkflow(workflowName);
-
-			expect(workflow).toContain('github.event.workflow_run.head_sha');
-			expect(workflow).toContain('core.notice(`Skip stale CI');
-			expect(workflow).toContain('continue;');
-		}
-	);
-
 	it('cancels superseded CI runs before they can race current-head automation', () => {
 		const workflow = readWorkflow('ci-test.yml');
 
 		expect(workflow).toContain('group: ci-test-${{ github.event.pull_request.number }}');
 		expect(workflow).toContain('cancel-in-progress: true');
-	});
-
-	it('leaves reviewed manual main pull requests for a person to merge', () => {
-		const workflow = readWorkflow('auto-merge-dev.yml');
-
-		expect(workflow).toContain("['dev', 'main'].includes(pr.base.ref)");
-		expect(workflow).toContain("pr.base.ref === 'main'");
-		expect(workflow).toContain('AI Review 已完成，保留手動合併');
-	});
-
-	it('merges to dev only on an AI review reported after the current CI run', async () => {
-		const script = readGithubScript('auto-merge-dev.yml', 'merge');
-		const headSha = 'a'.repeat(40);
-		const pull = {
-			number: 7,
-			title: 'feat: example',
-			body: '',
-			state: 'open',
-			draft: false,
-			mergeable_state: 'clean',
-			head: { sha: headSha, ref: 'feature/example', repo: { full_name: 'ppuff1988/moa' } },
-			base: { sha: 'base-sha', ref: 'dev' }
-		};
-		const status = (state: string, createdAt: string, login = 'github-actions[bot]') => ({
-			context: 'ai-review',
-			state,
-			description: state,
-			created_at: createdAt,
-			creator: { login }
-		});
-		const before = '2026-12-25T00:00:00Z';
-		const completedAt = '2026-12-25T00:10:00Z';
-		const after = '2026-12-25T00:15:00Z';
-
-		async function run(polls: unknown[][]) {
-			let poll = 0;
-			const merge = vi.fn();
-			const github = {
-				rest: {
-					pulls: { get: vi.fn(async () => ({ data: pull })), merge },
-					repos: {
-						listCommitStatusesForRef: vi.fn(async () => ({
-							data: polls[Math.min(poll++, polls.length - 1)]
-						}))
-					},
-					git: { deleteRef: vi.fn() }
-				}
-			};
-			const context = {
-				repo: { owner: 'ppuff1988', repo: 'moa' },
-				payload: {
-					repository: { full_name: 'ppuff1988/moa' },
-					workflow_run: {
-						head_sha: headSha,
-						updated_at: completedAt,
-						pull_requests: [{ number: 7, base: { sha: 'base-sha', ref: 'dev' } }]
-					}
-				}
-			};
-			const core = { info: vi.fn(), notice: vi.fn(), setOutput: vi.fn() };
-			const immediate = (callback: () => void) => callback();
-			const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-			const result = new AsyncFunction(
-				'github',
-				'context',
-				'core',
-				'setTimeout',
-				'console',
-				script
-			)(github, context, core, immediate, { log: vi.fn() });
-			return { result, merge };
-		}
-
-		// 舊的失敗與等待中的狀態都不影響這次通過。
-		const passed = await run([
-			[status('failure', before)],
-			[status('pending', after), status('failure', before)],
-			[status('success', after), status('pending', after)]
-		]);
-		await passed.result;
-		expect(passed.merge).toHaveBeenCalledWith(expect.objectContaining({ sha: headSha }));
-
-		const failed = await run([[status('failure', after), status('success', before)]]);
-		await expect(failed.result).rejects.toThrow('AI Review 未通過');
-		expect(failed.merge).not.toHaveBeenCalled();
-
-		// 舊結果與其他帳號寫入的狀態不能放行。
-		const untrusted = await run([[status('success', after, 'someone'), status('success', before)]]);
-		await expect(untrusted.result).rejects.toThrow('等待 AI Review 逾時');
-		expect(untrusted.merge).not.toHaveBeenCalled();
-	});
-
-	it('requests a new Codex review after the automation changes a hotfix head', () => {
-		const workflow = readWorkflow('auto-version.yml');
-
-		expect(workflow).toContain('PULL_NUMBER: ${{ steps.queue.outputs.number }}');
-		expect(workflow).toContain('@codex review');
-		expect(workflow).toContain('moa-codex-review');
-		expect(workflow).toContain('versionCommit.sha');
-	});
-
-	it('removes only safe merged head branches and reconciles missed cleanup', () => {
-		const workflow = readWorkflow('cleanup-merged-branches.yml');
-
-		expect(workflow).toContain('pull_request:');
-		expect(workflow).toContain('types: [closed]');
-		expect(workflow).toContain('schedule:');
-		expect(workflow).toContain('workflow_dispatch:');
-		expect(workflow).toContain('contents: write');
-		expect(workflow).toContain('github.event.pull_request.merged == true');
-		expect(workflow).toContain(
-			'pull.head.repo?.full_name !== context.payload.repository.full_name'
-		);
-		expect(workflow).toContain(
-			"const protectedBranches = new Set(['main', 'dev', 'staging', 'production'])"
-		);
-		expect(workflow).toContain("state: 'open'");
-		expect(workflow).toContain('currentRef.object.sha !== pull.head.sha');
-		expect(workflow).toContain('branchInfo.protected');
-		expect(workflow).toContain('github.rest.git.deleteRef');
-		expect(workflow).toContain('error.status !== 404');
-		expect(workflow).toContain('const { data: closedPulls } = await github.rest.pulls.list');
-		expect(workflow).not.toContain('closedPulls = await github.paginate');
 	});
 });
 
