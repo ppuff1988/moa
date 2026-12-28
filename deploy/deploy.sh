@@ -82,6 +82,8 @@ start() {
 
 [[ ! -f $dir/docker-compose.yml ]] || cp "$dir/docker-compose.yml" "$new/previous.yml"
 install -d "$dir"
+# 重新安裝同一版時，只有原本就在執行的服務才值得恢復。
+running=$(compose "$version" "$new/docker-compose.yml" ps -q --status running app)
 
 update() {
   # 補修空局會誤判建立中的房間，必須在舊服務停止後執行。寄送中的郵件最多等 45 秒。
@@ -104,7 +106,7 @@ if update; then
 fi
 
 compose "$version" "$new/docker-compose.yml" logs --tail 50 app email-worker || true
-if ! is_release "$previous" || [[ ! -f $new/previous.yml || $previous == "$version" ]]; then
+if ! is_release "$previous" || [[ ! -f $new/previous.yml || ($previous == "$version" && -z $running) ]]; then
   fail "沒有前一版可以退回，請連進主機處理；部署前的備份在 $backup"
 fi
 # migration 保持向後相容，所以資料庫結構更新後仍可退回。

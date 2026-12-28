@@ -150,6 +150,12 @@ deploy 1.4.0
 expect '網站無法啟動時退回' 1 '已退回 1.1.0'
 check '舊版恢復運作' "$(site) $(tag)" '1.1.0 1.1.0'
 
+psql 'ALTER TABLE deployments RENAME TO moved'
+deploy 1.1.0
+expect '重新安裝同一版失敗時恢復原服務' 1 '已退回 1.1.0'
+check '網站恢復運作' "$(site) $(tag)" '1.1.0 1.1.0'
+psql 'ALTER TABLE moved RENAME TO deployments'
+
 app=$(id_of app)
 deploy 1.5.0
 expect '缺少新設定時不部署' 1 '缺少設定'
