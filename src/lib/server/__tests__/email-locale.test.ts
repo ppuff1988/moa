@@ -72,7 +72,7 @@ describe('寄信位置與 worker', () => {
 			.flatMap((file) =>
 				Array.from(
 					readFileSync(join(routes, file), 'utf8').matchAll(
-						/await queue(?:EmailVerification|PasswordResetEmail)\(([\s\S]*?)\);/g
+						/await (?:queueEmailVerification|queuePasswordResetEmail|resendVerificationEmail)\(([\s\S]*?)\);/g
 					),
 					([, args]) => ({ file, args })
 				)

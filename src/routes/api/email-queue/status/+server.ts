@@ -15,10 +15,6 @@ export const GET: RequestHandler = async () => {
 
 		const status = await getQueueStatus();
 
-		if (!status) {
-			return json({ error: '無法獲取隊列狀態' }, { status: 500 });
-		}
-
 		return json({
 			success: true,
 			data: status

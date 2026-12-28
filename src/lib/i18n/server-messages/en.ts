@@ -93,6 +93,14 @@ const exact: Record<string, string> = {
 		'This account uses Google. Please use the Google login button.',
 	'請先驗證您的 Email 地址。我們已重新發送驗證郵件，請檢查您的信箱（包括垃圾郵件資料夾）。':
 		'Please verify your email address first. We have sent a new verification email. Check your inbox, including the spam folder.',
+	'請先驗證您的 Email 地址。驗證郵件目前無法寄出，請稍後再登入一次；先前收到的驗證連結若未過期，仍可使用。':
+		'Please verify your email address first. We cannot send the verification email right now. Please log in again later. A verification link you already received still works if it has not expired.',
+	'驗證郵件目前無法寄出，請稍後再試；先前收到的驗證連結若未過期，仍可使用。':
+		'We cannot send the verification email right now. Please try again later. A verification link you already received still works if it has not expired.',
+	'密碼重置郵件目前無法寄出，請稍後再試':
+		'We cannot send the password reset email right now. Please try again later.',
+	'註冊成功，但驗證郵件目前無法寄出。請稍後登入，系統會重新寄送。':
+		'Signed up, but we cannot send the verification email right now. Log in later and we will send it again.',
 	登入成功: 'Logged in',
 	登出成功: 'Logged out',
 	'請求格式錯誤，需要 JSON 格式': 'The request must be in JSON format',

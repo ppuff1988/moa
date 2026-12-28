@@ -3,10 +3,10 @@ import type { RequestHandler } from './$types';
 import { db } from '$lib/server/db';
 import { user } from '$lib/server/db/schema';
 import { hashPassword } from '$lib/server/password';
-import { eq } from 'drizzle-orm';
 import { LOCALE_COOKIE, parseLocale } from '$lib/i18n/locale';
 import { queueEmailVerification } from '$lib/server/email';
 import { generateVerificationToken } from '$lib/server/auth';
+import { findUserByEmail, normalizeEmail } from '$lib/server/user-email';
 import { env } from '$env/dynamic/private';
 
 export const POST: RequestHandler = async ({ request, cookies }) => {
@@ -27,7 +27,8 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 			return json({ message: 'JSON 格式錯誤' }, { status: 400 });
 		}
 
-		const { email, password, nickname, confirmPassword } = body;
+		const { password, nickname, confirmPassword } = body;
+		const email = normalizeEmail(body.email);
 
 		// 驗證輸入
 		if (!email || !password || !nickname) {
@@ -80,17 +81,8 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 			return json({ message: '暱稱包含不允許的內容' }, { status: 400 });
 		}
 
-		// Email 轉為小寫
-		const normalizedEmail = email.toLowerCase().trim();
-
-		// 檢查 Email 是否已存在（使用正規化後的 email）
-		const existingUser = await db
-			.select()
-			.from(user)
-			.where(eq(user.email, normalizedEmail))
-			.limit(1);
-
-		if (existingUser.length > 0) {
+		// 檢查 Email 是否已存在（不分大小寫）
+		if (await findUserByEmail(email)) {
 			return json({ message: 'Email 已被使用' }, { status: 400 });
 		}
 
@@ -105,7 +97,7 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 		const [newUser] = await db
 			.insert(user)
 			.values({
-				email: normalizedEmail,
+				email,
 				nickname,
 				passwordHash,
 				emailVerified: false,
@@ -117,20 +109,18 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 		// 將驗證郵件加入隊列（非阻塞）
 		const baseUrl = env.DEPLOY_URL || `${request.url.split('/api')[0]}`;
 		const jobId = await queueEmailVerification(
-			normalizedEmail,
+			email,
 			verificationToken,
 			baseUrl,
 			parseLocale(cookies.get(LOCALE_COOKIE))
 		);
 
-		if (!jobId && process.env.NODE_ENV !== 'test') {
-			console.error('❌ 驗證郵件加入隊列失敗');
-			// 即使郵件發送失敗，也不影響註冊流程
-		}
-
 		return json(
 			{
-				message: '註冊成功！請檢查您的信箱以驗證 Email 地址',
+				// 帳號已建立，寄信失敗不影響註冊；登入時會自動重寄
+				message: jobId
+					? '註冊成功！請檢查您的信箱以驗證 Email 地址'
+					: '註冊成功，但驗證郵件目前無法寄出。請稍後登入，系統會重新寄送。',
 				requiresVerification: true,
 				user: {
 					id: newUser.id,
