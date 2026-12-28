@@ -190,7 +190,7 @@ Ruleset 另外要求 PR、`lint`、`test-unit`、`test-api`、`ai-review` 與 co
   - Repository → Settings → Actions → General → Workflow permissions
   - 勾選「Read and write permissions」，並建議勾選「Allow GitHub Actions to create and approve pull requests」
 - Secrets/Variables：
-  - Docker：`DOCKER_USERNAME`、`DOCKER_PASSWORD`
+  - 映像：推送到 `ghcr.io/ppuff1988/moa`（僅 ARM64），使用內建的 `GITHUB_TOKEN`，不需另外設定；套件的 visibility 必須是 Public，正式主機才能不登入下載
   - 部署：`DEPLOY_HOST`、`DEPLOY_SSH_KEY`、`DEPLOY_SSH_KNOWN_HOSTS`（Secrets），以及 `DEPLOY_USER`、`DEPLOY_PATH`、`DEPLOY_URL`（Variables）
   - App：`DATABASE_URL`（Secret）、`JWT_SECRET`（Secret）、`POSTGRES_*`（Var/Secret）、`PUBLIC_GTM_ID`（Var）
   - AI Review：`CLAUDE_CODE_OAUTH_TOKEN`（Secret）
@@ -206,4 +206,4 @@ Ruleset 另外要求 PR、`lint`、`test-unit`、`test-api`、`ai-review` 與 co
 
 ---
 
-最後更新: 2026-12-25
+最後更新: 2026-12-28

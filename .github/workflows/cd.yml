@@ -30,6 +30,10 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # 與 ci-release.yml 的 IMAGE 相同
+  IMAGE: ghcr.io/ppuff1988/moa
+
 jobs:
   resolve-release:
     name: 驗證部署版本
@@ -96,6 +100,20 @@ jobs:
         with:
           ref: ${{ needs.resolve-release.outputs.release_sha }}
 
+      # 主機不登入 GHCR。先以未登入的身分確認映像存在且公開，失敗時還沒有動到主機
+      - name: 確認主機可下載映像
+        env:
+          DEPLOY_VERSION: ${{ needs.resolve-release.outputs.version }}
+        run: |
+          DOCKER_CONFIG=$(mktemp -d)
+          export DOCKER_CONFIG
+          for tag in "v${DEPLOY_VERSION}" "worker-v${DEPLOY_VERSION}"; do
+            if ! docker manifest inspect "${IMAGE}:${tag}" >/dev/null; then
+              echo "::error::無法下載 ${IMAGE}:${tag}。請確認這個版本已發布到 GHCR，且套件的 visibility 是 Public"
+              exit 1
+            fi
+          done
+
       - name: 安裝並驗證 Cloudflare Tunnel
         env:
           CLOUDFLARED_VERSION: '2026.8.3'
@@ -130,7 +148,6 @@ jobs:
           DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
           TUNNEL_SERVICE_TOKEN_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           TUNNEL_SERVICE_TOKEN_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           POSTGRES_USER: ${{ vars.POSTGRES_USER }}
@@ -156,7 +173,7 @@ jobs:
           DEPLOY_HOST=$(printf '%s' "$DEPLOY_HOST" | tr -d '[:space:]')
           TUNNEL_SERVICE_TOKEN_ID=$(printf '%s' "$TUNNEL_SERVICE_TOKEN_ID" | tr -d '[:space:]')
           TUNNEL_SERVICE_TOKEN_SECRET=$(printf '%s' "$TUNNEL_SERVICE_TOKEN_SECRET" | tr -d '[:space:]')
-          for required in DEPLOY_HOST DEPLOY_USER DEPLOY_PATH TUNNEL_SERVICE_TOKEN_ID TUNNEL_SERVICE_TOKEN_SECRET DOCKER_USERNAME; do
+          for required in DEPLOY_HOST DEPLOY_USER DEPLOY_PATH TUNNEL_SERVICE_TOKEN_ID TUNNEL_SERVICE_TOKEN_SECRET; do
             if [ -z "${!required}" ]; then
               echo "必要部署設定 ${required} 未設定"
               exit 1
@@ -191,9 +208,8 @@ jobs:
           }
 
           : > "$ENV_FILE"
-          write_kv DOCKER_USERNAME "$DOCKER_USERNAME"
-          write_kv APP_IMAGE "${DOCKER_USERNAME}/moa:v${DEPLOY_VERSION}"
-          write_kv WORKER_IMAGE "${DOCKER_USERNAME}/moa:worker-v${DEPLOY_VERSION}"
+          write_kv APP_IMAGE "${IMAGE}:v${DEPLOY_VERSION}"
+          write_kv WORKER_IMAGE "${IMAGE}:worker-v${DEPLOY_VERSION}"
           write_kv DEPLOY_VERSION "$DEPLOY_VERSION"
           write_kv DEPLOY_SHA "$DEPLOY_SHA"
           write_kv DATABASE_URL "$DATABASE_URL"

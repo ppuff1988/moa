@@ -6,7 +6,7 @@
 
 與 `docker-compose.yml`（本地開發用）的主要區別：
 
-- ✅ 使用 Docker Hub 上的預構建鏡像（不在服務器上構建）
+- ✅ 使用 GHCR 上的預構建 ARM64 鏡像（不在服務器上構建）
 - ✅ 生產級別的容器命名和卷管理
 - ✅ 需要手動設定完整的環境變數（無默認值）
 
@@ -16,19 +16,12 @@
 
 ### 方法 1: 直接使用（推薦用於 EC2）
 
-#### 第 1 步：推送 Docker 鏡像到 Docker Hub
+#### 第 1 步：確認版本映像
 
-在**本地電腦**上執行：
+映像由發版流程（`ci-release.yml`）建置並推送到 `ghcr.io/ppuff1988/moa`，不需要在本地電腦建置。套件是公開的，主機不必登入：
 
 ```bash
-# 1. 登入 Docker Hub
-docker login
-
-# 2. 構建鏡像
-docker build -t your-dockerhub-username/moa:latest .
-
-# 3. 推送到 Docker Hub
-docker push your-dockerhub-username/moa:latest
+docker manifest inspect ghcr.io/ppuff1988/moa:v1.2.3
 ```
 
 #### 第 2 步：在 EC2 上準備環境變數
@@ -43,10 +36,9 @@ nano .env
 填入以下內容（**必須填寫所有變數**）：
 
 ```env
-# Docker Hub 用戶名
-DOCKER_USERNAME=your-dockerhub-username
-APP_IMAGE=your-dockerhub-username/moa:v1.2.3
-WORKER_IMAGE=your-dockerhub-username/moa:worker-v1.2.3
+# 映像版本
+APP_IMAGE=ghcr.io/ppuff1988/moa:v1.2.3
+WORKER_IMAGE=ghcr.io/ppuff1988/moa:worker-v1.2.3
 
 # Database
 POSTGRES_USER=moa_user
@@ -171,15 +163,7 @@ docker compose -f docker-compose.prod.yml down -v
 
 ### 更新應用
 
-```bash
-# 1. 在本地推送新鏡像
-docker build -t your-username/moa:latest .
-docker push your-username/moa:latest
-
-# 2. 在 EC2 上更新
-docker compose -f docker-compose.prod.yml pull app
-docker compose -f docker-compose.prod.yml up -d app
-```
+使用 `Prepare Release` 發版，通過後會自動部署。要部署已發布的版本，從 `main` 手動執行 `CD` 並填入版本號。兩者都會先執行 migration，不要只用 `pull` 與 `up -d` 更新。
 
 ---
 
@@ -254,7 +238,7 @@ docker system df
 | 特性     | docker-compose.yml | docker-compose.prod.yml |
 | -------- | ------------------ | ----------------------- |
 | 用途     | 本地開發           | 生產部署                |
-| 鏡像來源 | 本地構建           | Docker Hub              |
+| 鏡像來源 | 本地構建           | GHCR                    |
 | 環境變數 | 有默認值           | 必須全部提供            |
 | 容器名稱 | `moa_*`            | `moa_*_prod`            |
 | 數據卷   | `moa_pgdata`       | `moa_pgdata_prod`       |
@@ -267,33 +251,7 @@ docker system df
 
 ### 1. 使用 GitHub Actions 自動部署
 
-在推送代碼時自動構建和推送鏡像：
-
-```yaml
-# .github/workflows/cd.yml
-name: CD
-on:
-  push:
-    branches: [main]
-
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Login to Docker Hub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
-
-      - name: Build and push
-        uses: docker/build-push-action@v5
-        with:
-          push: true
-          tags: ${{ secrets.DOCKER_USERNAME }}/moa:latest
-```
+發版與部署已由 `ci-release.yml` 和 `cd.yml` 自動處理，見[工作流程](WORKFLOWS.md)。
 
 ### 2. 使用健康檢查
 
@@ -312,9 +270,6 @@ docker compose -f docker-compose.prod.yml exec -T db psql -U moa_user -d moa_db 
 ---
 
 ## 🆘 常見問題
-
-**Q: 為什麼需要 DOCKER_USERNAME？**
-A: 用於指定從哪個 Docker Hub 帳號拉取鏡像。
 
 **Q: 可以在本地使用這個配置嗎？**
 A: 可以，但建議本地開發使用 `docker-compose.yml`，它支持熱重載和更方便的開發體驗。

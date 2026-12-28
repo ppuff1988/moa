@@ -178,9 +178,9 @@ cp .env.example .env
 
 > 📖 **詳細設定步驟**：請參考 [Google OAuth 設定指南](docs/GOOGLE-OAUTH-SETUP.md)
 
-**Docker Hub（生產部署用）**
+**映像（生產部署用）**
 
-- `DOCKER_USERNAME`: 你的 Docker Hub 使用者名稱
+- `APP_IMAGE`、`WORKER_IMAGE`: GHCR 上的版本化映像，例如 `ghcr.io/ppuff1988/moa:v1.2.3`、`ghcr.io/ppuff1988/moa:worker-v1.2.3`
 
 > ⚠️ **安全提醒**：在生產環境中，請務必修改 `POSTGRES_PASSWORD` 和 `JWT_SECRET` 為強密碼！
 

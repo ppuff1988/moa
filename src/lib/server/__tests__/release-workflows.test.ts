@@ -430,6 +430,26 @@ describe('release workflow contracts', () => {
 		).rejects.toThrow('無法安全 supersede');
 	});
 
+	it('deploys the images the release build publishes, after checking the host can pull them', () => {
+		const release = readWorkflow('ci-release.yml');
+		const deploy = readWorkflow('cd.yml');
+		const image = /^ {2}IMAGE: (\S+)$/m;
+
+		expect(release.match(image)?.[1]).toBe('ghcr.io/ppuff1988/moa');
+		expect(deploy.match(image)?.[1]).toBe(release.match(image)?.[1]);
+		for (const prefix of ['v', 'worker-v']) {
+			expect(release).toContain(`\${{ env.IMAGE }}:${prefix}\${{ steps.version.outputs.version }}`);
+			expect(deploy).toContain(`"\${IMAGE}:${prefix}\${DEPLOY_VERSION}"`);
+			expect(deploy).toContain(`"${prefix}\${DEPLOY_VERSION}"`);
+		}
+		expect(release).toContain('registry: ghcr.io');
+		expect(`${release}${deploy}`).not.toMatch(/DOCKER_(USERNAME|PASSWORD)/);
+
+		const pullCheck = deploy.indexOf('docker manifest inspect');
+		expect(pullCheck).toBeGreaterThan(-1);
+		expect(pullCheck).toBeLessThan(deploy.indexOf('DEPLOY_SSH_KEY'));
+	});
+
 	it('deploys one immutable published version without duplicate event triggers', () => {
 		const workflow = readWorkflow('cd.yml');
 		const compose = readFileSync(resolve(process.cwd(), 'docker-compose.prod.yml'), 'utf8');

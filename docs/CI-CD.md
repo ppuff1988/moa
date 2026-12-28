@@ -51,11 +51,12 @@ Release 與 Hotfix 共用版本配置鎖。建立 Release 前會確認 `dev` 已
 ### 部署步驟
 
 1. **建置 Docker 映像**
-   - 建立多架構支援的映像
-   - 推送到 Docker Hub
-   - 標記為 `latest`、`vX.Y.Z` 和完整 commit SHA
+   - 建立 ARM64 映像（正式主機的架構）
+   - 推送到 GHCR：`ghcr.io/ppuff1988/moa`
+   - App 標記為 `latest`、`vX.Y.Z` 和完整 commit SHA，Worker 使用 `worker` 開頭的對應標籤
 
 2. **部署到伺服器**
+   - 確認映像不登入也能下載
    - 透過 SSH 連接到部署伺服器
    - 驗證 tag、package 版本與 SHA 一致
    - checkout 指定 SHA，拉取版本化 App／Worker image
@@ -87,35 +88,15 @@ Release 與 Hotfix 共用版本配置鎖。建立 Release 前會確認 `dev` 已
 
 這些配置適用於所有 workflow 和環境。
 
-##### Variables（公開變數）
-
-**設定位置**：Settings > Secrets and variables > Actions > Variables
-
-這些是不敏感的資訊，可以在日誌中顯示：
-
-```
-DOCKER_USERNAME       # Docker Hub 使用者名稱（公開資訊）
-```
-
-**設定步驟**：
-
-1. 前往 GitHub 專案頁面
-2. 點擊 **Settings** > **Secrets and variables** > **Actions**
-3. 切換到 **Variables** 頁籤
-4. 點擊 **New repository variable**
-5. 輸入名稱和值，點擊 **Add variable**
-
 ##### Secrets（密鑰）
 
 **設定位置**：Settings > Secrets and variables > Actions > Secrets
 
 這些是敏感資訊，會在日誌中被遮蔽：
 
-**Docker Hub 憑證（用於 CD 部署）**
+**GHCR 映像**
 
-```
-DOCKER_PASSWORD       # Docker Hub 密碼或存取令牌（建議使用 Access Token）
-```
+不需要設定密鑰：CI 使用內建的 `GITHUB_TOKEN` 推送。第一次推送後，到套件的 **Package settings** > **Change visibility** 改成 **Public**（之後不能改回私有），正式主機才能不登入下載；在此之前部署會在動到主機前停止。改好後重新執行失敗的工作即可。
 
 **測試環境資料庫憑證（用於 CI 測試）**
 
@@ -165,7 +146,7 @@ TEST_DB_NAME          # 測試資料庫名稱（預設：moa_test_db）
         └─ 使用 Variable ✅
 
 這個配置是否所有環境都相同？
-    ├─ 是（Docker Hub 帳號、測試資料庫等）
+    ├─ 是（測試資料庫、通知 Bot 等）
     │   └─ 使用 Repository 級別 ✅
     │
     └─ 否（生產/測試環境的主機、資料庫等）
@@ -174,16 +155,14 @@ TEST_DB_NAME          # 測試資料庫名稱（預設：moa_test_db）
 
 ##### 🔍 實際範例對照表
 
-| 資訊類型              | 範例值                     | 類型     | 級別        | 原因                       |
-| --------------------- | -------------------------- | -------- | ----------- | -------------------------- |
-| Docker Hub 使用者名稱 | `myusername`               | Variable | Repository  | 公開資訊，所有環境相同     |
-| Docker Hub 密碼/Token | `ghp_xxxxx`                | Secret   | Repository  | 敏感資訊，所有環境相同     |
-| 測試資料庫密碼        | `test_pass_123`            | Secret   | Repository  | 敏感資訊，僅測試用         |
-| 生產伺服器 IP         | `54.123.45.67`             | Variable | Environment | 公開資訊，但不同環境不同   |
-| 生產伺服器 SSH 私鑰   | `-----BEGIN...`            | Secret   | Environment | 敏感資訊，不同環境不同     |
-| 部署路徑              | `/home/ubuntu/moa`         | Variable | Environment | 公開資訊，不同環境可能不同 |
-| 生產資料庫連線字串    | `postgres://user:pass@...` | Secret   | Environment | 包含密碼，不同環境不同     |
-| JWT 密鑰              | `random_secret_key`        | Secret   | Environment | 敏感資訊，不同環境應不同   |
+| 資訊類型            | 範例值                     | 類型     | 級別        | 原因                       |
+| ------------------- | -------------------------- | -------- | ----------- | -------------------------- |
+| 測試資料庫密碼      | `test_pass_123`            | Secret   | Repository  | 敏感資訊，僅測試用         |
+| 生產伺服器 IP       | `54.123.45.67`             | Variable | Environment | 公開資訊，但不同環境不同   |
+| 生產伺服器 SSH 私鑰 | `-----BEGIN...`            | Secret   | Environment | 敏感資訊，不同環境不同     |
+| 部署路徑            | `/home/ubuntu/moa`         | Variable | Environment | 公開資訊，不同環境可能不同 |
+| 生產資料庫連線字串  | `postgres://user:pass@...` | Secret   | Environment | 包含密碼，不同環境不同     |
+| JWT 密鑰            | `random_secret_key`        | Secret   | Environment | 敏感資訊，不同環境應不同   |
 
 ##### 💡 判斷原則
 
@@ -203,7 +182,7 @@ TEST_DB_NAME          # 測試資料庫名稱（預設：moa_test_db）
 
 - 🌐 所有環境都使用相同的值
 - 🌐 通用配置，不分環境
-- 🌐 例如：Docker Hub 憑證、測試資料庫配置、共用的第三方 API Key
+- 🌐 例如：測試資料庫配置、共用的第三方 API Key
 
 **使用 Environment 級別的時機：**
 
@@ -265,14 +244,14 @@ DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
 
 ```yaml
 ${{ vars.VARIABLE_NAME }}
-# 例如：${{ vars.DOCKER_USERNAME }}
+# 例如：${{ vars.DEPLOY_URL }}
 ```
 
 **引用 Repository Secret**：
 
 ```yaml
 ${{ secrets.SECRET_NAME }}
-# 例如：${{ secrets.DOCKER_PASSWORD }}
+# 例如：${{ secrets.TELEGRAM_BOT_TOKEN }}
 ```
 
 **引用 Environment Variable/Secret**：
@@ -410,14 +389,6 @@ cat ~/.ssh/id_ed25519
 # 或者生成新的 SSH 金鑰對
 ssh-keygen -t ed25519 -C "deploy-key-moa"
 ```
-
-**獲取 Docker Hub Access Token**（推薦，比密碼更安全）：
-
-1. 登入 [Docker Hub](https://hub.docker.com/)
-2. 前往 **Account Settings** > **Security** > **Access Tokens**
-3. 點擊 **New Access Token**
-4. 設定權限為 **Read, Write, Delete**
-5. 複製生成的 token
 
 **設定 Telegram Bot（用於部署通知）**：
 
