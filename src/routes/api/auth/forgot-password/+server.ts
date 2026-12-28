@@ -1,10 +1,11 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { db } from '$lib/server/db';
-import { user, passwordResetToken, oauthAccount } from '$lib/server/db/schema';
+import { passwordResetToken, oauthAccount } from '$lib/server/db/schema';
 import { eq } from 'drizzle-orm';
 import { LOCALE_COOKIE, parseLocale } from '$lib/i18n/locale';
 import { queuePasswordResetEmail } from '$lib/server/email';
+import { findUserByEmail, normalizeEmail } from '$lib/server/user-email';
 import crypto from 'crypto';
 import { env } from '$env/dynamic/private';
 
@@ -16,15 +17,15 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 	try {
 		const { email } = await request.json();
 
-		if (!email) {
+		if (!normalizeEmail(email)) {
 			return json({ message: '請輸入 Email' }, { status: 400 });
 		}
 
 		// 查詢用戶
-		const foundUser = await db.select().from(user).where(eq(user.email, email)).limit(1);
+		const userData = await findUserByEmail(email);
 
 		// 即使用戶不存在也返回成功，避免暴露用戶資訊
-		if (foundUser.length === 0) {
+		if (!userData) {
 			console.log('📧 用戶不存在，但返回成功訊息:', email);
 			return json(
 				{
@@ -33,8 +34,6 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 				{ status: 200 }
 			);
 		}
-
-		const userData = foundUser[0];
 
 		// 檢查是否為 OAuth 用戶（沒有密碼）
 		const oauthAccounts = await db
@@ -67,16 +66,14 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 		// 將郵件加入隊列（非阻塞，立即返回）
 		const baseUrl = env.DEPLOY_URL || `${request.url.split('/api')[0]}`;
 		const jobId = await queuePasswordResetEmail(
-			email,
+			userData.email,
 			resetToken,
 			baseUrl,
 			parseLocale(cookies.get(LOCALE_COOKIE))
 		);
 
-		if (!jobId && process.env.NODE_ENV !== 'test') {
-			// 郵件隊列失敗，但 token 已創建，仍然返回成功
-			// 在生產環境中，郵件會由背景工作進程處理
-			console.warn('⚠️  郵件加入隊列失敗，但密碼重置 token 已創建:', email);
+		if (!jobId) {
+			return json({ message: '密碼重置郵件目前無法寄出，請稍後再試' }, { status: 503 });
 		}
 
 		return json(
