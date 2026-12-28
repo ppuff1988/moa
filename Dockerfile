@@ -71,16 +71,19 @@ COPY tsconfig.json ./
 RUN npm install -g npm@12.0.1
 
 # 只安裝 worker 需要的依賴（不包含前端相關）
-RUN npm ci --omit=dev --ignore-scripts --prefer-offline --no-audit && \
-	npm install -g tsx
+RUN npm ci --omit=dev --ignore-scripts --prefer-offline --no-audit
 
 # 只複製 worker 需要的文件
-COPY scripts/email-worker.ts ./scripts/
+COPY scripts/email-worker.ts scripts/email-worker-health.js ./scripts/
 COPY src/lib/server/email-queue.ts ./src/lib/server/
 COPY src/lib/server/email-worker.ts ./src/lib/server/
 COPY src/lib/server/email.ts ./src/lib/server/
 COPY src/lib/server/db ./src/lib/server/db
 
-# Start the worker
-CMD ["tsx", "scripts/email-worker.ts"]
+# Worker 已註冊消費者且最近能查詢隊列才算健康；deploy-prod.sh 會等待這個結果
+HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=3 \
+	CMD ["node", "scripts/email-worker-health.js"]
+
+# Start the worker。直接由 node 執行，停止信號才會送到 worker 本身
+CMD ["node", "--import", "tsx", "scripts/email-worker.ts"]
 

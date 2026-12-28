@@ -1,14 +1,12 @@
 import { dev } from '$app/environment';
-import { generateUserJWT, generateVerificationToken } from '$lib/server/auth';
-import { db } from '$lib/server/db';
-import { user } from '$lib/server/db/schema';
+import { generateUserJWT } from '$lib/server/auth';
 import { LOCALE_COOKIE, parseLocale } from '$lib/i18n/locale';
-import { queueEmailVerification } from '$lib/server/email';
+import { resendVerificationEmail } from '$lib/server/email-verification';
 import { lucia } from '$lib/server/lucia';
 import { verifyPassword } from '$lib/server/password';
+import { findUserByEmail } from '$lib/server/user-email';
 import type { Actions, ServerLoadEvent } from '@sveltejs/kit';
 import { fail, redirect } from '@sveltejs/kit';
-import { eq } from 'drizzle-orm';
 
 /**
  * Load 函式：處理頁面載入時的 server-side 邏輯
@@ -40,13 +38,11 @@ export const actions: Actions = {
 		}
 
 		try {
-			const foundUser = await db.select().from(user).where(eq(user.email, email)).limit(1);
+			const userData = await findUserByEmail(email);
 
-			if (foundUser.length === 0) {
+			if (!userData) {
 				return fail(401, { message: 'Email 或密碼錯誤', email });
 			}
-
-			const userData = foundUser[0];
 
 			if (!userData.passwordHash) {
 				return fail(401, { message: '此帳號使用 Google 登入，請使用 Google 登入按鈕', email });
@@ -58,30 +54,15 @@ export const actions: Actions = {
 			}
 
 			if (!userData.emailVerified) {
-				// 自動重新發送驗證郵件
-				try {
-					const verificationToken = generateVerificationToken();
-					const verificationTokenExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
-					await db
-						.update(user)
-						.set({
-							emailVerificationToken: verificationToken,
-							emailVerificationTokenExpiresAt: verificationTokenExpiresAt
-						})
-						.where(eq(user.email, email));
-					const baseUrl = url.origin;
-					await queueEmailVerification(
-						email,
-						verificationToken,
-						baseUrl,
-						parseLocale(cookies.get(LOCALE_COOKIE))
-					);
-				} catch (emailError) {
-					console.error('重新發送驗證郵件失敗:', emailError);
-				}
+				const resent = await resendVerificationEmail(
+					userData.id,
+					url.origin,
+					parseLocale(cookies.get(LOCALE_COOKIE))
+				);
 				return fail(403, {
-					message:
-						'請先驗證您的 Email 地址。我們已重新發送驗證郵件，請檢查您的信箱（包括垃圾郵件資料夾）。',
+					message: resent
+						? '請先驗證您的 Email 地址。我們已重新發送驗證郵件，請檢查您的信箱（包括垃圾郵件資料夾）。'
+						: '請先驗證您的 Email 地址。驗證郵件目前無法寄出，請稍後再登入一次；先前收到的驗證連結若未過期，仍可使用。',
 					email,
 					requiresVerification: true
 				});

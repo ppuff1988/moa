@@ -357,8 +357,9 @@ describe('Authentication Edge Cases and Security', () => {
 				})
 			});
 
-			// 應該成功登入（email 不分大小寫）
-			expect([200, 401]).toContain(response.status);
+			// 找得到帳號且密碼正確，只因尚未驗證信箱而擋下
+			expect(response.status).toBe(403);
+			expect(await response.json()).toMatchObject({ requiresVerification: true });
 		});
 
 		it('應該拒絕缺少必要參數的登入請求', async () => {

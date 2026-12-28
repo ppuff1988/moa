@@ -68,6 +68,7 @@ services:
     image: ${WORKER_IMAGE} # 使用與 App 同版本的不可變 image
     container_name: moa_email_worker_prod
     restart: always
+    stop_grace_period: 45s # 需大於 email-queue.ts 的 QUEUE_STOP_TIMEOUT_MS
     environment:
       NODE_ENV: production
       DATABASE_URL: ${DATABASE_URL}

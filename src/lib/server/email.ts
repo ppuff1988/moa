@@ -49,7 +49,11 @@ function getTransporter(): Transporter {
 			auth: {
 				user: env.SMTP_USER,
 				pass: env.SMTP_PASSWORD || ''
-			}
+			},
+			// nodemailer 預設最多等 10 分鐘，會卡住後面的郵件與 Worker 關機
+			connectionTimeout: 10_000,
+			greetingTimeout: 10_000,
+			socketTimeout: 20_000
 		};
 
 		console.log('📧 初始化 SMTP 連線:', {

@@ -182,7 +182,8 @@ echo ""
 # stop 完成後才進入 migration；先啟用 rollback，涵蓋 stop 部分失敗的情況。
 echo "🛡️ [3/5] 暫停應用服務，進入資料修正維護期間..."
 SWITCHOVER_STARTED=true
-if ! $DOCKER_COMPOSE -f docker-compose.prod.yml stop --timeout 30 app email-worker; then
+# Worker 最多等 30 秒讓寄送中的郵件完成，期限需更長才不會被強制結束。
+if ! $DOCKER_COMPOSE -f docker-compose.prod.yml stop --timeout 45 app email-worker; then
     echo "❌ 無法停止舊服務，不執行資料修正"
     exit 1
 fi
@@ -246,6 +247,31 @@ while [ "$attempt" -le "$max_attempts" ]; do
     echo "   等待中... ($attempt/$max_attempts)"
     sleep 2
     attempt=$((attempt + 1))
+done
+
+echo "📧 檢查 Email Worker..."
+worker_max_attempts=30
+worker_attempt=1
+while true; do
+    worker_health=$(docker inspect \
+        --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}missing{{end}}' \
+        moa_email_worker_prod 2>/dev/null || true)
+    if [ "$worker_health" = "healthy" ]; then
+        echo "✅ Email Worker 已開始處理郵件"
+        break
+    fi
+
+    if [ "$worker_attempt" -ge "$worker_max_attempts" ]; then
+        echo "❌ Email Worker 未就緒（狀態：${worker_health:-unknown}）"
+        echo "📋 最近的 Email Worker 日誌："
+        $DOCKER_COMPOSE -f docker-compose.prod.yml logs --tail=100 email-worker || true
+        rollback || true
+        exit 1
+    fi
+
+    echo "   等待中... ($worker_attempt/$worker_max_attempts)"
+    sleep 2
+    worker_attempt=$((worker_attempt + 1))
 done
 
 DEPLOYMENT_SUCCEEDED=true
