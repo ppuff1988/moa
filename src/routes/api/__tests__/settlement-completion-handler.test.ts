@@ -6,7 +6,8 @@ const mocks = vi.hoisted(() => ({
 	updateSet: vi.fn(),
 	verifyPlayerInRoomWithStatus: vi.fn(),
 	runAllPlayersOnlineTransaction: vi.fn(),
-	emitToRoom: vi.fn()
+	emitToRoom: vi.fn(),
+	getFinalResult: vi.fn()
 }));
 
 vi.mock('$lib/server/db', () => ({
@@ -24,6 +25,8 @@ vi.mock('$lib/server/api-helpers', () => ({
 vi.mock('$lib/server/socket', () => ({
 	emitToRoom: mocks.emitToRoom
 }));
+
+vi.mock('$lib/server/game-final-result', () => ({ getFinalResult: mocks.getFinalResult }));
 
 import { POST } from '../room/[name]/calculate-settlement/+server';
 
@@ -43,18 +46,6 @@ function limitedSelectResult<T>(rows: T[]) {
 					limit: () => ({ for: () => Promise.resolve(rows) })
 				}),
 				limit: () => Promise.resolve(rows)
-			})
-		})
-	};
-}
-
-function joinedSelectResult<T>(rows: T[]) {
-	return {
-		from: () => ({
-			leftJoin: () => ({
-				innerJoin: () => ({
-					where: () => Promise.resolve(rows)
-				})
 			})
 		})
 	};
@@ -88,8 +79,9 @@ describe('POST /api/room/[name]/calculate-settlement completion', () => {
 		}));
 		mocks.select
 			.mockImplementationOnce(() => limitedSelectResult([{ id: 30, phase: 'result' }]))
-			.mockImplementationOnce(() => selectResult(selectedArtifacts))
-			.mockImplementationOnce(() => joinedSelectResult([]));
+			.mockImplementationOnce(() => selectResult(selectedArtifacts));
+		const finalResult = { winner: '許愿陣營', needIdentification: false };
+		mocks.getFinalResult.mockResolvedValue(finalResult);
 
 		const response = await POST({
 			request: new Request('http://localhost/api/room/123456/calculate-settlement', {
@@ -103,5 +95,6 @@ describe('POST /api/room/[name]/calculate-settlement completion', () => {
 			phase: 'completed',
 			completedAt: expect.any(Date)
 		});
+		expect(mocks.emitToRoom).toHaveBeenCalledWith('123456', 'game-finished', finalResult);
 	});
 });

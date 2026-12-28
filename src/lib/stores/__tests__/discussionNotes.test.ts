@@ -106,6 +106,38 @@ describe('private notes autosave', () => {
 		});
 		store.destroy();
 	});
+	it('重新載入同一輪時更新乾淨項目，且不被較舊的回應覆蓋', () => {
+		const store = createDiscussionNotes('reload', vi.fn());
+		const newer = { ...emptyNote(7), memo: '另一分頁', version: 2 };
+		store.load(1, [{ ...emptyNote(7), memo: '舊版', version: 1 }]);
+		store.load(1, [newer]);
+		expect(get(store)['1:7']).toEqual({ note: newer, status: 'saved' });
+		store.load(1, [{ ...emptyNote(7), memo: '舊版', version: 1 }]);
+		expect(get(store)['1:7'].note).toEqual(newer);
+		store.destroy();
+	});
+	it('重新載入時保留等待送出、失敗與衝突的草稿', async () => {
+		vi.useFakeTimers();
+		const cloud = { ...emptyNote(7), memo: '另一分頁', version: 2 };
+		const save = vi
+			.fn()
+			.mockRejectedValueOnce(new Error('斷線'))
+			.mockResolvedValue({ conflict: true, note: cloud });
+		const store = createDiscussionNotes('drafts', save);
+		const expectDraft = (status: string) => {
+			store.load(1, [cloud]);
+			expect(get(store)['1:7']).toMatchObject({ status, note: { memo: '我的草稿', version: 1 } });
+		};
+		store.load(1, [{ ...emptyNote(7), version: 1 }]);
+		store.edit(1, 7, { field: 'memo', value: '我的草稿' }, true);
+		expectDraft('saving');
+		await vi.advanceTimersByTimeAsync(500);
+		expectDraft('error');
+		store.retry(1, 7);
+		await vi.advanceTimersByTimeAsync(0);
+		expectDraft('conflict');
+		store.destroy();
+	});
 	it('saves only the latest debounced memo instead of every keystroke', async () => {
 		vi.useFakeTimers();
 		const save = vi.fn(async (patch: NotePatch) => ({

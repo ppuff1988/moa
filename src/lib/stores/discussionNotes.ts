@@ -86,7 +86,13 @@ export function createDiscussionNotes(scope: string, save: Save, storage?: Draft
 	function load(round: number, notes: DiscussionNote[]) {
 		for (const note of notes) {
 			const key = keyOf(round, note.subjectPlayerId);
-			if (entries[key]) continue;
+			const current = entries[key];
+			if (current) {
+				// 其他分頁可能已更新；只替換沒有本機修改的項目，較舊的回應不覆蓋。
+				if (current.status === 'saved' && note.version > current.note.version)
+					entries[key] = { note, status: 'saved' };
+				continue;
+			}
 			entries[key] = { note, status: 'saved' };
 			try {
 				const raw = storage?.getItem(storageKey(key));

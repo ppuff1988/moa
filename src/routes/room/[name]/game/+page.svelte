@@ -6,7 +6,9 @@
 	import { GameService } from '$lib/services/gameService';
 	import { createGameState } from '$lib/stores/gameState';
 	import { addNotification, currentGameStatus } from '$lib/stores/notifications';
+	import { createFinalResultLoader } from '$lib/utils/finalResultLoader';
 	import { createLatestRequestTracker } from '$lib/utils/latestRequest';
+	import { getRoomPath, isLobbyStatus } from '$lib/utils/roomPath';
 	import { synchronizeNextRound } from '$lib/utils/nextRound';
 	import { mergeRoomPresence } from '$lib/utils/roomPresence';
 	import { disconnectSocket, initSocket } from '$lib/utils/socket';
@@ -30,7 +32,13 @@
 	import VotingPanel from '$lib/components/ui/VotingPanel.svelte';
 	import VotingResultPanel from '$lib/components/ui/VotingResultPanel.svelte';
 
-	import type { ActionedPlayer, Player, PublishedVotingResult, User } from '$lib/types/game';
+	import type {
+		ActionedPlayer,
+		GameStatus,
+		Player,
+		PublishedVotingResult,
+		User
+	} from '$lib/types/game';
 
 	const t = useI18n();
 
@@ -77,8 +85,16 @@
 	let actionAreaElement: HTMLDivElement | null = $state(null);
 	let justUsedSkill = $state(false); // 防止使用技能後立即自動跳轉
 	let onlineVotingEnabled = $state(false);
+	let isSyncPending = $state(false);
 	let isResumingPausedGame = false;
 	const roundStatusRequests = createLatestRequestTracker();
+	let isDestroyed = false;
+	const finalResultLoader = createFinalResultLoader({
+		fetchResult: () => gameService.fetchFinalResult(),
+		hasResult: () => $finalResult !== null,
+		onResult: (result) =>
+			applyFinalResult(result, (m) => m.game.alreadyFinished(result.winner), 'info')
+	});
 
 	// roomName 需要立即從 URL 參數初始化
 	let roomName = $state($page.params.name || '');
@@ -302,12 +318,16 @@
 
 	async function fetchRoundStatus(): Promise<boolean> {
 		const requestSequence = roundStatusRequests.start();
-		// 如果遊戲已結束，不再更新狀態
-		if ($isGameFinished) return true;
+		// 如果遊戲已結束，不再更新狀態；明細尚未取得時由輪詢重試
+		if ($isGameFinished) {
+			void finalResultLoader.load();
+			return true;
+		}
 
 		try {
 			const data = await gameService.fetchRoundStatus();
 			if (!roundStatusRequests.isLatest(requestSequence)) return true;
+			isSyncPending = !data;
 			if (!data) {
 				console.warn('[fetchRoundStatus] API 返回空數據，跳過更新');
 				return false;
@@ -332,6 +352,7 @@
 				// 如果 API 返回 finished，設置遊戲結束標記
 				if (data.phase === 'finished') {
 					isGameFinished.set(true);
+					void finalResultLoader.load();
 				}
 			}
 			if (data.isHost !== undefined) {
@@ -340,9 +361,24 @@
 			return true;
 		} catch (error) {
 			// 捕獲錯誤但不阻止遊戲載入
+			if (roundStatusRequests.isLatest(requestSequence)) isSyncPending = true;
 			console.error('[fetchRoundStatus] 獲取回合狀態失敗:', error);
 			return false;
 		}
+	}
+
+	// 完賽事件與明細讀取可能先後抵達，只採用並通知第一份。
+	function applyFinalResult(
+		result: NonNullable<typeof $finalResult>,
+		message: (m: Messages) => string,
+		type: 'success' | 'info'
+	) {
+		if (isDestroyed || $finalResult) return;
+		roundStatusRequests.invalidate();
+		finalResult.set(result);
+		roundPhase.set('finished');
+		isGameFinished.set(true);
+		addNotification(message, type, 5000);
 	}
 
 	function applyPublishedVotingResult(result: PublishedVotingResult) {
@@ -985,24 +1021,20 @@
 
 			if (roomResponse.ok) {
 				const roomData = await roomResponse.json();
-				const currentGameStatus = roomData.game?.status || 'playing';
+				const currentGameStatus: GameStatus = roomData.game?.status || 'playing';
 				onlineVotingEnabled = Boolean(roomData.game?.onlineVotingEnabled);
 
 				// 如果遊戲狀態是 waiting 或 selecting，導向到 lobby 頁面
-				if (currentGameStatus === 'waiting' || currentGameStatus === 'selecting') {
-					goto(`/room/${encodeURIComponent(roomName)}/lobby`, { replaceState: true });
+				if (isLobbyStatus(currentGameStatus)) {
+					goto(getRoomPath(roomName, currentGameStatus), { replaceState: true });
 					return;
 				}
 
 				// 如果遊戲已結束，獲取最終結果並顯示
 				if (currentGameStatus === 'finished') {
-					const finalResultData = await gameService.fetchFinalResult();
-					if (finalResultData && finalResultData.success) {
-						finalResult.set(finalResultData);
-						roundPhase.set('finished');
-						isGameFinished.set(true);
-						addNotification((m) => m.game.alreadyFinished(finalResultData.winner), 'info', 5000);
-					}
+					roundPhase.set('finished');
+					isGameFinished.set(true);
+					await finalResultLoader.load();
 				} else {
 					// 遊戲進行中，正常載入遊戲資料
 					// 首先獲取回合狀態，確保 roundPhase 被正確設置
@@ -1035,21 +1067,6 @@
 						console.log('[socket] Socket 已連線');
 						socket!.emit('join-room', roomName);
 						await fetchRoundStatus();
-
-						// 如果遊戲已結束但還沒有最終結果，主動獲取
-						if ($roundPhase === 'finished' && !$finalResult) {
-							console.log('[socket] 檢測到遊戲已結束，獲取最終結果');
-							const finalResultData = await gameService.fetchFinalResult();
-							if (finalResultData && finalResultData.success) {
-								finalResult.set(finalResultData);
-								isGameFinished.set(true);
-								addNotification(
-									(m) => m.game.alreadyFinished(finalResultData.winner),
-									'info',
-									3000
-								);
-							}
-						}
 
 						await fetchArtifacts();
 						await updatePlayersAndRound();
@@ -1162,28 +1179,12 @@
 
 					// Listen for identification-completed event
 					socket.on('identification-completed', async (data) => {
-						addNotification((m) => m.game.finished(data.winner), 'success', 5000);
-
-						// Update final result
-						finalResult.set(data);
-						roundPhase.set('finished');
-						isGameFinished.set(true);
-
-						// Refresh data
-						await fetchRoundStatus();
+						applyFinalResult(data, (m) => m.game.finished(data.winner), 'success');
 					});
 
 					// Listen for game-finished event
 					socket.on('game-finished', async (data) => {
-						addNotification((m) => m.game.finished(data.winner), 'success', 5000);
-
-						// Update final result
-						finalResult.set(data);
-						roundPhase.set('finished');
-						isGameFinished.set(true);
-
-						// Refresh data
-						await fetchRoundStatus();
+						applyFinalResult(data, (m) => m.game.finished(data.winner), 'success');
 					});
 				} catch (socketError) {
 					console.error('Socket 初始化錯誤:', socketError);
@@ -1215,6 +1216,7 @@
 	});
 
 	onDestroy(() => {
+		isDestroyed = true;
 		if (updateInterval) {
 			clearInterval(updateInterval);
 		}
@@ -1237,16 +1239,6 @@
 
 			// 重新獲取所有數據以確保同步
 			await fetchRoundStatus();
-
-			// 檢查遊戲是否已結束，如果是則獲取最終結果
-			if ($roundPhase === 'finished' && !$finalResult) {
-				const finalResultData = await gameService.fetchFinalResult();
-				if (finalResultData && finalResultData.success) {
-					finalResult.set(finalResultData);
-					isGameFinished.set(true);
-					addNotification((m) => m.game.alreadyFinished(finalResultData.winner), 'info', 3000);
-				}
-			}
 
 			await fetchArtifacts();
 			await updatePlayersAndRound();
@@ -1290,6 +1282,13 @@
 				currentRound={$currentRound}
 				phase={$roundPhase}
 			/>
+		{/if}
+
+		{#if isSyncPending && !$isGameFinished}
+			<div class="left-room-status" role="status" aria-live="polite">
+				<span class="left-room-status-icon" aria-hidden="true">○</span>
+				<span>{$t.game.waitingForSync}</span>
+			</div>
 		{/if}
 
 		{#if leftRoomPlayers.length > 0 && $roundPhase !== 'finished'}

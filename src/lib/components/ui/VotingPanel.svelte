@@ -5,6 +5,7 @@
 	import ArtifactDisplay from '$lib/components/ui/ArtifactDisplay.svelte';
 	import { addNotification } from '$lib/stores/notifications';
 	import type { PublishedVotingResult } from '$lib/types/game';
+	import { createLatestRequestTracker } from '$lib/utils/latestRequest';
 	import { getSocket } from '$lib/utils/socket';
 	import { onDestroy, onMount } from 'svelte';
 
@@ -49,6 +50,7 @@
 	let isSubmittingOnline = false;
 	let showOnlineConfirmDialog = false;
 	let onlineInputsInitialized = false;
+	const onlineStateRequests = createLatestRequestTracker();
 
 	$: onlineAllocated = Object.values(onlineVoteInputs).reduce((sum, chips) => sum + chips, 0);
 	$: onlineAvailable = onlineState
@@ -177,18 +179,19 @@
 
 	async function fetchOnlineVotingState() {
 		if (!onlineVotingEnabled) return;
+		const requestSequence = onlineStateRequests.start();
 		isLoadingOnlineState = true;
 		try {
 			const response = await fetch(`/api/room/${encodeURIComponent(roomName)}/online-voting`, {
 				credentials: 'include'
 			});
+			const data = await response.json();
+			if (!onlineStateRequests.isLatest(requestSequence)) return;
 			if (!response.ok) {
-				const error = await response.json();
-				addNotification(error.message || ((m: Messages) => m.voting.loadFailed), 'error');
+				addNotification(data.message || ((m: Messages) => m.voting.loadFailed), 'error');
 				return;
 			}
 
-			const data = await response.json();
 			onlineState = data;
 			if (!onlineInputsInitialized || data.hasSubmitted) {
 				onlineVoteInputs = Object.fromEntries(
@@ -197,10 +200,11 @@
 				onlineInputsInitialized = true;
 			}
 		} catch (error) {
+			if (!onlineStateRequests.isLatest(requestSequence)) return;
 			console.error('載入線上投票狀態錯誤:', error);
 			addNotification((m) => m.voting.loadNetworkError, 'error');
 		} finally {
-			isLoadingOnlineState = false;
+			if (onlineStateRequests.isLatest(requestSequence)) isLoadingOnlineState = false;
 		}
 	}
 
@@ -242,6 +246,10 @@
 				return;
 			}
 
+			// 提交前送出的讀取可能較晚回來；作廢後立即鎖定，不依賴下一次讀取成功。
+			onlineStateRequests.invalidate();
+			isLoadingOnlineState = false;
+			onlineState = { ...onlineState, hasSubmitted: true, chipBalance: data.chipBalance };
 			addNotification((m) => m.voting.votesLocked, 'success');
 			if (data.completed && data.votingResult) {
 				onVotesSubmitted(data.votingResult);
@@ -267,6 +275,7 @@
 	});
 
 	onDestroy(() => {
+		onlineStateRequests.invalidate();
 		getSocket()?.off('online-voting-progress', handleOnlineVotingProgress);
 	});
 </script>

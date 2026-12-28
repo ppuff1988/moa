@@ -1,7 +1,7 @@
 {
 	"name": "moa",
 	"private": true,
-	"version": "1.6.0",
+	"version": "1.6.1",
 	"type": "module",
 	"packageManager": "npm@12.0.1",
 	"engines": {
@@ -42,6 +42,7 @@
 		"queue:status": "tsx scripts/manage-email-queue.ts status",
 		"queue:retry": "tsx scripts/manage-email-queue.ts retry",
 		"queue:clear": "tsx scripts/manage-email-queue.ts clear",
+		"queue:cancel": "tsx scripts/manage-email-queue.ts cancel",
 		"queue:test": "tsx scripts/manage-email-queue.ts test",
 		"pwa:icons": "node scripts/generate-pwa-icons.js",
 		"pwa:screenshots": "node scripts/generate-pwa-screenshots.js"
@@ -74,7 +75,6 @@
 		"svelte": "^5.0.0",
 		"svelte-check": "^4.0.0",
 		"tailwindcss": "^4.0.0",
-		"tsx": "^4.20.6",
 		"typescript": "^5.0.0",
 		"typescript-eslint": "^8.20.0",
 		"vite": "^7.0.4",
@@ -100,7 +100,8 @@
 		"pg-boss": "^11.1.2",
 		"postgres": "^3.4.5",
 		"socket.io": "^4.8.3",
-		"socket.io-client": "^4.8.3"
+		"socket.io-client": "^4.8.3",
+		"tsx": "^4.20.6"
 	},
 	"lint-staged": {
 		"*.{js,ts,svelte}": [

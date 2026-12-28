@@ -84,21 +84,22 @@ make check-env
 
 ### 資料庫相關
 
-| 指令                 | 說明                         |
-| -------------------- | ---------------------------- |
-| `npm run db:start`   | 啟動資料庫（Docker Compose） |
-| `npm run db:migrate` | 執行資料庫遷移               |
-| `npm run db:reset`   | 重置資料庫                   |
-| `npm run db:studio`  | 開啟 Drizzle Studio          |
+| 指令                 | 說明                                   |
+| -------------------- | -------------------------------------- |
+| `npm run db:start`   | 啟動資料庫（Docker Compose）           |
+| `npm run db:migrate` | 執行資料庫遷移                         |
+| `npm run db:reset`   | 刪除所有資料並重建結構，僅限開發資料庫 |
+| `npm run db:studio`  | 開啟 Drizzle Studio                    |
 
 ### 郵件隊列
 
-| 指令                   | 說明                        |
-| ---------------------- | --------------------------- |
-| `npm run worker:email` | 啟動郵件 Worker（開發模式） |
-| `npm run queue:status` | 查看郵件佇列狀態            |
-| `npm run queue:retry`  | 重試失敗的郵件              |
-| `npm run queue:clear`  | 清空郵件佇列                |
+| 指令                   | 說明                         |
+| ---------------------- | ---------------------------- |
+| `npm run worker:email` | 啟動郵件 Worker（開發模式）  |
+| `npm run queue:status` | 查看郵件佇列狀態             |
+| `npm run queue:retry`  | 重試失敗的郵件               |
+| `npm run queue:clear`  | 刪除失敗紀錄，不影響待寄郵件 |
+| `npm run queue:cancel` | 預覽或取消待寄郵件           |
 
 ## 🔧 Makefile 指令
 

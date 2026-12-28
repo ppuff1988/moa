@@ -16,6 +16,7 @@ interface ClaudeReview {
 	reason: string;
 	summary: string;
 	findings: Finding[];
+	skipped?: boolean;
 }
 
 interface CodexReview {
@@ -44,6 +45,7 @@ interface Gate {
 		reviewComments: unknown[];
 		headSha: string;
 	}): CodexReview;
+	skippedClaude(): ClaudeReview;
 }
 
 const gate = createRequire(import.meta.url)(
@@ -110,6 +112,15 @@ describe('AI Review 判定規則', () => {
 	it.each([
 		['Codex 額度用完、Claude 通過', codexUnavailable, claudePassed, 'success', 'Claude 審查通過'],
 		['Claude 沒完成、Codex 通過', codexPassed, claudeUnavailable, 'success', 'Codex 審查通過'],
+		['Codex 通過、沒有執行 Claude', codexPassed, gate.skippedClaude(), 'success', 'Codex 審查通過'],
+		['Codex 發現問題、沒有執行 Claude', codexFound, gate.skippedClaude(), 'failure', 'Codex 2 個'],
+		[
+			'略過 Claude 後 Codex 結果失效',
+			codexUnavailable,
+			gate.skippedClaude(),
+			'failure',
+			'都沒有完成審查'
+		],
 		['兩者都通過', codexPassed, claudePassed, 'success', 'Codex、Claude 審查通過'],
 		['兩者都沒完成', codexUnavailable, claudeUnavailable, 'failure', '都沒有完成審查'],
 		['Claude 發現問題', codexPassed, claudeFound, 'failure', 'Claude 1 個'],
@@ -331,6 +342,60 @@ describe('AI Review workflow 步驟', () => {
 		expect(harness.core.setOutput).not.toHaveBeenCalled();
 	});
 
+	it.each([
+		['Codex 通過', [codexSummary('completed')], 'false'],
+		['Codex 發現問題', [codexSummary('completed', HEAD_SHA, true)], 'false'],
+		['Codex 額度用完', [codexSummary('failed', HEAD_SHA, true)], 'true'],
+		['Codex 沒有啟動', [], 'true'],
+		['Codex 只審查過舊 commit', [codexSummary('completed', OLD_SHA)], 'true']
+	])('%s時決定是否執行 Claude', async (_name, comments, needsClaude) => {
+		const harness = createHarness({ comments });
+
+		await gate.prepareReview(harness);
+
+		expect(harness.core.setOutput).toHaveBeenCalledWith('needs_claude', needsClaude);
+	});
+
+	it('先等進行中的 Codex 完成；逾時才改由 Claude 審查', async () => {
+		let reads = 0;
+		const finishing = createHarness({
+			comments: () => [codexSummary(++reads === 1 ? 'in_progress' : 'completed')]
+		});
+		const sleep = vi.fn(async () => {});
+		await gate.prepareReview({ ...finishing, sleep });
+		expect(sleep).toHaveBeenCalledTimes(1);
+		expect(finishing.core.setOutput).toHaveBeenCalledWith('needs_claude', 'false');
+
+		const stuck = createHarness({ comments: [codexSummary('in_progress')] });
+		await gate.prepareReview({ ...stuck, sleep });
+		expect(stuck.core.setOutput).toHaveBeenCalledWith('needs_claude', 'true');
+	});
+
+	it.each([
+		['沒有既有留言時不新增', [], 0],
+		[
+			'更新舊 commit 的留言',
+			[{ id: 7, user: ACTIONS, body: '<!-- moa-claude-review -->\n舊結果' }],
+			1
+		]
+	])('略過 Claude 仍可通過，%s', async (_name, existing, updates) => {
+		const harness = createHarness({ comments: [codexSummary('completed'), ...existing] });
+
+		await gate.finishReview({
+			...harness,
+			claude: gate.skippedClaude(),
+			pullNumber: 164,
+			headSha: HEAD_SHA
+		});
+
+		expect(harness.github.rest.repos.createCommitStatus).toHaveBeenLastCalledWith(
+			expect.objectContaining({ state: 'success' })
+		);
+		expect(harness.github.rest.issues.createComment).not.toHaveBeenCalled();
+		expect(harness.github.rest.issues.updateComment).toHaveBeenCalledTimes(updates);
+		expect(harness.core.warning).not.toHaveBeenCalled();
+	});
+
 	it('同一個 commit 有多個 PR 時擋下，不共用審查結果', async () => {
 		const harness = createHarness({ pulls: { 165: { base: { sha: 'main-sha', ref: 'main' } } } });
 		harness.context.payload.workflow_run.pull_requests.push({ number: 165 });
@@ -415,6 +480,12 @@ describe('AI Review workflow 權限', () => {
 		workflow.indexOf('\n  claude:'),
 		workflow.indexOf('\n  decide:')
 	);
+
+	it('只有明確判定不需要時才略過 Claude', () => {
+		expect(claudeJob).toContain("needs.prepare.outputs.needs_claude == 'true'");
+		expect(workflow).toContain("process.env.NEEDS_CLAUDE === 'false'");
+		expect(workflow).toContain('NEEDS_CLAUDE: ${{ needs.prepare.outputs.needs_claude }}');
+	});
 
 	it('只從 main 的可信版本啟動，並排除外部 fork', () => {
 		expect(workflow).toContain('workflow_run:');

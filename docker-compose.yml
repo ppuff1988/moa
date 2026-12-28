@@ -73,6 +73,7 @@ services:
       target: worker # 使用輕量化的 worker stage
     container_name: moa_email_worker
     restart: always
+    stop_grace_period: 45s # 需大於 email-queue.ts 的 QUEUE_STOP_TIMEOUT_MS
     environment:
       NODE_ENV: development
       DATABASE_URL: postgres://${POSTGRES_USER:-moa_user}:${POSTGRES_PASSWORD:-moa_pass}@db:5432/${POSTGRES_DB:-moa_db}

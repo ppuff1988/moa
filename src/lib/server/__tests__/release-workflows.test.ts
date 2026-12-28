@@ -474,7 +474,25 @@ describe('release workflow contracts', () => {
 		expect(deploy).toContain('DEPLOYMENT_SUCCEEDED=true');
 		expect(deploy).toContain('已持久化 rollback image 選擇');
 		expect(deploy).toContain('回復舊版本');
-		expect(deploy).toContain('stop --timeout 30 app email-worker');
+	});
+
+	it('gives the email worker longer to stop than the queue waits for a sending email', () => {
+		const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
+		const queueTimeout =
+			Number(
+				read('src/lib/server/email-queue.ts')
+					.match(/QUEUE_STOP_TIMEOUT_MS = ([\d_]+)/)![1]
+					.replaceAll('_', '')
+			) / 1000;
+		const deployTimeout = Number(
+			read('deploy-prod.sh').match(/stop --timeout (\d+) app email-worker/)![1]
+		);
+
+		expect(deployTimeout).toBeGreaterThan(queueTimeout);
+		for (const compose of ['docker-compose.yml', 'docker-compose.prod.yml']) {
+			const gracePeriod = Number(read(compose).match(/stop_grace_period: (\d+)s/)![1]);
+			expect(gracePeriod, compose).toBeGreaterThan(queueTimeout);
+		}
 	});
 
 	it('actively restores both previous images when service replacement fails', () => {
@@ -921,10 +939,11 @@ describe('Docker image Node.js engine alignment', () => {
 	const packageJson = JSON.parse(readFileSync(resolve(process.cwd(), 'package.json'), 'utf8')) as {
 		engines: { node: string };
 		packageManager: string;
+		dependencies: Record<string, string>;
 	};
 	const expectedNodeImage = `node:${packageJson.engines.node.replace(/^\^/, '')}-alpine`;
 	const expectedNpmVersion = packageJson.packageManager.match(/^npm@(.+)$/)?.[1] ?? '';
-	const dockerfiles = ['Dockerfile', 'Dockerfile.worker', '.devcontainer/Dockerfile.devcontainer'];
+	const dockerfiles = ['Dockerfile', '.devcontainer/Dockerfile.devcontainer'];
 
 	it.each(dockerfiles)('%s uses the package Node engine minimum for every stage', (dockerfile) => {
 		const contents = readFileSync(resolve(process.cwd(), dockerfile), 'utf8');
@@ -952,20 +971,28 @@ describe('Docker image Node.js engine alignment', () => {
 		expect(dockerfile).toContain(`npm install -g npm@${expectedNpmVersion}`);
 	});
 
-	it.each(['Dockerfile', 'Dockerfile.worker'])(
-		'%s installs the package manager version before npm ci in every stage',
-		(dockerfile) => {
-			const contents = readFileSync(resolve(process.cwd(), dockerfile), 'utf8');
-			const stages = contents.split(/^\s*FROM\b/gm).slice(1);
+	it('installs the package manager version before npm ci in every stage', () => {
+		const contents = readFileSync(resolve(process.cwd(), 'Dockerfile'), 'utf8');
+		const stages = contents.split(/^\s*FROM\b/gm).slice(1);
 
-			for (const stage of stages) {
-				const npmCiIndex = stage.indexOf('npm ci');
-				if (npmCiIndex === -1) continue;
+		for (const stage of stages) {
+			const npmCiIndex = stage.indexOf('npm ci');
+			if (npmCiIndex === -1) continue;
 
-				const npmInstallIndex = stage.indexOf(`npm install -g npm@${expectedNpmVersion}`);
-				expect(npmInstallIndex).toBeGreaterThanOrEqual(0);
-				expect(npmInstallIndex).toBeLessThan(npmCiIndex);
-			}
+			const npmInstallIndex = stage.indexOf(`npm install -g npm@${expectedNpmVersion}`);
+			expect(npmInstallIndex).toBeGreaterThanOrEqual(0);
+			expect(npmInstallIndex).toBeLessThan(npmCiIndex);
 		}
-	);
+	});
+
+	it('runs the email worker with the locked tsx version and reports its health', () => {
+		const contents = readFileSync(resolve(process.cwd(), 'Dockerfile'), 'utf8');
+		const worker = contents.slice(contents.indexOf('AS worker'));
+
+		expect(contents).not.toMatch(/npm install -g (?!npm@)/);
+		expect(packageJson.dependencies).toHaveProperty('tsx');
+		expect(worker).toContain('CMD ["node", "scripts/email-worker-health.js"]');
+		// 不經由 tsx 指令啟動，停止信號才會直接送到 worker
+		expect(worker).toContain('CMD ["node", "--import", "tsx", "scripts/email-worker.ts"]');
+	});
 });

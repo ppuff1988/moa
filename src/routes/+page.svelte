@@ -10,6 +10,7 @@
 	import { useLeaveRoom } from '$lib/composables/useLeaveRoom';
 	import { useI18n } from '$lib/i18n';
 	import { logout as logoutUser } from '$lib/utils/jwt';
+	import { getRoomPath } from '$lib/utils/roomPath';
 	import { onMount } from 'svelte';
 	import type { PageData } from './$types';
 
@@ -76,11 +77,7 @@
 	function backToRoom() {
 		if (!currentGame) return;
 
-		const { roomName, status } = currentGame;
-		const basePath = `/room/${encodeURIComponent(roomName)}`;
-		window.location.href = ['waiting', 'selection'].includes(status)
-			? `${basePath}/lobby`
-			: `${basePath}/game`;
+		window.location.href = getRoomPath(currentGame.roomName, currentGame.status);
 	}
 
 	// 防止瀏覽器快取造成的登出後返回問題

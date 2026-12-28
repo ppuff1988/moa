@@ -674,6 +674,7 @@ export const zhTW = {
 		pageTitle: (roomName: string) => `遊戲中 - ${roomName} - 古董局中局非官方APP`,
 		pageDescription: (roomName: string) => `正在房間 ${roomName} 進行古董局中局桌遊對局`,
 		loading: '載入遊戲中...',
+		waitingForSync: '連線不穩，等待同步最新狀態…',
 		loadingResult: '載入最終結果中...',
 		nameSeparator: '、',
 		leftRoom: '已離開房間，等待玩家重新加入',

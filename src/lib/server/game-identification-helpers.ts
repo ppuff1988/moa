@@ -1,5 +1,5 @@
 import { db } from '$lib/server/db';
-import { gamePlayers, roles, user, identificationVotes } from '$lib/server/db/schema';
+import { gamePlayers, roles, user } from '$lib/server/db/schema';
 import type { StoredIdentificationVote } from '$lib/server/identification-voting';
 import { and, eq, isNull } from 'drizzle-orm';
 
@@ -65,7 +65,8 @@ export interface IdentificationResults {
 }
 
 /**
- * 獲取遊戲中所有玩家及其角色資訊
+ * 獲取目前仍在房間內的玩家及其角色資訊，供進行中的投票使用。
+ * 結算結果請改用 game-final-result 的完整參賽名單。
  */
 export async function getPlayersWithRoles(
 	gameId: string,
@@ -95,19 +96,6 @@ export async function getPlayersWithRoles(
 /**
  * 計算鑑人投票結果
  */
-export async function calculateIdentificationResults(
-	gameId: string,
-	playersWithRoles: PlayerWithRole[],
-	executor: Pick<typeof db, 'select'> = db
-): Promise<IdentificationResults> {
-	const votes = await executor
-		.select()
-		.from(identificationVotes)
-		.where(eq(identificationVotes.gameId, gameId));
-
-	return calculateIdentificationResultsFromVotes(playersWithRoles, votes);
-}
-
 export function calculateIdentificationResultsFromVotes(
 	playersWithRoles: PlayerWithRole[],
 	votes: StoredIdentificationVote[]

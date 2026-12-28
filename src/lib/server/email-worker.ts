@@ -2,36 +2,27 @@
  * Email Worker 郵件工作處理器
  * 從 pg-boss 隊列中取出郵件任務並發送
  */
-import { getEmailQueue, EMAIL_QUEUE_NAME, type EmailJob } from './email-queue';
+import { getEmailQueue, stopEmailQueue, EMAIL_QUEUE_NAME, type EmailJob } from './email-queue';
 import { sendEmail } from './email';
 import type PgBoss from 'pg-boss';
 
 let isWorkerRunning = false;
 
 /**
- * 郵件處理 Handler
+ * 郵件處理 Handler。拋出錯誤時，pg-boss 會依設定重試該封郵件。
  */
-async function handleEmailJob(jobs: PgBoss.Job<EmailJob>[]): Promise<void> {
-	for (const job of jobs) {
-		const { to, subject, html, text } = job.data;
+async function handleEmailJob([job]: PgBoss.Job<EmailJob>[]): Promise<void> {
+	const { to, subject, html, text } = job.data;
 
-		console.log(`📮 處理郵件任務 [${job.id}]: 發送給 ${to}`);
+	console.log(`📮 處理郵件任務 [${job.id}]: 發送給 ${to}`);
 
-		try {
-			const success = await sendEmail({ to, subject, html, text });
-
-			if (!success) {
-				const error = new Error('郵件發送失敗');
-				console.error(`❌ 郵件任務 [${job.id}] 處理失敗:`, error);
-				throw error;
-			}
-
-			console.log(`✅ 郵件任務 [${job.id}] 處理成功`);
-		} catch (error) {
-			console.error(`❌ 郵件任務 [${job.id}] 處理失敗:`, error);
-			throw error; // 重新拋出錯誤以觸發 pg-boss 的重試機制
-		}
+	const success = await sendEmail({ to, subject, html, text });
+	if (!success) {
+		console.error(`❌ 郵件任務 [${job.id}] 處理失敗`);
+		throw new Error('郵件發送失敗');
 	}
+
+	console.log(`✅ 郵件任務 [${job.id}] 處理成功`);
 }
 
 /**
@@ -43,45 +34,29 @@ export async function startEmailWorker(): Promise<void> {
 		return;
 	}
 
-	try {
-		console.log('🚀 啟動郵件 Worker...');
+	console.log('🚀 啟動郵件 Worker...');
 
-		const queue = await getEmailQueue();
+	const queue = await getEmailQueue();
+	await queue.work<EmailJob>(
+		EMAIL_QUEUE_NAME,
+		{
+			// pg-boss 以批次為單位標記成功或失敗；一次一封，失敗才不會讓已寄出的郵件重寄
+			batchSize: 1,
+			pollingIntervalSeconds: 1
+		},
+		handleEmailJob
+	);
 
-		// 註冊工作處理器
-		await queue.work<EmailJob>(
-			EMAIL_QUEUE_NAME,
-			{
-				batchSize: 5, // 一次處理的任務數量
-				pollingIntervalSeconds: 5 // 輪詢間隔（秒）
-			},
-			handleEmailJob
-		);
-
-		isWorkerRunning = true;
-		console.log('✅ 郵件 Worker 啟動成功');
-
-		// 監聽錯誤事件
-		queue.on('error', (error: Error) => {
-			console.error('❌ 郵件 Worker 錯誤:', error);
-		});
-	} catch (error) {
-		console.error('❌ 郵件 Worker 啟動失敗:', error);
-		isWorkerRunning = false;
-		throw error;
-	}
+	isWorkerRunning = true;
+	console.log('✅ 郵件 Worker 啟動成功');
 }
 
 /**
- * 停止郵件 Worker
+ * 停止郵件 Worker：停止取件，等進行中的郵件完成後關閉隊列
  */
 export async function stopEmailWorker(): Promise<void> {
-	if (isWorkerRunning) {
-		console.log('🛑 停止郵件 Worker...');
-		// pg-boss 的 stop() 會自動停止所有 worker
-		isWorkerRunning = false;
-		console.log('✅ 郵件 Worker 已停止');
-	}
+	isWorkerRunning = false;
+	await stopEmailQueue();
 }
 
 /**

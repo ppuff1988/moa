@@ -2,6 +2,7 @@
 	import { useI18n } from '$lib/i18n';
 	import type { Messages } from '$lib/i18n/messages/zh-TW';
 	import { addNotification } from '$lib/stores/notifications';
+	import { createLatestRequestTracker } from '$lib/utils/latestRequest';
 	import { getSocket } from '$lib/utils/socket';
 	import { onDestroy, onMount } from 'svelte';
 
@@ -34,6 +35,7 @@
 	let allPlayersVoted = false;
 	let isPublishing = false;
 	let phaseElement: HTMLDivElement | null = null;
+	const statusRequests = createLatestRequestTracker();
 
 	// 根據當前角色決定可以投票的對象
 	$: currentPlayerRole = players.find((p) => p.userId === currentUser?.id)?.roleName;
@@ -51,6 +53,7 @@
 
 	// 獲取投票狀態
 	const fetchVotingStatus = async () => {
+		const requestSequence = statusRequests.start();
 		try {
 			const response = await fetch(
 				`/api/room/${encodeURIComponent(roomName)}/identification-status`,
@@ -61,6 +64,7 @@
 
 			if (response.ok) {
 				const data = await response.json();
+				if (!statusRequests.isLatest(requestSequence)) return;
 				votedCount = data.votedCount;
 				totalEligibleVoters = data.totalEligibleVoters;
 				hasVoted = data.hasVoted;
@@ -96,6 +100,7 @@
 				votedCount = data.votedCount;
 				totalEligibleVoters = data.totalEligibleVoters;
 				addNotification((m) => m.identifyPhase.submitted, 'success');
+				void fetchVotingStatus();
 			} else {
 				const error = await response.json();
 				addNotification(error.message || ((m: Messages) => m.identifyPhase.submitFailed), 'error');
@@ -133,6 +138,34 @@
 		}
 	};
 
+	const handlePlayerVoted = (data: { votedCount: number; totalEligibleVoters: number }) => {
+		votedCount = data.votedCount;
+		totalEligibleVoters = data.totalEligibleVoters;
+
+		// 檢查是否所有人都投票了
+		if (data.votedCount >= data.totalEligibleVoters) {
+			allPlayersVoted = true;
+		}
+
+		addNotification(
+			(m) => m.identifyPhase.playerVoted(data.votedCount, data.totalEligibleVoters),
+			'info',
+			2000
+		);
+		// 取代尚未完成的舊讀取，避免進度倒退。
+		void fetchVotingStatus();
+	};
+
+	const handleAllPlayersVoted = (data: { message: string }) => {
+		allPlayersVoted = true;
+		addNotification(data.message, 'success', 4000);
+		void fetchVotingStatus();
+	};
+
+	const handleVisibilityChange = () => {
+		if (document.visibilityState === 'visible') void fetchVotingStatus();
+	};
+
 	onMount(() => {
 		// 自動滾動到鑑人階段
 		if (phaseElement) {
@@ -144,43 +177,26 @@
 			}, 100);
 		}
 
+		void fetchVotingStatus();
+		document.addEventListener('visibilitychange', handleVisibilityChange);
+
 		const socket = getSocket();
-		if (!socket) return;
-
-		socket.on(
-			'player-voted-identification',
-			(data: { votedCount: number; totalEligibleVoters: number; playerId: number }) => {
-				votedCount = data.votedCount;
-				totalEligibleVoters = data.totalEligibleVoters;
-
-				// 檢查是否所有人都投票了
-				if (data.votedCount >= data.totalEligibleVoters) {
-					allPlayersVoted = true;
-				}
-
-				addNotification(
-					(m) => m.identifyPhase.playerVoted(data.votedCount, data.totalEligibleVoters),
-					'info',
-					2000
-				);
-			}
-		);
-
-		socket.on('all-players-voted-identification', (data: { message: string }) => {
-			allPlayersVoted = true;
-			addNotification(data.message, 'success', 4000);
-		});
-
-		// 初始化時獲取投票狀態
-		fetchVotingStatus();
+		socket?.on('player-voted-identification', handlePlayerVoted);
+		socket?.on('all-players-voted-identification', handleAllPlayersVoted);
+		// 伺服器在（重新）加入房間成功後才送出 room-update；此時補讀可涵蓋斷線期間錯過的投票。
+		socket?.on('room-update', fetchVotingStatus);
 	});
 
 	onDestroy(() => {
-		const socket = getSocket();
-		if (!socket) return;
+		statusRequests.invalidate();
+		if (typeof document !== 'undefined') {
+			document.removeEventListener('visibilitychange', handleVisibilityChange);
+		}
 
-		socket.off('player-voted-identification');
-		socket.off('all-players-voted-identification');
+		const socket = getSocket();
+		socket?.off('player-voted-identification', handlePlayerVoted);
+		socket?.off('all-players-voted-identification', handleAllPlayersVoted);
+		socket?.off('room-update', fetchVotingStatus);
 	});
 </script>
 

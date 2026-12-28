@@ -15,9 +15,29 @@ export interface EmailJob {
 	text?: string;
 }
 
-let boss: PgBoss | null = null;
-let isStarting = false;
-let isStopped = false;
+/** 各狀態的任務數量，名稱與 pg-boss 的 job state 一致 */
+export interface QueueStatus {
+	/** 等待寄送 */
+	created: number;
+	/** 寄送失敗，等待自動重試 */
+	retry: number;
+	active: number;
+	completed: number;
+	cancelled: number;
+	/** 已用完重試次數 */
+	failed: number;
+	total: number;
+}
+
+/** 等待進行中郵件完成的時間。容器的 stop_grace_period 與部署的 stop --timeout 必須更長。 */
+export const QUEUE_STOP_TIMEOUT_MS = 30_000;
+
+/** 待寄郵件最多保留 48 小時 */
+const RETENTION_SECONDS = 172_800;
+
+let queuePromise: Promise<PgBoss> | null = null;
+let stopPromise: Promise<void> | null = null;
+let signalHandlersRegistered = false;
 
 /**
  * 手動處理環境變數替換
@@ -29,80 +49,78 @@ function resolveEnvironmentVariables(str: string | undefined): string {
 	});
 }
 
-/**
- * 獲取 pg-boss 實例
- */
-export async function getEmailQueue(): Promise<PgBoss> {
-	if (boss && !isStopped) {
-		return boss;
+/** 啟動失敗時關閉已開啟的連線；pg-boss 的 stop() 對尚未完成啟動的實例不會有動作。 */
+async function discardQueue(boss: PgBoss): Promise<void> {
+	try {
+		await boss.stop({ graceful: false });
+		const db = boss.getDb() as { opened?: boolean; close?: () => Promise<void> };
+		if (db.opened) await db.close?.();
+	} catch (error) {
+		console.error('❌ 清理未完成啟動的郵件隊列時出錯:', error);
+	}
+}
+
+async function startQueue(): Promise<PgBoss> {
+	const databaseUrl = resolveEnvironmentVariables(process.env.DATABASE_URL);
+
+	if (!databaseUrl || databaseUrl.includes('dummy')) {
+		throw new Error('DATABASE_URL 未正確配置');
 	}
 
-	// 防止重複初始化
-	if (isStarting) {
-		// 等待初始化完成
-		while (isStarting) {
-			await new Promise((resolve) => setTimeout(resolve, 100));
-		}
-		if (boss && !isStopped) {
-			return boss;
-		}
-	}
+	console.log('📬 初始化郵件隊列服務 (pg-boss)...');
 
-	isStarting = true;
-	isStopped = false;
+	const boss = new PgBoss({
+		connectionString: databaseUrl,
+		// 監控選項
+		monitorIntervalSeconds: 60
+	});
+	// 沒有監聽 error 時，背景維護的暫時性錯誤會讓整個程序結束
+	boss.on('error', (error) => console.error('❌ 郵件隊列錯誤:', error));
 
 	try {
-		const databaseUrl = resolveEnvironmentVariables(process.env.DATABASE_URL);
-
-		if (!databaseUrl || databaseUrl.includes('dummy')) {
-			isStarting = false;
-			throw new Error('DATABASE_URL 未正確配置');
-		}
-
-		console.log('📬 初始化郵件隊列服務 (pg-boss)...');
-
-		boss = new PgBoss({
-			connectionString: databaseUrl,
-			// 監控選項
-			monitorIntervalSeconds: 60
-		});
-
-		// 創建預設隊列配置
 		await boss.start();
-
-		// 配置郵件隊列選項
 		await boss.createQueue(EMAIL_QUEUE_NAME, {
 			retryLimit: 5, // 最多重試 5 次
 			retryDelay: 60, // 初始重試延遲 60 秒
 			retryBackoff: true, // 啟用指數退避（每次重試延遲翻倍）
 			expireInSeconds: 7200, // 2小時後過期
-			retentionSeconds: 172800 // 保留 48小時（包含失敗記錄）
+			retentionSeconds: RETENTION_SECONDS
 		});
-
-		console.log('✅ 郵件隊列服務啟動成功');
-
-		// 處理進程退出時的清理
-		const cleanup = async () => {
-			if (boss && !isStopped) {
-				console.log('🛑 正在停止郵件隊列服務...');
-				isStopped = true;
-				await boss.stop({ timeout: 30000 });
-				console.log('✅ 郵件隊列服務已停止');
-			}
-		};
-
-		process.on('SIGTERM', cleanup);
-		process.on('SIGINT', cleanup);
-		process.on('beforeExit', cleanup);
-
-		return boss;
 	} catch (error) {
-		console.error('❌ 郵件隊列服務初始化失敗:', error);
-		isStarting = false;
+		await discardQueue(boss);
 		throw error;
-	} finally {
-		isStarting = false;
 	}
+
+	console.log('✅ 郵件隊列服務啟動成功');
+	return boss;
+}
+
+function registerSignalHandlers(): void {
+	if (signalHandlersRegistered) return;
+	signalHandlersRegistered = true;
+
+	const stop = () => {
+		stopEmailQueue().catch((error) => console.error('❌ 停止郵件隊列服務時出錯:', error));
+	};
+	process.on('SIGTERM', stop);
+	process.on('SIGINT', stop);
+}
+
+/**
+ * 獲取 pg-boss 實例。
+ * 同時呼叫會等待同一次初始化；完全就緒後才回傳，失敗則釋放，讓下次呼叫重新嘗試。
+ */
+export function getEmailQueue(): Promise<PgBoss> {
+	if (!queuePromise) {
+		registerSignalHandlers();
+		const starting = startQueue().catch((error) => {
+			console.error('❌ 郵件隊列服務初始化失敗:', error);
+			if (queuePromise === starting) queuePromise = null;
+			throw error;
+		});
+		queuePromise = starting;
+	}
+	return queuePromise;
 }
 
 /**
@@ -152,114 +170,97 @@ export async function queueEmailBatch(emails: EmailJob[]): Promise<void> {
 	}
 }
 
-/**
- * 獲取隊列狀態
- */
-export async function getQueueStatus() {
-	try {
-		const queue = await getEmailQueue();
-		const stats = await queue.getQueueStats(EMAIL_QUEUE_NAME);
-
-		return {
-			created: stats.queuedCount || 0,
-			active: stats.activeCount || 0,
-			completed: 0, // pg-boss 不直接提供此數據
-			failed: 0, // pg-boss 不直接提供此數據
-			total: stats.totalCount || 0
-		};
-	} catch (error) {
-		console.error('❌ 獲取隊列狀態失敗:', error);
-		return null;
-	}
+/** 查詢本隊列的任務。pg-boss 沒有提供依狀態計數或批次處理的介面，因此直接使用它的資料表。 */
+async function queryJobs(sql: string, values: unknown[] = []) {
+	const queue = await getEmailQueue();
+	const result = await queue.getDb().executeSql(sql, [EMAIL_QUEUE_NAME, ...values]);
+	// 連線關閉後 executeSql 不會拋錯，而是沒有回傳值
+	if (!result) throw new Error('郵件隊列的資料庫連線已關閉');
+	return result.rows;
 }
 
 /**
- * 重試失敗的任務
+ * 獲取隊列狀態。無法取得時會拋出錯誤，不以 0 代替。
+ */
+export async function getQueueStatus(): Promise<QueueStatus> {
+	const rows: { state: Exclude<keyof QueueStatus, 'total'>; count: number }[] = await queryJobs(
+		'SELECT state, count(*)::int AS count FROM pgboss.job WHERE name = $1 GROUP BY state'
+	);
+
+	const status: QueueStatus = {
+		created: 0,
+		retry: 0,
+		active: 0,
+		completed: 0,
+		cancelled: 0,
+		failed: 0,
+		total: 0
+	};
+	for (const { state, count } of rows) {
+		status[state] = count;
+		status.total += count;
+	}
+	return status;
+}
+
+/**
+ * 讓失敗的任務再寄送一次，沿用原本的任務，回傳實際筆數。
+ * 不用 pg-boss 的 retry()：它保留原本的期限，較舊的任務可能在寄出前就被清除。
  */
 export async function retryFailedJobs(): Promise<number> {
-	try {
-		const queue = await getEmailQueue();
-
-		// 使用 pg-boss 的內部方法獲取失敗的任務
-		// pg-boss 將失敗的任務存儲在同一張表中，狀態為 'failed'
-
-		// 方法1：直接訪問 pg-boss 的內部數據庫
-		// 這需要我們使用原始 SQL 查詢
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const db = (queue as any).db;
-
-		if (!db) {
-			console.log('⚠️ 無法訪問數據庫連接，使用替代方法');
-			return 0;
-		}
-
-		// 查詢失敗的任務
-		const failedJobs = await db.query(
-			`SELECT id, name, data FROM pgboss.job 
-			 WHERE name = $1 
-			 AND state = 'failed' 
-			 AND retrycount >= retrylimit
-			 LIMIT 100`,
-			[EMAIL_QUEUE_NAME]
-		);
-
-		if (!failedJobs || failedJobs.rows.length === 0) {
-			console.log('✅ 沒有需要重試的失敗任務');
-			return 0;
-		}
-
-		// 將失敗的任務重新加入隊列
-		let retryCount = 0;
-		for (const job of failedJobs.rows) {
-			try {
-				await queue.send(EMAIL_QUEUE_NAME, job.data, {
-					retryLimit: 5,
-					retryDelay: 60,
-					retryBackoff: true,
-					expireInSeconds: 7200
-				});
-				retryCount++;
-			} catch (error) {
-				console.error(`❌ 重試任務 ${job.id} 失敗:`, error);
-			}
-		}
-
-		console.log(`✅ 已重新執行 ${retryCount} 個失敗的任務`);
-		return retryCount;
-	} catch (error) {
-		console.error('❌ 重試失敗任務時出錯:', error);
-		console.log('💡 提示：pg-boss 會自動重試失敗的任務（根據 retryLimit 配置）');
-		console.log('   如果任務已達到最大重試次數，您可以：');
-		console.log('   1. 修復問題（如 SMTP 配置）');
-		console.log('   2. 使用 "test" 重新發送測試郵件');
-		return 0;
-	}
+	const rows = await queryJobs(
+		`UPDATE pgboss.job
+		 SET state = 'retry',
+			retry_limit = retry_count + 1,
+			start_after = now(),
+			completed_on = NULL,
+			keep_until = GREATEST(keep_until, now() + $2::int * interval '1 second')
+		 WHERE name = $1 AND state = 'failed'
+		 RETURNING id`,
+		[RETENTION_SECONDS]
+	);
+	return rows.length;
 }
 
 /**
- * 清除失敗的任務
+ * 刪除失敗紀錄，回傳實際筆數。待寄、處理中及其他狀態的任務不受影響。
  */
 export async function clearFailedJobs(): Promise<number> {
-	try {
-		const queue = await getEmailQueue();
-		// 刪除隊列中的任務
-		await queue.deleteQueuedJobs(EMAIL_QUEUE_NAME);
-		console.log(`✅ 已清除隊列中的任務`);
-		return 1;
-	} catch (error) {
-		console.error('❌ 清除失敗任務時出錯:', error);
-		return 0;
-	}
+	const rows = await queryJobs(
+		"DELETE FROM pgboss.job WHERE name = $1 AND state = 'failed' RETURNING id"
+	);
+	return rows.length;
 }
 
 /**
- * 停止郵件隊列服務
+ * 取消尚未寄出的任務（created、retry），回傳實際筆數。處理中的任務不受影響。
  */
-export async function stopEmailQueue(): Promise<void> {
-	if (boss && !isStopped) {
-		isStopped = true;
-		await boss.stop({ timeout: 30000 });
-		boss = null;
+export async function cancelPendingJobs(): Promise<number> {
+	const rows = await queryJobs(
+		`UPDATE pgboss.job SET state = 'cancelled', completed_on = now()
+		 WHERE name = $1 AND state IN ('created', 'retry') RETURNING id`
+	);
+	return rows.length;
+}
+
+/**
+ * 停止郵件隊列服務：停止取件，等進行中的任務完成後關閉連線。
+ * 重複呼叫（例如信號處理與 Worker 關機流程）會等待同一次停止。
+ */
+export function stopEmailQueue(): Promise<void> {
+	if (stopPromise) return stopPromise;
+	if (!queuePromise) return Promise.resolve();
+
+	const starting = queuePromise;
+	stopPromise = (async () => {
+		const boss = await starting.catch(() => null);
+		if (!boss) return;
+		console.log('🛑 正在停止郵件隊列服務...');
+		await boss.stop({ timeout: QUEUE_STOP_TIMEOUT_MS });
 		console.log('✅ 郵件隊列服務已停止');
-	}
+	})().finally(() => {
+		if (queuePromise === starting) queuePromise = null;
+		stopPromise = null;
+	});
+	return stopPromise;
 }

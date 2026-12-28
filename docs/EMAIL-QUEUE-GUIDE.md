@@ -87,10 +87,7 @@ docker logs moa_email_worker --tail 10
 ```powershell
 npm run queue:status
 
-# 應該看到總計任務數增加，待處理為 0
-# 待處理任務: 0
-# 處理中任務: 0
-# 總計任務:   X (會增加)
+# 應該看到已完成增加，待處理與失敗為 0
 ```
 
 **🎉 如果以上步驟都正常，系統已完全串起來！**
@@ -169,7 +166,8 @@ services:
   email-worker:
     build:
       context: .
-      dockerfile: Dockerfile.worker
+      dockerfile: Dockerfile
+      target: worker
     container_name: moa_email_worker
     restart: unless-stopped
     depends_on:
@@ -294,31 +292,33 @@ export const POST: RequestHandler = async ({ request }) => {
 # 查看隊列狀態
 npm run queue:status
 
-# 輸出範例：
-# ✅ 郵件隊列狀態:
-# 待處理任務: 5
-# 處理中任務: 2
-# 總計任務:   7
-
-# 重試失敗的任務
+# 將失敗 (failed) 的任務再寄送一次
 npm run queue:retry
 
-# 輸出範例：
-# 🔄 正在重試失敗的任務...
-# ✅ 已重新執行 3 個失敗的任務
-# 💡 提示：這些任務將按照重試策略重新執行
-#    - 重試次數：最多 5 次
-#    - 重試間隔：60s, 120s, 240s, 480s, 960s (指數退避)
-
-# 清除失敗的任務
+# 刪除失敗 (failed) 紀錄；加上 --dry-run 只預覽筆數
+npm run queue:clear -- --dry-run
 npm run queue:clear
+
+# 取消尚未寄出的郵件 (created、retry)；不加 --yes 只預覽筆數
+npm run queue:cancel
+npm run queue:cancel -- --yes
 
 # 發送測試郵件
 npm run queue:test [email]
-
-# 清除失敗的任務
-npm run queue:clear
 ```
+
+各指令影響的任務狀態：
+
+| 狀態        | 意義                   | `queue:retry` | `queue:clear` | `queue:cancel` |
+| ----------- | ---------------------- | ------------- | ------------- | -------------- |
+| `created`   | 等待寄送               | —             | —             | 取消           |
+| `retry`     | 寄送失敗，等待自動重試 | —             | —             | 取消           |
+| `active`    | 寄送中                 | —             | —             | —              |
+| `completed` | 已寄出                 | —             | —             | —              |
+| `cancelled` | 已取消                 | —             | —             | —              |
+| `failed`    | 已用完重試次數         | 再寄送一次    | 刪除紀錄      | —              |
+
+取消後，收件者不會收到那些郵件，包含驗證信與重設密碼信。每個指令都會回報實際筆數，執行失敗時退出碼為 1。
 
 ### Worker 管理
 
@@ -448,11 +448,11 @@ SMTP_FROM_NAME=古董局中局
 
 ```typescript
 {
-  retryLimit: 3,           // 失敗重試 3 次
-  retryDelay: 60,          // 重試延遲 60 秒
-  retryBackoff: true,      // 使用指數退避
-  expireInSeconds: 3600,   // 1 小時後過期
-  retentionSeconds: 86400  // 保留 24 小時
+  retryLimit: 5,            // 失敗重試 5 次
+  retryDelay: 60,           // 重試延遲 60 秒
+  retryBackoff: true,       // 使用指數退避
+  expireInSeconds: 7200,    // 2 小時後過期
+  retentionSeconds: 172800  // 待寄郵件保留 48 小時
 }
 ```
 
@@ -462,22 +462,21 @@ SMTP_FROM_NAME=古董局中局
 
 ```typescript
 {
-  batchSize: 5,                // 一次處理 5 封郵件
-  pollingIntervalSeconds: 5    // 每 5 秒檢查新任務
+  batchSize: 1,                // 一次一封，不可調高
+  pollingIntervalSeconds: 1    // 每秒檢查新任務
 }
 ```
+
+pg-boss 以批次為單位標記成功或失敗。一批多封時，其中一封失敗會讓同批已寄出的郵件再寄一次，因此固定一次一封。
+
+### 健康檢查與關機
+
+- Worker 註冊完成後，每 10 秒查詢一次隊列，成功才更新心跳檔。容器的 `HEALTHCHECK` 執行 `scripts/email-worker-health.js`，心跳超過 45 秒沒更新即為 `unhealthy`。SMTP 設定錯誤不會影響健康狀態，請看失敗任務數。
+- 收到 `SIGTERM` 或 `SIGINT` 時停止取件，最多等 30 秒讓寄送中的郵件完成，其餘留在隊列。`docker-compose*.yml` 的 `stop_grace_period` 與 `deploy-prod.sh` 的 `stop --timeout` 必須大於這個時間。
 
 ### 調整效能
 
-**增加吞吐量**:
-
-```typescript
-// 在 email-worker.ts 中
-{
-  batchSize: 10,               // 增加批次大小
-  pollingIntervalSeconds: 2    // 減少輪詢間隔
-}
-```
+需要更高吞吐量時增加 Worker，不要調高 `batchSize`。
 
 **多個 Worker**:
 
@@ -512,8 +511,12 @@ curl http://localhost:5173/api/email-queue/status
 	"success": true,
 	"data": {
 		"created": 5,
+		"retry": 0,
 		"active": 2,
-		"total": 7
+		"completed": 40,
+		"cancelled": 0,
+		"failed": 1,
+		"total": 48
 	}
 }
 ```
@@ -550,9 +553,9 @@ import { getQueueStatus } from '$lib/server/email-queue';
 
 // 定期檢查隊列狀態
 setInterval(async () => {
-	const status = await getQueueStatus();
+	const status = await getQueueStatus(); // 無法取得時會拋出錯誤
 
-	if (status && status.created > 100) {
+	if (status.created > 100) {
 		console.warn('⚠️ 警告：待處理任務超過 100 個！');
 		// 發送警報郵件或通知
 	}
@@ -628,11 +631,11 @@ docker logs moa_email_worker | findstr "失敗"
 # 2. 測試 SMTP 連接
 npm run test:smtp
 
-# 3. 清除失敗任務
-npm run queue:clear
+# 3. 修正後，將失敗的郵件再寄送一次
+npm run queue:retry
 
-# 4. 重新發送測試郵件
-npm run queue:test
+# 4. 不需要補寄時，刪除失敗紀錄（待寄郵件不受影響）
+npm run queue:clear
 ```
 
 ### 問題 4: 任務積壓
@@ -641,16 +644,7 @@ npm run queue:test
 
 **解決方案**:
 
-**方案 1**: 增加並發處理
-
-```typescript
-// 在 email-worker.ts 中
-{
-  batchSize: 10,  // 從 5 增加到 10
-}
-```
-
-**方案 2**: 啟動多個 Worker
+啟動多個 Worker：
 
 ```powershell
 # Docker
@@ -692,7 +686,7 @@ docker compose up -d email-worker
 
 | 特性       | 直接發送 | 使用隊列      |
 | ---------- | -------- | ------------- |
-| 失敗重試   | ❌ 無    | ✅ 自動 3 次  |
+| 失敗重試   | ❌ 無    | ✅ 自動 5 次  |
 | 任務持久化 | ❌ 無    | ✅ 存在資料庫 |
 | 錯誤追蹤   | ❌ 困難  | ✅ 完整日誌   |
 | 併發控制   | ❌ 無    | ✅ 可配置     |
@@ -753,7 +747,7 @@ docker compose up -d email-worker
 │     Email Worker (獨立進程/容器)                 │
 │                                                  │
 │  ┌────────────────────────────────────────────┐ │
-│  │ 1. 從隊列取出任務 (批次: 5)                 │ │
+│  │ 1. 從隊列取出任務 (一次一封)                │ │
 │  │ 2. 調用 sendEmail()                        │ │
 │  │ 3. 記錄成功/失敗                            │ │
 │  │ 4. 失敗自動重試                             │ │
@@ -832,7 +826,7 @@ docker compose up -d email-worker
 ### 核心功能
 
 - ✅ 非同步郵件發送
-- ✅ 自動重試機制（3 次）
+- ✅ 自動重試機制（5 次）
 - ✅ 任務持久化（PostgreSQL）
 - ✅ 批次處理
 - ✅ 狀態監控

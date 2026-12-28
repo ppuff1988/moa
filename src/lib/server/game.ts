@@ -13,6 +13,7 @@ import { requireAllPlayersPresent } from './api-helpers';
 import { getNextRoundStarter, isCompletePlayerOrder } from './game-turn-order';
 import type { SeatingMode } from '$lib/types/discussion';
 import { COLOR_MAP, VALID_COLORS } from './constants';
+import { toRoomUpdate } from '../../../scripts/room-update.js';
 
 type GameExecutor = Pick<typeof db, 'select' | 'insert' | 'update'>;
 
@@ -124,8 +125,8 @@ export async function generateUniqueRoomName(): Promise<string> {
 	throw new Error('無法生成唯一的房間名稱，請稍後再試');
 }
 
-// 創建遊戲
-export async function createGame(
+// 在同一筆交易建立遊戲與房主席位，任一步失敗都不留下空房
+export async function createRoom(
 	roomName: string,
 	roomPassword: string,
 	hostId: number,
@@ -133,38 +134,68 @@ export async function createGame(
 	onlineVotingEnabled: boolean = false,
 	seatingMode: SeatingMode = 'random'
 ) {
-	// 檢查房間名稱是否已存在
-	const existingGame = await db
-		.select()
-		.from(games)
-		.where(and(eq(games.roomName, roomName), eq(games.status, 'waiting')))
-		.limit(1);
+	return db.transaction(async (tx) => {
+		// 檢查房間名稱是否已存在
+		const existingGame = await tx
+			.select()
+			.from(games)
+			.where(and(eq(games.roomName, roomName), eq(games.status, 'waiting')))
+			.limit(1);
 
-	if (existingGame.length > 0) {
-		throw new Error('房間名稱已存在');
-	}
+		if (existingGame.length > 0) {
+			throw new Error('房間名稱已存在');
+		}
 
-	// 創建遊戲
-	const [game] = await db
-		.insert(games)
-		.values({
-			roomName,
-			roomPassword,
-			hostId,
-			status: 'waiting',
-			autoAssignRolesAndColors,
-			onlineVotingEnabled,
-			seatingMode,
-			playerCount: 0,
-			totalScore: 0
-		})
-		.returning();
+		const [host] = await tx.select().from(user).where(eq(user.id, hostId)).limit(1);
+		if (!host) {
+			throw new Error('用戶不存在');
+		}
 
-	return game;
+		const [game] = await tx
+			.insert(games)
+			.values({
+				roomName,
+				roomPassword,
+				hostId,
+				status: 'waiting',
+				autoAssignRolesAndColors,
+				onlineVotingEnabled,
+				seatingMode,
+				playerCount: 1,
+				totalScore: 0
+			})
+			.returning();
+
+		const [player] = await tx
+			.insert(gamePlayers)
+			.values({
+				gameId: game.id,
+				userId: hostId,
+				isHost: true,
+				isReady: false,
+				isOnline: false,
+				canAction: true
+			})
+			.returning();
+
+		return {
+			game,
+			player: {
+				id: player.id,
+				userId: hostId,
+				nickname: host.nickname,
+				avatar: host.avatar,
+				isHost: true,
+				isReady: false,
+				color: null,
+				roleId: null
+			}
+		};
+	});
 }
 
 // 加入遊戲
-export async function joinGame(gameId: string, userId: number, isHost: boolean = false) {
+export async function joinGame(gameId: string, userId: number) {
 	return db.transaction(async (tx) => {
 		// Serialize joins for the same room so capacity checks cannot use a stale count.
 		const [game] = await tx.select().from(games).where(eq(games.id, gameId)).limit(1).for('update');
@@ -229,7 +260,7 @@ export async function joinGame(gameId: string, userId: number, isHost: boolean =
 			.values({
 				gameId,
 				userId,
-				isHost,
+				isHost: false,
 				isReady: false,
 				isOnline: false,
 				canAction: true
@@ -249,7 +280,7 @@ export async function joinGame(gameId: string, userId: number, isHost: boolean =
 			userId,
 			nickname: userInfo.nickname,
 			avatar: userInfo.avatar,
-			isHost,
+			isHost: false,
 			isReady: false,
 			color: null,
 			roleId: null
@@ -257,7 +288,7 @@ export async function joinGame(gameId: string, userId: number, isHost: boolean =
 	});
 }
 
-// 獲取遊戲狀態
+// 獲取可廣播給整個房間的遊戲狀態
 export async function getGameState(gameId: string) {
 	const [game] = await db.select().from(games).where(eq(games.id, gameId));
 	if (!game) throw new Error('遊戲不存在');
@@ -265,9 +296,9 @@ export async function getGameState(gameId: string) {
 	const players = await db
 		.select({
 			id: gamePlayers.id,
-			gameId: gamePlayers.gameId,
 			userId: gamePlayers.userId,
-			roleId: gamePlayers.roleId,
+			nickname: user.nickname,
+			avatar: user.avatar,
 			color: gamePlayers.color,
 			colorCode: gamePlayers.colorCode,
 			isHost: gamePlayers.isHost,
@@ -275,21 +306,14 @@ export async function getGameState(gameId: string) {
 			isOnline: gamePlayers.isOnline,
 			roomPresence: gamePlayers.roomPresence,
 			leftAt: gamePlayers.leftAt,
-			canAction: gamePlayers.canAction,
-			joinedAt: gamePlayers.joinedAt,
-			lastActiveAt: gamePlayers.lastActiveAt,
-			nickname: user.nickname,
-			avatar: user.avatar
+			joinedAt: gamePlayers.joinedAt
 		})
 		.from(gamePlayers)
 		.leftJoin(user, eq(gamePlayers.userId, user.id))
 		.where(eq(gamePlayers.gameId, gameId))
 		.orderBy(gamePlayers.joinedAt);
 
-	return {
-		game,
-		players: players.map((player) => ({ ...player, roleId: null }))
-	};
+	return toRoomUpdate(game, players);
 }
 
 // 更新玩家在線狀態
@@ -632,73 +656,6 @@ export async function startAutoAssignedGame(gameId: string) {
 	}
 
 	return { gameId, roundId: result.roundId };
-}
-
-// 踢出玩家
-export async function kickPlayer(gameId: string, targetUserId: number, requesterId: number) {
-	// 獲取遊戲信息
-	const [game] = await db.select().from(games).where(eq(games.id, gameId)).limit(1);
-
-	if (!game) {
-		throw new Error('遊戲不存在');
-	}
-
-	// 驗證請求者是否為房主
-	const [requester] = await db
-		.select()
-		.from(gamePlayers)
-		.where(and(eq(gamePlayers.gameId, gameId), eq(gamePlayers.userId, requesterId)))
-		.limit(1);
-
-	if (!requester || !requester.isHost) {
-		throw new Error('只有房主才能踢出玩家');
-	}
-
-	// 不能踢自己
-	if (requesterId === targetUserId) {
-		throw new Error('房主不能踢自己');
-	}
-
-	// 獲取被踢玩家的信息
-	const [targetPlayer] = await db
-		.select({
-			id: gamePlayers.id,
-			userId: gamePlayers.userId,
-			nickname: user.nickname
-		})
-		.from(gamePlayers)
-		.leftJoin(user, eq(gamePlayers.userId, user.id))
-		.where(and(eq(gamePlayers.gameId, gameId), eq(gamePlayers.userId, targetUserId)))
-		.limit(1);
-
-	if (!targetPlayer) {
-		throw new Error('玩家不在房間中');
-	}
-
-	// 刪除玩家的所有相關數據
-	// 1. 刪除玩家的行動記錄
-	await db
-		.delete(gameActions)
-		.where(and(eq(gameActions.gameId, gameId), eq(gameActions.playerId, targetPlayer.id)));
-
-	// 2. 刪除玩家記錄
-	await db
-		.delete(gamePlayers)
-		.where(and(eq(gamePlayers.gameId, gameId), eq(gamePlayers.userId, targetUserId)));
-
-	// 3. 更新遊戲人數
-	await db
-		.update(games)
-		.set({
-			playerCount: sql`${games.playerCount} - 1`,
-			updatedAt: new Date()
-		})
-		.where(eq(games.id, gameId));
-
-	return {
-		targetUserId,
-		targetNickname: targetPlayer.nickname || `玩家${targetUserId}`
-	};
 }
 
 // 檢查玩家是否可以行動
@@ -1052,28 +1009,5 @@ export async function getCurrentRoundStatus(gameId: string) {
 		phase: currentRound.phase,
 		startedAt: currentRound.startedAt,
 		completedAt: currentRound.completedAt
-	};
-}
-
-// 強制結束遊戲（當玩家人數不足時）
-export async function forceEndGame(gameId: string, reason: string) {
-	// 1. 刪除所有玩家記錄（讓所有玩家自動離開房間）
-	await db.delete(gamePlayers).where(eq(gamePlayers.gameId, gameId));
-
-	// 2. 更新遊戲狀態為強制結束
-	await db
-		.update(games)
-		.set({
-			status: 'terminated',
-			playerCount: 0,
-			finishedAt: new Date(),
-			updatedAt: new Date()
-		})
-		.where(eq(games.id, gameId));
-
-	return {
-		success: true,
-		reason,
-		finishedAt: new Date()
 	};
 }

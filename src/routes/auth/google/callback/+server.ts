@@ -1,6 +1,7 @@
 import { db } from '$lib/server/db';
 import { oauthAccount, user } from '$lib/server/db/schema';
 import { google, lucia } from '$lib/server/lucia';
+import { findUserByEmail, normalizeEmail } from '$lib/server/user-email';
 import { json, redirect } from '@sveltejs/kit';
 import { OAuth2RequestError } from 'arctic';
 import { and, eq } from 'drizzle-orm';
@@ -107,11 +108,7 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 					);
 
 				// 檢查 email 是否被其他帳號使用
-				const [userWithEmail] = await db
-					.select()
-					.from(user)
-					.where(eq(user.email, googleUser.email))
-					.limit(1);
+				const userWithEmail = await findUserByEmail(googleUser.email);
 
 				if (userWithEmail) {
 					// Email 被其他帳號使用，關聯到該帳號
@@ -128,7 +125,7 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 					const [newUser] = await db
 						.insert(user)
 						.values({
-							email: googleUser.email,
+							email: normalizeEmail(googleUser.email),
 							nickname: googleUser.name || googleUser.email.split('@')[0],
 							passwordHash: null,
 							avatar: googleUser.picture || null,
@@ -159,11 +156,7 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 			}
 		} else {
 			// 檢查該 email 是否已被使用
-			const [existingUser] = await db
-				.select()
-				.from(user)
-				.where(eq(user.email, googleUser.email))
-				.limit(1);
+			const existingUser = await findUserByEmail(googleUser.email);
 
 			let userId: number;
 
@@ -186,7 +179,7 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 				const [newUser] = await db
 					.insert(user)
 					.values({
-						email: googleUser.email,
+						email: normalizeEmail(googleUser.email),
 						nickname: googleUser.name || googleUser.email.split('@')[0],
 						passwordHash: null, // OAuth 用戶不需要密碼
 						avatar: googleUser.picture || null,

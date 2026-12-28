@@ -740,7 +740,7 @@ export async function confirmLeaveGame(page: Page) {
 	await leaveButton.click();
 
 	// 等待確認對話框出現
-	const confirmDialog = page.locator('.modal, [role="dialog"]').filter({ hasText: '確認離開' });
+	const confirmDialog = page.getByRole('dialog', { name: '確認離開' });
 	await confirmDialog.waitFor({ state: 'visible', timeout: 5000 });
 
 	// 點擊確認按鈕
@@ -760,7 +760,7 @@ export async function waitForGameForceEndedModal(page: Page) {
 	// 等待強制結束的通知或 modal
 	await page.waitForFunction(
 		() => {
-			return window.confirm || document.querySelector('.modal, [role="dialog"]');
+			return window.confirm || document.querySelector('.modal, [role="dialog"], dialog[open]');
 		},
 		{ timeout: 10000 }
 	);
