@@ -1,29 +1,45 @@
-import { render } from 'vitest-browser-svelte';
 import { page } from '@vitest/browser/context';
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
+import { render } from 'vitest-browser-svelte';
 
 import RoomForm from './RoomForm.svelte';
 
-it('keeps the room form scrollable so the cancel action remains reachable on short screens', async () => {
-	await page.viewport(375, 667);
-	const screen = render(RoomForm, { mode: 'create', onCancel: vi.fn() });
-	const wrapper = screen.container.querySelector<HTMLElement>('.room-form-wrapper');
+afterEach(() => vi.unstubAllGlobals());
 
-	expect(wrapper).not.toBeNull();
-	expect(getComputedStyle(wrapper!).overflowY).toBe('auto');
-	expect(getComputedStyle(wrapper!).maxHeight).not.toBe('none');
-	expect(wrapper!.scrollHeight).toBeGreaterThan(wrapper!.clientHeight);
-	await expect.element(screen.getByRole('button', { name: '取消' })).toBeVisible();
+it('手機上不必捲動就看得到所有設定與按鈕', async () => {
+	await page.viewport(375, 667);
+	const { container } = render(RoomForm, { mode: 'create', onCancel: vi.fn() });
+
+	const body = container.querySelector<HTMLElement>('.modal-body')!;
+	expect(body.scrollHeight).toBeLessThanOrEqual(body.clientHeight);
+	await expect.element(page.getByRole('button', { name: '取消' })).toBeVisible();
+	await expect.element(page.getByRole('button', { name: '創建房間' })).toBeVisible();
 });
 
-it('uses one consistent option card for seating and game settings', async () => {
-	const screen = render(RoomForm, { mode: 'create', onCancel: vi.fn() });
-	const optionCards = screen.container.querySelectorAll('.room-option-card');
+it('送出選擇的設定，說明文字跟著選項改變', async () => {
+	const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+		Response.json({ message: '創建房間失敗' }, { status: 500 })
+	);
+	vi.stubGlobal('fetch', fetch);
+	const { container } = render(RoomForm, { mode: 'create', onCancel: vi.fn() });
 
-	expect(optionCards).toHaveLength(4);
-	expect(screen.container.querySelectorAll('.seating-options .room-option-card')).toHaveLength(2);
-	await expect.element(screen.getByText('座位安排', { exact: true })).toBeVisible();
-	expect(optionCards[0]).toHaveClass('active');
-	await screen.getByRole('radio', { name: /依現場座位/ }).click();
-	expect(optionCards[1]).toHaveClass('active');
+	const chosen = () =>
+		[...container.querySelectorAll('[aria-pressed="true"]')].map((item) => item.textContent);
+	expect(chosen()).toEqual(['自行選擇', '隨機座位', '現場投票']);
+
+	await page.getByRole('button', { name: '自動分派' }).click();
+	await page.getByRole('button', { name: '依現場座位' }).click();
+	await page.getByRole('button', { name: '線上投票' }).click();
+	expect(chosen()).toEqual(['自動分派', '依現場座位', '線上投票']);
+	await expect.element(page.getByText('房主先照現場座位排好，再開始遊戲。')).toBeVisible();
+
+	await page.getByLabelText('房間密碼').fill('test123');
+	await page.getByRole('button', { name: '創建房間' }).click();
+	await expect.element(page.getByRole('alert')).toHaveTextContent('創建房間失敗');
+	expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({
+		password: 'test123',
+		autoAssignRolesAndColors: true,
+		seatingMode: 'manual',
+		onlineVotingEnabled: true
+	});
 });

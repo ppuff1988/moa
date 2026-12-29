@@ -163,13 +163,11 @@ async function playFullGame(browser: Browser, testInfo: TestInfo, scenario: Scen
 				await expect(host.locator('#roomPassword')).toBeVisible({ timeout: 1000 });
 			}).toPass();
 			await host.locator('#roomPassword').fill('full-game');
-			const options = scenario.autoAssign ? ['線上投票', '自動分派角色與顏色'] : ['線上投票'];
+			const options = scenario.autoAssign ? ['線上投票', '自動分派'] : ['線上投票'];
 			for (const name of options) {
-				const option = host
-					.locator('.room-option-card')
-					.filter({ has: host.locator('strong', { hasText: exactText(name) }) });
+				const option = host.getByRole('button', { name, exact: true });
 				await option.click();
-				await expect(option.locator('input')).toBeChecked();
+				await expect(option).toHaveAttribute('aria-pressed', 'true');
 			}
 			const created = await submit(host, '/api/room/create', () =>
 				host.locator('.room-form').getByRole('button', { name: '創建房間' }).click()

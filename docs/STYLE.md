@@ -46,7 +46,7 @@
 | `game/PlayerPicker.svelte`     | 點選玩家：技能、指派下一位、鑑人                   |
 | `game/SkillCard.svelte`        | 一項技能的外框與使用狀態                           |
 | `game/ClaimBadge.svelte`       | 真／偽／無法鑑定／被攻擊標籤                       |
-| `game/OptionPicker.svelte`     | 並排的單選按鈕，例如好壞人判斷、獸首說法與猜角色   |
+| `game/OptionPicker.svelte`     | 並排的單選按鈕，例如好壞人判斷、獸首說法與房間設定 |
 | `result/RoundPicks.svelte`     | 一輪入選的兩個獸首與真偽                           |
 | `room/LobbyNextStep.svelte`    | 大廳底部的下一步，判斷邏輯在 `utils/lobby-step.ts` |
 

@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	export type OptionTone = 'genuine' | 'fake' | 'unable' | 'good' | 'bad' | 'quiet';
+	export type OptionTone = 'genuine' | 'fake' | 'unable' | 'good' | 'bad' | 'quiet' | 'gold';
 	export interface PickerOption<T> {
 		value: T;
 		label: string;
@@ -112,6 +112,12 @@
 	.bad {
 		background: var(--camp-bad-bg);
 		color: var(--camp-bad);
+	}
+	/* 一般設定，沒有好壞或真偽之分 */
+	.gold {
+		background: #dec18a;
+		color: #1a1a1a;
+		box-shadow: none;
 	}
 	/* 尚未判斷時保持低調，已判斷的才醒目 */
 	.quiet {

@@ -115,9 +115,7 @@
 </script>
 
 {#if showRoomForm}
-	<div class="room-form-overlay" data-scroll-lock>
-		<RoomForm mode={roomFormMode} {initialRoomName} onCancel={closeRoomForm} />
-	</div>
+	<RoomForm mode={roomFormMode} {initialRoomName} onCancel={closeRoomForm} />
 {/if}
 
 {#if user}
@@ -259,25 +257,6 @@
 			hsl(var(--muted-foreground) / 0.3),
 			transparent
 		);
-	}
-
-	.room-form-overlay {
-		position: fixed;
-		top: 0;
-		left: 0;
-		width: 100vw;
-		height: 100vh;
-		height: 100dvh;
-		background: rgba(0, 0, 0, 0.8);
-		backdrop-filter: blur(5px);
-		display: flex;
-		justify-content: center;
-		align-items: flex-start;
-		padding: 1rem 0;
-		box-sizing: border-box;
-		overflow-y: auto;
-		/* 高於語言切換與使用者選單 */
-		z-index: 200;
 	}
 
 	@media (max-width: 768px) {
