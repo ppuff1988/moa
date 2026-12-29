@@ -10,12 +10,6 @@ import { gamePlayers, gameActions, user, roles } from '$lib/server/db/schema';
 import { getAttackedRound } from '$lib/server/game-turn-order';
 import { eq, and } from 'drizzle-orm';
 
-// 定義受影響的玩家類型
-interface AffectedPlayer {
-	id: number;
-	nickname: string;
-}
-
 // 定義玩家查詢結果類型
 interface PlayerWithRole {
 	playerId: number;
@@ -229,11 +223,6 @@ export const POST: RequestHandler = async ({ request, params }) => {
 			// 更新目标玩家的被攻擊狀態
 			await updatePlayerAttackedStatus(db, targetPlayerId, attackedRoundValue);
 
-			// 記錄受影響的玩家（僅用於後端記錄，不返回給前端）
-			const affectedPlayers: AffectedPlayer[] = [
-				{ id: targetPlayerId, nickname: targetPlayer.nickname }
-			];
-
 			// 特殊處理：如果攻擊的是方震，也要禁用許愿的行動能力
 			if (targetRole?.name === '方震') {
 				const xuYuanPlayer = await getPlayerByRoleName(db, game.id, '許愿');
@@ -247,17 +236,13 @@ export const POST: RequestHandler = async ({ request, params }) => {
 
 					// 許愿的被攻擊記錄邏輯與方震相同
 					await updatePlayerAttackedStatus(db, xuYuanPlayer.playerId, xuYuanAttackedRound);
-					affectedPlayers.push({
-						id: xuYuanPlayer.playerId,
-						nickname: xuYuanPlayer.nickname
-					});
 				}
 			}
 
 			// 計算整個回合的行動順序
 			const nextOrdering = await getNextActionOrdering(game.id, currentRound.id, db);
 
-			// 記錄行動到 gameActions（包含完整的 affectedPlayers 供後端使用）
+			// 行動紀錄會回傳給攻擊者，只能記錄直接目標；連帶受影響的許愿不可寫入
 			await db.insert(gameActions).values({
 				gameId: game.id,
 				roundId: currentRound.id,
@@ -270,8 +255,7 @@ export const POST: RequestHandler = async ({ request, params }) => {
 					attackedRound: attackedRoundValue,
 					isPermanentBlock: isPermanentBlock,
 					roleName: role.name,
-					round: currentRound.round,
-					affectedPlayers: affectedPlayers
+					round: currentRound.round
 				}
 			});
 
@@ -285,7 +269,6 @@ export const POST: RequestHandler = async ({ request, params }) => {
 				targetPlayerNickname: targetPlayer.nickname,
 				attackedRound: attackedRoundValue,
 				isPermanentBlock: isPermanentBlock
-				// 移除 affectedPlayers，避免洩漏連帶受影響的玩家身分
 			});
 		}
 	);

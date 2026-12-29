@@ -1,10 +1,8 @@
-import { db } from '$lib/server/db';
-import { oauthAccount, user } from '$lib/server/db/schema';
+import type { User } from '$lib/server/db/schema';
+import { signInWithGoogle, type GoogleUser } from '$lib/server/google-account';
 import { google, lucia } from '$lib/server/lucia';
-import { findUserByEmail, normalizeEmail } from '$lib/server/user-email';
 import { json, redirect } from '@sveltejs/kit';
 import { OAuth2RequestError } from 'arctic';
-import { and, eq } from 'drizzle-orm';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ url, cookies }) => {
@@ -50,7 +48,7 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 	// 檢查是否需要返回 JWT（用於 API 客戶端）
 	const returnJwt = url.searchParams.get('return_jwt') === 'true';
 
-	let loggedInUser: typeof user.$inferSelect | null = null;
+	let loggedInUser: User | null = null;
 
 	try {
 		// 使用授權碼換取 access token
@@ -65,142 +63,11 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 
 		const googleUser: GoogleUser = await response.json();
 
-		// 檢查是否已存在 OAuth 帳號
-		const [existingAccount] = await db
-			.select()
-			.from(oauthAccount)
-			.where(
-				and(eq(oauthAccount.providerId, 'google'), eq(oauthAccount.providerUserId, googleUser.sub))
-			)
-			.limit(1);
+		loggedInUser = await signInWithGoogle(googleUser);
 
-		if (existingAccount) {
-			// 已存在的 OAuth 帳號，直接登入
-
-			const [existingUser] = await db
-				.select()
-				.from(user)
-				.where(eq(user.id, existingAccount.userId))
-				.limit(1);
-
-			if (existingUser) {
-				// 更新用戶的 avatar（如果 Google 提供了新的頭像）
-				if (googleUser.picture && existingUser.avatar !== googleUser.picture) {
-					await db
-						.update(user)
-						.set({ avatar: googleUser.picture })
-						.where(eq(user.id, existingUser.id));
-					loggedInUser = { ...existingUser, avatar: googleUser.picture };
-				} else {
-					loggedInUser = existingUser;
-				}
-			} else {
-				// OAuth 帳號存在但用戶不存在（可能被刪除），重新創建用戶
-
-				// 先刪除舊的 OAuth 關聯
-				await db
-					.delete(oauthAccount)
-					.where(
-						and(
-							eq(oauthAccount.providerId, existingAccount.providerId),
-							eq(oauthAccount.providerUserId, existingAccount.providerUserId)
-						)
-					);
-
-				// 檢查 email 是否被其他帳號使用
-				const userWithEmail = await findUserByEmail(googleUser.email);
-
-				if (userWithEmail) {
-					// Email 被其他帳號使用，關聯到該帳號
-					loggedInUser = userWithEmail;
-
-					// 創建新的 OAuth 關聯
-					await db.insert(oauthAccount).values({
-						providerId: 'google',
-						providerUserId: googleUser.sub,
-						userId: userWithEmail.id
-					});
-				} else {
-					// 創建新用戶
-					const [newUser] = await db
-						.insert(user)
-						.values({
-							email: normalizeEmail(googleUser.email),
-							nickname: googleUser.name || googleUser.email.split('@')[0],
-							passwordHash: null,
-							avatar: googleUser.picture || null,
-							emailVerified: true // OAuth 用戶自動驗證
-						})
-						.returning();
-
-					loggedInUser = newUser;
-
-					// 創建新的 OAuth 關聯
-					await db.insert(oauthAccount).values({
-						providerId: 'google',
-						providerUserId: googleUser.sub,
-						userId: newUser.id
-					});
-				}
-			}
-
-			// 創建 session
-			if (loggedInUser) {
-				const session = await lucia.createSession(String(loggedInUser.id), {});
-				const sessionCookie = lucia.createSessionCookie(session.id);
-
-				cookies.set(sessionCookie.name, sessionCookie.value, {
-					...sessionCookie.attributes,
-					path: '/'
-				});
-			}
-		} else {
-			// 檢查該 email 是否已被使用
-			const existingUser = await findUserByEmail(googleUser.email);
-
-			let userId: number;
-
-			if (existingUser) {
-				// Email 已存在，關聯到現有帳號
-				userId = existingUser.id;
-
-				// 更新用戶的 avatar（如果 Google 提供了新的頭像）
-				if (googleUser.picture && existingUser.avatar !== googleUser.picture) {
-					await db
-						.update(user)
-						.set({ avatar: googleUser.picture })
-						.where(eq(user.id, existingUser.id));
-					loggedInUser = { ...existingUser, avatar: googleUser.picture };
-				} else {
-					loggedInUser = existingUser;
-				}
-			} else {
-				// 建立新用戶
-				const [newUser] = await db
-					.insert(user)
-					.values({
-						email: normalizeEmail(googleUser.email),
-						nickname: googleUser.name || googleUser.email.split('@')[0],
-						passwordHash: null, // OAuth 用戶不需要密碼
-						avatar: googleUser.picture || null,
-						emailVerified: true // OAuth 用戶自動驗證
-					})
-					.returning();
-				userId = newUser.id;
-				loggedInUser = newUser;
-			}
-
-			// 建立 OAuth 帳號關聯
-			await db.insert(oauthAccount).values({
-				providerId: 'google',
-				providerUserId: googleUser.sub,
-				userId
-			});
-
-			// 建立 session
-			const session = await lucia.createSession(String(userId), {});
+		if (loggedInUser) {
+			const session = await lucia.createSession(String(loggedInUser.id), {});
 			const sessionCookie = lucia.createSessionCookie(session.id);
-
 			cookies.set(sessionCookie.name, sessionCookie.value, {
 				...sessionCookie.attributes,
 				path: '/'
@@ -261,11 +128,3 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 		});
 	}
 };
-
-interface GoogleUser {
-	sub: string; // Google 用戶 ID
-	name: string;
-	email: string;
-	picture: string;
-	email_verified: boolean;
-}

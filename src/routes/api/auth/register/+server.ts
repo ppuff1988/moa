@@ -2,6 +2,7 @@ import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { db } from '$lib/server/db';
 import { user } from '$lib/server/db/schema';
+import { consumeRateLimit, getClientIp, rateLimitedResponse } from '$lib/server/rate-limit';
 import { hashPassword } from '$lib/server/password';
 import { LOCALE_COOKIE, parseLocale } from '$lib/i18n/locale';
 import { queueEmailVerification } from '$lib/server/email';
@@ -9,7 +10,7 @@ import { generateVerificationToken } from '$lib/server/auth';
 import { findUserByEmail, normalizeEmail } from '$lib/server/user-email';
 import { env } from '$env/dynamic/private';
 
-export const POST: RequestHandler = async ({ request, cookies }) => {
+export const POST: RequestHandler = async ({ request, cookies, getClientAddress }) => {
 	try {
 		// 檢查 Content-Type
 		const contentType = request.headers.get('content-type');
@@ -22,8 +23,8 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 		try {
 			const text = await request.text();
 			body = JSON.parse(text);
-		} catch (parseError) {
-			console.error('JSON 解析錯誤:', parseError);
+		} catch {
+			// 解析錯誤的訊息會包含部分內容（可能有密碼），不可寫入 log
 			return json({ message: 'JSON 格式錯誤' }, { status: 400 });
 		}
 
@@ -79,6 +80,10 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 		// 檢查 nickname 中的危險 HTML/Script 標籤
 		if (/<script|<\/script|javascript:|onerror=|onload=/i.test(nickname)) {
 			return json({ message: '暱稱包含不允許的內容' }, { status: 400 });
+		}
+
+		if (!consumeRateLimit(['registerIp', getClientIp({ request, getClientAddress })])) {
+			return rateLimitedResponse();
 		}
 
 		// 檢查 Email 是否已存在（不分大小寫）

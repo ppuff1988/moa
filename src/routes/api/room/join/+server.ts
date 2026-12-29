@@ -2,6 +2,7 @@ import { verifyAuthToken } from '$lib/server/api-helpers';
 import { db } from '$lib/server/db';
 import { games } from '$lib/server/db/schema';
 import { getGameState, joinGame } from '$lib/server/game';
+import { consumeRateLimit, rateLimitedResponse, releaseRateLimit } from '$lib/server/rate-limit';
 import { getSocketIO } from '$lib/server/socket';
 import { json } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
@@ -32,9 +33,12 @@ export const POST: RequestHandler = async ({ request }) => {
 	const { roomName, password } = requestBody;
 
 	// 驗證輸入
-	if (!roomName || !password) {
+	if (typeof roomName !== 'string' || !roomName || !password) {
 		return json({ message: '請填寫房間名稱和密碼' }, { status: 400 });
 	}
+
+	// 房號與密碼都很短，限制猜測次數
+	if (!consumeRateLimit(['joinUser', user.id])) return rateLimitedResponse();
 
 	// 查找房間
 	const [game] = await db.select().from(games).where(eq(games.roomName, roomName.trim())).limit(1);
@@ -47,6 +51,8 @@ export const POST: RequestHandler = async ({ request }) => {
 	if (game.roomPassword !== password) {
 		return json({ message: '房間密碼錯誤' }, { status: 401 });
 	}
+
+	releaseRateLimit(['joinUser', user.id]);
 
 	let newPlayer;
 	try {

@@ -979,7 +979,8 @@ export const en: Messages = {
 		nickname: 'Nickname',
 		nicknamePlaceholder: 'Enter a nickname',
 		avatarUrl: 'Avatar URL',
-		avatarHint: 'Optional. Leave empty to use the default avatar.',
+		avatarHint:
+			'Optional. Only Google account image URLs are supported. Leave empty to use the default avatar.',
 		save: 'Save',
 		saving: 'Saving...',
 		nicknameRequired: 'Nickname cannot be empty',

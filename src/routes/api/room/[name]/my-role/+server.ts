@@ -1,6 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { verifyPlayerInRoom, getCurrentRound } from '$lib/server/api-helpers';
+import { toOwnActionData } from '$lib/server/action-data';
 import { db } from '$lib/server/db';
 import { roles, gameActions } from '$lib/server/db/schema';
 import { eq, and } from 'drizzle-orm';
@@ -97,10 +98,10 @@ export const GET: RequestHandler = async ({ request, params }) => {
 			);
 
 		performedActions = actions.map((action) => {
-			const actionData = action.actionData as Record<string, unknown> | null;
+			const data = toOwnActionData(action.actionData);
 			return {
-				type: (actionData?.type as string) || 'unknown',
-				data: actionData || {}
+				type: (data.type as string) || 'unknown',
+				data
 			};
 		});
 	}

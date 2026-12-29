@@ -13,6 +13,8 @@ import { POST as register } from '../auth/register/+server';
 import { POST as resendVerification } from '../auth/resend-verification/+server';
 import { actions } from '../../auth/login/+page.server';
 
+const getClientAddress = () => '127.0.0.1';
+
 vi.mock('$lib/server/email', () => ({
 	queueEmailVerification: vi.fn(),
 	queuePasswordResetEmail: vi.fn()
@@ -32,6 +34,7 @@ async function post(handler: unknown, body: unknown) {
 		body: JSON.stringify(body)
 	});
 	const response = await (handler as (event: Partial<RequestEvent>) => Promise<Response>)({
+		getClientAddress,
 		request,
 		url,
 		cookies
@@ -45,7 +48,9 @@ async function submitLoginForm(email: string) {
 	form.set('email', email);
 	form.set('password', PASSWORD);
 	const request = new Request(url, { method: 'POST', body: form });
-	return actions.default({ request, url, cookies } as Parameters<typeof actions.default>[0]);
+	return actions.default({ request, url, cookies, getClientAddress } as Parameters<
+		typeof actions.default
+	>[0]);
 }
 
 async function createUser(email: string, values: Partial<typeof user.$inferInsert> = {}) {

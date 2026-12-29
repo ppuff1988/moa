@@ -270,7 +270,7 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 			})
 			.where(eq(user.id, userData.id));
 
-		console.log('✅ Email 驗證成功:', userData.email);
+		console.log('✅ Email 驗證成功，用戶:', userData.id);
 
 		// 生成 JWT token 並自動登入用戶
 		const jwtToken = generateUserJWT({

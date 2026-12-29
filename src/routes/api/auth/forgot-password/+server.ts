@@ -5,6 +5,7 @@ import { passwordResetToken, oauthAccount } from '$lib/server/db/schema';
 import { eq } from 'drizzle-orm';
 import { LOCALE_COOKIE, parseLocale } from '$lib/i18n/locale';
 import { queuePasswordResetEmail } from '$lib/server/email';
+import { consumeRateLimit, getClientIp, rateLimitedResponse } from '$lib/server/rate-limit';
 import { findUserByEmail, normalizeEmail } from '$lib/server/user-email';
 import crypto from 'crypto';
 import { env } from '$env/dynamic/private';
@@ -13,7 +14,7 @@ import { env } from '$env/dynamic/private';
  * POST /api/auth/forgot-password
  * 請求重置密碼
  */
-export const POST: RequestHandler = async ({ request, cookies }) => {
+export const POST: RequestHandler = async ({ request, cookies, getClientAddress }) => {
 	try {
 		const { email } = await request.json();
 
@@ -21,12 +22,21 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 			return json({ message: '請輸入 Email' }, { status: 400 });
 		}
 
+		// 查詢帳號前就檢查，回應不會透露信箱是否已註冊
+		if (
+			!consumeRateLimit(
+				['mailAddress', normalizeEmail(email)],
+				['mailIp', getClientIp({ request, getClientAddress })]
+			)
+		) {
+			return rateLimitedResponse();
+		}
+
 		// 查詢用戶
 		const userData = await findUserByEmail(email);
 
 		// 即使用戶不存在也返回成功，避免暴露用戶資訊
 		if (!userData) {
-			console.log('📧 用戶不存在，但返回成功訊息:', email);
 			return json(
 				{
 					message: '如果該 Email 已註冊，您將收到密碼重置郵件'
@@ -43,7 +53,6 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
 			.limit(1);
 
 		if (oauthAccounts.length > 0 || !userData.passwordHash) {
-			console.log('📧 OAuth 用戶嘗試重置密碼:', email);
 			return json(
 				{
 					message: '此帳號使用第三方登入（如 Google），無法重置密碼'

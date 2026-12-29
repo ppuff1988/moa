@@ -114,7 +114,7 @@
 						id="avatar"
 						type="url"
 						bind:value={localAvatar}
-						placeholder="https://example.com/avatar.jpg"
+						placeholder="https://lh3.googleusercontent.com/..."
 						disabled={isSubmitting}
 					/>
 					<p class="help-text">{$t.editProfile.avatarHint}</p>

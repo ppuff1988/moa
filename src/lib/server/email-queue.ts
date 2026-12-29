@@ -142,7 +142,7 @@ export async function queueEmail(emailData: EmailJob): Promise<string | null> {
 			expireInSeconds: 7200 // 2小時後過期
 		});
 
-		console.log('✅ 郵件已加入隊列:', jobId, '收件者:', emailData.to);
+		console.log('✅ 郵件已加入隊列:', jobId);
 		return jobId;
 	} catch (error) {
 		console.error('❌郵件加入隊列失敗:', error);

@@ -42,7 +42,6 @@ const adapter: Adapter = {
 			];
 		} catch (error) {
 			console.error('getSessionAndUser error:', error);
-			console.error('sessionId:', sessionId);
 			return [null, null];
 		}
 	},
