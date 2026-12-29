@@ -11,6 +11,9 @@
 	"scripts": {
 		"dev": "cross-env NODE_ENV=development node scripts/dev-server.js",
 		"dev:vite": "vite dev",
+		"bots": "node scripts/dev-bots/cli.js start",
+		"bots:stop": "node scripts/dev-bots/cli.js stop",
+		"bots:logs": "node scripts/dev-bots/cli.js logs",
 		"build": "vite build",
 		"preview": "vite preview",
 		"start": "cross-env NODE_ENV=production node scripts/production-server.js",
