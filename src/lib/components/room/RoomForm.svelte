@@ -108,6 +108,10 @@
 			</div>
 		{/if}
 
+		{#if mode === 'create'}
+			<RoomSettings value={settings} disabled={isLoading} onchange={(next) => (settings = next)} />
+		{/if}
+
 		<PasswordInput
 			id="roomPassword"
 			bind:value={roomPassword}
@@ -118,10 +122,6 @@
 			disabled={isLoading}
 			autocomplete="new-password"
 		/>
-
-		{#if mode === 'create'}
-			<RoomSettings value={settings} disabled={isLoading} onchange={(next) => (settings = next)} />
-		{/if}
 
 		{#if error}
 			<p class="error-message" role="alert">{resolveText(error, $t)}</p>
