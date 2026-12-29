@@ -17,6 +17,7 @@
 		margin: 0 0 1.25rem;
 		font-size: 1rem;
 		line-height: 1.6;
+		text-wrap: balance;
 	}
 	button {
 		width: 100%;
