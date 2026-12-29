@@ -6,9 +6,11 @@ x-app: &app
   image: moa-bots
   build:
     context: ../..
-    target: app
+    # 含完整原始碼與開發套件的階段
+    target: builder
 
-x-env: &env # test 模式不寄信、不限制登入次數，也允許以 http 登入
+# test 模式不寄信，也不限制登入次數
+x-env: &env
   NODE_ENV: test
   DATABASE_URL: postgres://moa_bots:moa_bots@db:5432/moa_bots
   JWT_SECRET: local-dev-bots-only
@@ -32,12 +34,12 @@ services:
 
   app:
     <<: *app
-    command: sh -c "node scripts/run-migrations.js && exec node scripts/production-server.js"
+    # 必須用開發伺服器：正式版的登入 cookie 只能在 https 使用，手機以區域網路的 http 連線會無法登入
+    command: sh -c "node scripts/run-migrations.js && exec node scripts/dev-server.js"
     init: true
     environment:
       <<: *env
       PORT: 5173
-      ORIGIN: http://${BOTS_HOST}:${BOTS_PORT}
     ports:
       - '${BOTS_HOST}:${BOTS_PORT}:5173'
     depends_on:
@@ -52,10 +54,12 @@ services:
   bots:
     <<: *app
     command: node scripts/dev-bots/player.js
+    network_mode: service:app
     init: true
     environment:
       <<: *env
-      APP_URL: http://app:5173
+      # 共用 app 的網路，以 localhost 連線；開發伺服器會拒絕不認得的主機名稱
+      APP_URL: http://localhost:5173
       BOTS_PLAYERS: ${BOTS_PLAYERS}
       BOTS_ATTACK_ME: ${BOTS_ATTACK_ME}
     healthcheck:
