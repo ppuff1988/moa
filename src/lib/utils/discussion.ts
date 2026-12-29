@@ -1,13 +1,29 @@
-import type { DiscussionNote, NoteChange, NotePatch } from '$lib/types/discussion';
+import type {
+	DiscussionNote,
+	NoteChange,
+	NotePatch,
+	PlayerAlignment,
+	RoleGuess
+} from '$lib/types/discussion';
 
 export const claimOptions = ['genuine', 'fake', 'unable'] as const;
 export const alignmentOptions = ['good', 'unknown', 'bad'] as const;
+export const roleGuessOptions = ['許愿', '方震', '老朝奉', '藥不然'] as const;
+const roleCamps: Record<RoleGuess, PlayerAlignment> = {
+	許愿: 'good',
+	方震: 'good',
+	老朝奉: 'bad',
+	藥不然: 'bad'
+};
+export const guessedCamp = (role: RoleGuess | null): PlayerAlignment | null =>
+	role && roleCamps[role];
 export function emptyNote(subjectPlayerId: number): DiscussionNote {
 	return {
 		subjectPlayerId,
 		artifactClaims: {},
 		claimedAttacked: false,
 		alignment: 'unknown',
+		roleGuess: null,
 		memo: '',
 		version: 0
 	};
@@ -15,6 +31,19 @@ export function emptyNote(subjectPlayerId: number): DiscussionNote {
 export function applyNoteChange(note: DiscussionNote, change: NoteChange): DiscussionNote {
 	if (change.field === 'claimedAttacked' && change.value)
 		return { ...note, claimedAttacked: true, artifactClaims: {} };
+	// 猜了角色就等於判斷了陣營；改判陣營時，不相符的角色一併取消
+	if (change.field === 'roleGuess')
+		return {
+			...note,
+			roleGuess: change.value,
+			alignment: guessedCamp(change.value) ?? note.alignment
+		};
+	if (change.field === 'alignment')
+		return {
+			...note,
+			alignment: change.value,
+			roleGuess: guessedCamp(note.roleGuess) === change.value ? note.roleGuess : null
+		};
 	if (change.field !== 'artifact') return { ...note, [change.field]: change.value };
 	const artifactClaims = note.claimedAttacked ? {} : { ...note.artifactClaims };
 	if (change.value === null) delete artifactClaims[change.artifactId];
@@ -63,6 +92,9 @@ export function parseNotePatch(input: unknown): NotePatch {
 		if (typeof change.value !== 'string' || change.value.length > 500) return invalid();
 	} else if (change.field === 'alignment') {
 		if (!alignmentOptions.some((value) => value === change.value)) return invalid();
+	} else if (change.field === 'roleGuess') {
+		if (change.value !== null && !roleGuessOptions.some((role) => role === change.value))
+			return invalid();
 	} else return invalid();
 	return data as unknown as NotePatch;
 }
@@ -71,4 +103,15 @@ export function zodiacImage(animal: string) {
 	const index =
 		['鼠', '牛', '虎', '兔', '龍', '蛇', '馬', '羊', '猴', '雞', '狗', '豬'].indexOf(animal) + 1;
 	return `/zodiac/zodiac_${String(index).padStart(2, '0')}.png`;
+}
+
+type Claims = Pick<DiscussionNote, 'claimedAttacked' | 'artifactClaims'>;
+
+/** 有記錄說法的獸首；自述被攻擊時整輪無法鑑定，不逐一列出 */
+export function claimedArtifacts<T extends { id: number }>(note: Claims, artifacts: T[]): T[] {
+	return note.claimedAttacked ? [] : artifacts.filter(({ id }) => note.artifactClaims[id]);
+}
+
+export function hasClaim(note: Claims, artifacts: { id: number }[]): boolean {
+	return note.claimedAttacked || claimedArtifacts(note, artifacts).length > 0;
 }

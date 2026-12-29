@@ -18,6 +18,21 @@ describe('private note input', () => {
 			claimedAttacked: true
 		});
 	});
+	it('猜角色時一併判斷陣營，改判後取消不相符的角色', () => {
+		const guess = (value: unknown) =>
+			parseNotePatch({ ...base, change: { field: 'roleGuess', value } }).change;
+		const note = applyNoteChange({ ...emptyNote(7), memo: '保留' }, guess('老朝奉'));
+		expect(note).toMatchObject({ roleGuess: '老朝奉', alignment: 'bad', memo: '保留' });
+		expect(applyNoteChange(note, { field: 'alignment', value: 'bad' }).roleGuess).toBe('老朝奉');
+		for (const value of ['good', 'unknown'] as const)
+			expect(applyNoteChange(note, { field: 'alignment', value })).toMatchObject({
+				alignment: value,
+				roleGuess: null
+			});
+		// 只取消角色時保留陣營判斷
+		expect(applyNoteChange(note, guess(null))).toMatchObject({ alignment: 'bad', roleGuess: null });
+		for (const value of ['姬云浮', '路人', '', 1, ['許愿']]) expect(() => guess(value)).toThrow();
+	});
 	it('replaces a round attack statement when recording a new artifact claim', () => {
 		const patch = parseNotePatch({
 			...base,

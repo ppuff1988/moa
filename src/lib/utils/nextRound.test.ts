@@ -70,7 +70,7 @@ describe('requestNextRound', () => {
 
 		await expect(
 			synchronizeNextRound({ fetchArtifacts, updatePlayersAndRound, fetchRoundStatus })
-		).rejects.toThrow('下一回合資料同步失敗');
+		).rejects.toThrow('下一輪資料同步失敗');
 		expect(fetchArtifacts).toHaveBeenCalledOnce();
 		expect(updatePlayersAndRound).toHaveBeenCalledOnce();
 		expect(fetchRoundStatus).toHaveBeenCalledOnce();

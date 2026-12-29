@@ -80,3 +80,15 @@ describe('Modal 鍵盤操作', () => {
 		expect(height).toBeGreaterThanOrEqual(44);
 	});
 });
+
+it('彈出視窗開啟時後面的頁面不能捲動，關閉後恢復', async () => {
+	const scrolling = () => getComputedStyle(document.documentElement).overflowY;
+	const screen = render(ConfirmModal, { isOpen: false, message: '內容' } as never);
+	expect(scrolling()).toBe('auto');
+
+	await screen.rerender({ isOpen: true });
+	await expect.poll(scrolling).toBe('hidden');
+
+	await screen.rerender({ isOpen: false });
+	await expect.poll(scrolling).toBe('auto');
+});

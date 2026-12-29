@@ -108,9 +108,9 @@
 	}
 
 	.step.completed {
-		background: rgba(34, 197, 94, 0.1);
-		border-color: rgba(34, 197, 94, 0.4);
-		color: #22c55e;
+		background: rgba(198, 166, 100, 0.1);
+		border-color: rgba(198, 166, 100, 0.4);
+		color: #dec18a;
 	}
 
 	.step.completed::after {
@@ -119,7 +119,7 @@
 		top: 0.5rem;
 		right: 0.5rem;
 		font-size: 0.75rem;
-		color: #22c55e;
+		color: #dec18a;
 	}
 
 	.step.active {
@@ -154,11 +154,11 @@
 
 	@media (max-width: 768px) {
 		.phase-indicator {
-			padding: 1rem;
+			padding: 0.5rem;
 		}
 
 		.phase-header {
-			margin-bottom: 0.75rem;
+			margin-bottom: 0.375rem;
 		}
 
 		.phase-title {
@@ -170,7 +170,7 @@
 		}
 
 		.step {
-			padding: 0.5rem 0.75rem;
+			padding: 0.25rem 0.75rem;
 			min-width: 60px;
 		}
 

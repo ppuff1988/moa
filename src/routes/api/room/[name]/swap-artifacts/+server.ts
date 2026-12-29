@@ -43,7 +43,7 @@ export const POST: RequestHandler = async ({ request, params }) => {
 				return json(
 					{
 						success: false,
-						message: '你已經在本回合使用過交換真偽了'
+						message: '你已經在本輪使用過交換真偽了'
 					},
 					{ status: 400 }
 				);
@@ -91,7 +91,7 @@ export const POST: RequestHandler = async ({ request, params }) => {
 				return json(
 					{
 						success: false,
-						message: '當前回合獸首數量不正確'
+						message: '本輪獸首數量不正確'
 					},
 					{ status: 400 }
 				);

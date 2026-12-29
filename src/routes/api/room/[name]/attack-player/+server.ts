@@ -199,7 +199,7 @@ export const POST: RequestHandler = async ({ request, params }) => {
 				return json(
 					{
 						success: false,
-						message: '你已經在本回合使用過攻擊了'
+						message: '你已經在本輪使用過攻擊了'
 					},
 					{ status: 400 }
 				);

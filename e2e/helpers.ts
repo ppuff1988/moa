@@ -602,12 +602,7 @@ export async function startRoleSelection(page: Page) {
 	await page.click('button:has-text("選擇角色")');
 
 	// 等待選角介面出現（角色選擇下拉選單）
-	await page.waitForSelector(
-		'select.selection-dropdown, select:has(option:has-text("請選擇角色"))',
-		{
-			timeout: 10000
-		}
-	);
+	await page.getByRole('group', { name: '角色選擇' }).waitFor({ timeout: 10000 });
 
 	// 額外等待確保所有玩家的選角介面都已載入
 	await page.waitForTimeout(1000);
@@ -617,60 +612,16 @@ export async function startRoleSelection(page: Page) {
  * 選擇角色並鎖定
  */
 export async function selectAndLockRole(page: Page, roleName: string, color: string) {
-	// 等待角色選擇下拉選單
-	const roleSelect = page.locator('select.selection-dropdown').first();
-	await roleSelect.waitFor({ state: 'visible', timeout: 5000 });
-
-	// 選擇角色
-	await roleSelect.selectOption({ label: roleName });
-	console.log(`選擇角色: ${roleName}`);
-
-	// 等待一下確保選擇已註冊
-	await page.waitForTimeout(500);
-
-	// 選擇顏色（使用下拉選單）
-	const colorSelect = page.locator('select.color-dropdown, select.selection-dropdown').nth(1);
-	if (await colorSelect.isVisible()) {
-		// 嘗試根據顏色名稱選擇
-		const colorOptions = await colorSelect.locator('option').allTextContents();
-		const colorMapping: { [key: string]: string } = {
-			red: '紅色',
-			blue: '藍色',
-			green: '綠色',
-			yellow: '黃色',
-			purple: '紫色',
-			orange: '橙色',
-			pink: '粉色',
-			cyan: '青色'
-		};
-
-		const chineseColor = colorMapping[color.toLowerCase()] || color;
-		if (colorOptions.some((opt) => opt.includes(chineseColor))) {
-			await colorSelect.selectOption({ label: chineseColor });
-		} else {
-			// 如果找不到對應的顏色，選擇第一個可用的
-			const firstColor = colorOptions.find(
-				(c) => c && c !== '請選擇顏色' && c !== '自訂顏色' && c.trim() !== ''
-			);
-			if (firstColor) {
-				await colorSelect.selectOption({ label: firstColor });
-			}
-		}
-		console.log(`選擇顏色: ${chineseColor}`);
-	}
-
-	// 等待一下確保選擇已註冊
-	await page.waitForTimeout(500);
-
-	// 點擊鎖定按鈕
-	const lockButton = page.locator('button.confirm-btn:has-text("鎖定")');
-	if (await lockButton.isVisible()) {
-		await lockButton.click();
-		console.log('已點擊鎖定按鈕');
-	}
-
-	// 等待鎖定狀態更新
-	await page.waitForTimeout(1000);
+	await page
+		.getByRole('group', { name: '角色選擇' })
+		.getByRole('button', { name: roleName, exact: true })
+		.click();
+	await page
+		.getByRole('group', { name: '顏色選擇' })
+		.getByRole('button', { name: color, exact: true })
+		.click();
+	await page.getByRole('button', { name: '鎖定', exact: true }).click();
+	await page.getByRole('button', { name: '取消鎖定' }).waitFor();
 }
 
 /**
@@ -776,19 +727,9 @@ export async function waitForGameForceEndedModal(page: Page) {
  * 獲取可選角色列表
  */
 export async function getAvailableRoles(page: Page): Promise<string[]> {
-	// 等待角色選擇下拉選單出現
-	const roleSelect = page.locator('select.selection-dropdown').first();
-	await roleSelect.waitFor({ state: 'visible', timeout: 5000 });
-
-	// 獲取所有角色選項
-	const roleOptions = await roleSelect.locator('option').allTextContents();
-
-	// 過濾掉空選項和「請選擇角色」
-	const roles = roleOptions
-		.filter((role) => role && role !== '請選擇角色' && role.trim() !== '')
-		.map((role) => role.trim());
-
-	return roles;
+	const roles = page.getByRole('group', { name: '角色選擇' }).getByRole('button');
+	await roles.first().waitFor();
+	return (await roles.allTextContents()).map((role) => role.trim());
 }
 
 /**

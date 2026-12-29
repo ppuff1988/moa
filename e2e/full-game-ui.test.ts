@@ -195,10 +195,10 @@ async function playFullGame(browser: Browser, testInfo: TestInfo, scenario: Scen
 				await host.getByRole('button', { name: '選擇角色' }).click();
 
 				for (const [index, { page, role, color }] of players.entries()) {
-					await page.locator('select.selection-dropdown').first().selectOption({ label: role });
-					await page.locator('select.color-dropdown').selectOption(color);
+					await page.getByRole('button', { name: role, exact: true }).click();
+					await page.getByRole('button', { name: `${color}色`, exact: true }).click();
 					const locked = await submit(page, '/lock-role', () =>
-						page.locator('button.confirm-btn', { hasText: '鎖定' }).click()
+						page.getByRole('button', { name: '鎖定', exact: true }).click()
 					);
 					expect(locked.status(), await locked.text()).toBe(200);
 					// 其他人的畫面即時看到已鎖定的人數
@@ -267,7 +267,7 @@ async function playFullGame(browser: Browser, testInfo: TestInfo, scenario: Scen
 
 			expect(response.status(), await response.text()).toBe(200);
 			const { result } = (await response.json()) as { result: { isGenuine: boolean } };
-			await expectToast(page, `你鑑定了${animal}首，結果：${result.isGenuine ? '真品' : '贗品'}`);
+			await expectToast(page, `你鑑定了${animal}首，結果：${result.isGenuine ? '真' : '偽'}`);
 
 			// 換算回真正的真偽；同一個獸首不論由誰鑑定都必須一致
 			const fooled = state.swapped && FOOLED_BY_SWAP.includes(role);
@@ -362,7 +362,7 @@ async function playFullGame(browser: Browser, testInfo: TestInfo, scenario: Scen
 			await expectTurn(player);
 
 			// 被攻擊時只換說明文字，不跳出視窗，避免現場被旁人看出來
-			const blockedNotice = page.getByText(/本回合(鑑定|技能)會失敗/).first();
+			const blockedNotice = page.getByText(/本輪(鑑定|技能)會失敗/).first();
 			if (attackedIn(role, state.round)) {
 				await expect(blockedNotice).toBeVisible();
 				await page.screenshot({
@@ -442,7 +442,7 @@ async function playFullGame(browser: Browser, testInfo: TestInfo, scenario: Scen
 			await test.step(`第 ${round} 輪`, async () => {
 				await everyone(async ({ page }) => {
 					await expect(page.locator('.beast-heads-section .section-title')).toContainText(
-						['一', '二', '三'][round - 1]
+						`第 ${round} 輪`
 					);
 					await expect(page.locator('.current-player .player-name')).toBeVisible();
 				});
@@ -596,7 +596,7 @@ async function playFullGame(browser: Browser, testInfo: TestInfo, scenario: Scen
 					for (const [animal, total] of totals) {
 						const card = page
 							.locator('.detailed-result-card')
-							.filter({ has: page.locator('h5', { hasText: exactText(`${animal}首`) }) });
+							.filter({ has: page.locator('h5', { hasText: exactText(animal) }) });
 						await expect(card.locator('.detailed-vote-total')).toHaveText(
 							new RegExp(`^\\s*${total}\\D*$`)
 						);
@@ -604,7 +604,7 @@ async function playFullGame(browser: Browser, testInfo: TestInfo, scenario: Scen
 					for (const [index, name] of topTwoByRound[round - 1].entries()) {
 						await expect(
 							page.locator(`.detailed-result-card.${index === 0 ? 'top-one' : 'top-two'} h5`)
-						).toHaveText(exactText(`${name}首`));
+						).toHaveText(exactText(name));
 					}
 				});
 				await host.screenshot({ path: testInfo.outputPath(`round-${round}-result.png`) });

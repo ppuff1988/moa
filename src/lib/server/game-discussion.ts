@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, gt, lt } from 'drizzle-orm';
 import { db } from './db';
 import {
 	gameActions,
@@ -8,6 +8,7 @@ import {
 	gamePlayers,
 	gameRounds,
 	games,
+	roles,
 	user
 } from './db/schema';
 import type { Game } from './db/schema';
@@ -19,7 +20,7 @@ import { ZODIAC_ORDER_MAP } from './constants';
 export const privateHeaders = { 'Cache-Control': 'private, no-store' };
 export function parseRound(value: string | null): number | undefined {
 	if (value === null) return undefined;
-	if (!/^[1-3]$/.test(value)) error(400, '回合必須為 1 至 3');
+	if (!/^[1-3]$/.test(value)) error(400, '輪次必須為 1 至 3');
 	return Number(value);
 }
 
@@ -89,8 +90,13 @@ export async function getDiscussion(
 		.where(eq(gameRounds.gameId, game.id))
 		.orderBy(asc(gameRounds.round));
 	const round = requested === undefined ? rounds.at(-1) : rounds.find((r) => r.round === requested);
-	if (!round) error(404, '此回合尚未開始');
+	if (!round) error(404, '此輪尚未開始');
 	const { players } = await getSeating(game);
+	const [owner] = await db
+		.select({ camp: roles.camp })
+		.from(gamePlayers)
+		.innerJoin(roles, eq(roles.id, gamePlayers.roleId))
+		.where(eq(gamePlayers.id, ownerPlayerId));
 	const notesAvailable = round.phase !== 'action';
 	const order = buildDiscussionOrder(game.seatOrder, round.actionOrder, players, notesAvailable);
 	const artifacts = await db
@@ -125,13 +131,48 @@ export async function getDiscussion(
 		...order,
 		gameId: game.id,
 		ownerPlayerId,
+		ownerCamp: owner?.camp === 'good' || owner?.camp === 'bad' ? owner.camp : null,
 		round: round.round,
 		availableRounds: rounds.filter((r) => r.phase !== 'action').map((r) => r.round),
 		notesAvailable,
-		editable: game.status === 'playing' && notesAvailable,
+		// 進入下一輪後，先前回合只能回看
+		editable: game.status === 'playing' && notesAvailable && round === rounds.at(-1),
 		artifacts,
 		myClaims
 	};
+}
+
+type Executor = Pick<typeof db, 'select'>;
+type Judgment = Pick<DiscussionNote, 'alignment' | 'roleGuess'>;
+
+/**
+ * 先前回合對每位玩家的最後判斷。角色整局不變，所以本輪尚未記錄時沿用；
+ * 獸首說法、被攻擊與備註只屬於當輪，不沿用。
+ */
+async function getInheritedJudgments(
+	executor: Executor,
+	gameId: string,
+	ownerPlayerId: number,
+	roundNumber: number
+): Promise<Map<number, Judgment>> {
+	const rows = await executor
+		.select({
+			subjectPlayerId: gameDiscussionNotes.subjectPlayerId,
+			alignment: gameDiscussionNotes.alignment,
+			roleGuess: gameDiscussionNotes.roleGuess
+		})
+		.from(gameDiscussionNotes)
+		.innerJoin(gameRounds, eq(gameRounds.id, gameDiscussionNotes.roundId))
+		.where(
+			and(
+				eq(gameDiscussionNotes.gameId, gameId),
+				eq(gameDiscussionNotes.ownerPlayerId, ownerPlayerId),
+				lt(gameRounds.round, roundNumber)
+			)
+		)
+		.orderBy(asc(gameRounds.round));
+	// 由舊到新寫入，同一位玩家留下最近一輪的判斷
+	return new Map(rows.map(({ subjectPlayerId, ...judgment }) => [subjectPlayerId, judgment]));
 }
 
 export async function getNotes(gameId: string, ownerPlayerId: number, roundNumber: number) {
@@ -139,8 +180,8 @@ export async function getNotes(gameId: string, ownerPlayerId: number, roundNumbe
 		.select()
 		.from(gameRounds)
 		.where(and(eq(gameRounds.gameId, gameId), eq(gameRounds.round, roundNumber)));
-	if (!round) error(404, '此回合尚未開始');
-	if (round.phase === 'action') error(409, '此回合尚未進入討論');
+	if (!round) error(404, '此輪尚未開始');
+	if (round.phase === 'action') error(409, '此輪尚未進入討論');
 	const rows = await db
 		.select()
 		.from(gameDiscussionNotes)
@@ -151,7 +192,14 @@ export async function getNotes(gameId: string, ownerPlayerId: number, roundNumbe
 				eq(gameDiscussionNotes.ownerPlayerId, ownerPlayerId)
 			)
 		);
-	return rows.map(noteDto);
+	const notes = rows.map(noteDto);
+	const recorded = new Set(notes.map((note) => note.subjectPlayerId));
+	const inherited = await getInheritedJudgments(db, gameId, ownerPlayerId, roundNumber);
+	for (const [subjectPlayerId, judgment] of inherited) {
+		if (!recorded.has(subjectPlayerId) && judgment.alignment !== 'unknown')
+			notes.push({ ...emptyNote(subjectPlayerId), ...judgment });
+	}
+	return notes;
 }
 
 function noteDto(row: typeof gameDiscussionNotes.$inferSelect): DiscussionNote {
@@ -160,6 +208,7 @@ function noteDto(row: typeof gameDiscussionNotes.$inferSelect): DiscussionNote {
 		artifactClaims: row.artifactClaims,
 		claimedAttacked: row.claimedAttacked,
 		alignment: row.alignment,
+		roleGuess: row.roleGuess,
 		memo: row.memo,
 		version: row.version
 	};
@@ -183,8 +232,14 @@ export async function saveNote(gameId: string, ownerPlayerId: number, patch: Not
 			.from(gameRounds)
 			.where(and(eq(gameRounds.gameId, gameId), eq(gameRounds.round, patch.round)))
 			.for('update');
-		if (!round) error(404, '此回合尚未開始');
-		if (round.phase === 'action') error(409, '此回合尚未進入討論');
+		if (!round) error(404, '此輪尚未開始');
+		if (round.phase === 'action') error(409, '此輪尚未進入討論');
+		const [later] = await tx
+			.select({ id: gameRounds.id })
+			.from(gameRounds)
+			.where(and(eq(gameRounds.gameId, gameId), gt(gameRounds.round, patch.round)))
+			.limit(1);
+		if (later) error(409, '此輪已結束，筆記僅供回看');
 		if (patch.change.field === 'artifact') {
 			const [artifact] = await tx
 				.select({ id: gameArtifacts.id })
@@ -196,7 +251,7 @@ export async function saveNote(gameId: string, ownerPlayerId: number, patch: Not
 						eq(gameArtifacts.round, patch.round)
 					)
 				);
-			if (!artifact) error(400, '獸首不屬於此回合');
+			if (!artifact) error(400, '獸首不屬於此輪');
 		}
 		const where = and(
 			eq(gameDiscussionNotes.gameId, gameId),
@@ -205,13 +260,22 @@ export async function saveNote(gameId: string, ownerPlayerId: number, patch: Not
 			eq(gameDiscussionNotes.subjectPlayerId, patch.subjectPlayerId)
 		);
 		const [existing] = await tx.select().from(gameDiscussionNotes).where(where);
-		const current = existing ? noteDto(existing) : emptyNote(patch.subjectPlayerId);
+		let current: DiscussionNote;
+		if (existing) current = noteDto(existing);
+		else {
+			const inherited = await getInheritedJudgments(tx, gameId, ownerPlayerId, patch.round);
+			current = {
+				...emptyNote(patch.subjectPlayerId),
+				...inherited.get(patch.subjectPlayerId)
+			};
+		}
 		if (current.version !== patch.expectedVersion) return { conflict: true, note: current };
 		const next = applyNoteChange(current, patch.change);
 		const values = {
 			artifactClaims: next.artifactClaims,
 			claimedAttacked: next.claimedAttacked,
 			alignment: next.alignment,
+			roleGuess: next.roleGuess,
 			memo: next.memo,
 			version: current.version + 1,
 			updatedAt: new Date()

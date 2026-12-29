@@ -9,7 +9,7 @@ describe('UserStatsModal history presentation', () => {
 		document.body.style.overflow = '';
 	});
 
-	it('prioritizes win rate, red and black camp records, and recent match history', async () => {
+	it('prioritizes win rate, both camp records, and recent match history', async () => {
 		const statsResponse = {
 			totalGames: 8,
 			totalWins: 5,
@@ -58,8 +58,8 @@ describe('UserStatsModal history presentation', () => {
 		await expect.element(screen.getByText('😈')).toBeVisible();
 
 		await vi.waitFor(() => {
-			expect(document.querySelector('[data-faction-color="red"]')).not.toBeNull();
-			expect(document.querySelector('[data-faction-color="black"]')).not.toBeNull();
+			expect(document.querySelector('[data-camp="good"]')).not.toBeNull();
+			expect(document.querySelector('[data-camp="bad"]')).not.toBeNull();
 			expect(document.querySelectorAll('.game-list > li')).toHaveLength(2);
 		});
 

@@ -4,9 +4,9 @@
 
 ## 內容與標記
 
-- `src/lib/content/site.ts`：網站名稱、首頁標題、介紹、分享圖片及 WebSite 標記。首頁可見介紹與搜尋、社群摘要共用同一段文字。
+- `src/lib/content/site.ts`：網站名稱（搜尋結果顯示「古董鑑真局」，頁面標題仍用「古董局中局」）、首頁標題、介紹、分享圖片及 WebSite 標記。首頁可見介紹與搜尋、社群摘要共用同一段文字。
 - `src/lib/content/home.ts`：FAQ 與 WebPage、WebApplication、FAQPage 標記。修改問答時只需更新這份資料，畫面與 JSON-LD 會一起更新。
-- `src/lib/components/home/HomeLanding.svelte`：公開首頁、開局步驟與完整可見問答。各問答有固定網址錨點，方便直接連結到答案。
+- `src/lib/components/home/HomeLanding.svelte`：公開首頁、公告區、開局步驟與完整可見問答。公告區顯示 `src/lib/content/updates.ts` 最新的內容。各問答有固定網址錨點，方便直接連結到答案。
 - `src/routes/+layout.svelte`：canonical、robots 與 Open Graph／Twitter metadata。只有成功回應的首頁、更新公告、條款頁與排行榜可索引；驗證、遊戲及錯誤頁面維持 noindex。
 - `static/social-home.jpg`：1200 × 630 的實際首頁截圖。首頁視覺大幅改版時應更新，並同步檢查圖片尺寸與替代文字。
 - Logo 沿用既有 `pwa-icon-192.png`，工具結構化資料使用同系列的 `pwa-icon-512.png`。

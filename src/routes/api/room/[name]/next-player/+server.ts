@@ -36,7 +36,7 @@ export const POST: RequestHandler = async ({ request, params }) => {
 			? (currentRound.actionOrder as number[])
 			: [];
 		if (currentActionOrder.some((playerId) => Number(playerId) === nextPlayerId)) {
-			return { error: json({ error: '指定的玩家本回合已行動' }, { status: 409 }) };
+			return { error: json({ error: '指定的玩家本輪已行動' }, { status: 409 }) };
 		}
 
 		if (player.canAction === false && player.attackedRounds) {

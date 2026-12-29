@@ -60,10 +60,10 @@ const ErrorResponses = {
 	notInRoom: () => json({ message: '您不在此房間中' }, { status: 403 }),
 	notHost: () => json({ message: '只有房主可以執行此操作' }, { status: 403 }),
 	gameNotStarted: () => json({ message: '遊戲尚未開始' }, { status: 400 }),
-	roundNotFound: () => json({ message: '找不到當前回合資訊' }, { status: 404 }),
+	roundNotFound: () => json({ message: '找不到目前這一輪的資訊' }, { status: 404 }),
 	noRole: () => json({ success: false, message: '你還沒有選擇角色' }, { status: 400 }),
 	roleNotFound: () => json({ success: false, message: '角色不存在' }, { status: 400 }),
-	noCurrentRound: () => json({ success: false, message: '當前沒有進行中的回合' }, { status: 400 }),
+	noCurrentRound: () => json({ success: false, message: '目前沒有進行中的輪次' }, { status: 400 }),
 	notActionPhase: () => json({ success: false, message: '當前階段不是行動階段' }, { status: 409 }),
 	notCurrentActionPlayer: () =>
 		json({ success: false, message: '目前不是你的行動回合' }, { status: 403 }),

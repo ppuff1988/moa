@@ -1034,6 +1034,7 @@
 					roundPhase.set('finished');
 					isGameFinished.set(true);
 					await finalResultLoader.load();
+					await fetchTeammateInfo();
 				} else {
 					// 遊戲進行中，正常載入遊戲資料
 					// 首先獲取回合狀態，確保 roundPhase 被正確設置
@@ -1265,7 +1266,7 @@
 		<GameHeader
 			{roomName}
 			currentUserNickname={currentUser?.nickname}
-			currentPlayerRole={$currentPlayerRole}
+			currentPlayerRole={$currentPlayerRole ?? currentPlayerIdentity?.roleName ?? null}
 			currentPlayerColor={currentPlayerIdentity?.color}
 			currentPlayerColorCode={currentPlayerIdentity?.colorCode}
 			{teammateInfo}
@@ -1340,7 +1341,7 @@
 			</div>
 		{/if}
 
-		<div class="game-main">
+		<div class="game-main" class:pinned={$roundPhase === 'discussion' && $isHost}>
 			<div class="game-content">
 				{#if $roundPhase === 'action'}
 					<PhaseIndicator {isMyTurn} gamePhase={$gamePhase} />
@@ -1396,7 +1397,7 @@
 				{#if $roundPhase === 'discussion'}
 					{#if $isHost}
 						<div class="discussion-host-actions">
-							<button class="start-voting-btn" onclick={startVoting}>
+							<button class="btn-gold start-voting-btn" onclick={startVoting}>
 								<span>{$t.game.startVoting}</span><span class="voting-arrow">→</span>
 							</button>
 						</div>
@@ -1448,6 +1449,7 @@
 						<div class="action-content">
 							{#if $finalResult}
 								<FinalResultPanel
+									selfId={currentPlayerIdentity?.id}
 									winner={$finalResult.winner}
 									xuYuanScore={$finalResult.xuYuanScore}
 									allArtifacts={$finalResult.allArtifacts}
@@ -1643,56 +1645,6 @@
 		width: 100%;
 	}
 
-	.start-voting-btn {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 0.875rem;
-		padding: 1rem 2.5rem;
-		background: linear-gradient(135deg, #d4af37 0%, #f4e5b1 50%, #d4af37 100%);
-		color: #1a1a1a;
-		border: none;
-		border-radius: 0.875rem;
-		font-size: 1.0625rem;
-		font-weight: 700;
-		cursor: pointer;
-		transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-		box-shadow: 0 4px 16px rgba(212, 175, 55, 0.3);
-		position: relative;
-		overflow: hidden;
-	}
-
-	.start-voting-btn::before {
-		content: '';
-		position: absolute;
-		inset: 0;
-		background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
-		transform: translateX(-100%);
-		transition: transform 0.6s ease;
-	}
-
-	.start-voting-btn:hover::before {
-		transform: translateX(100%);
-	}
-
-	.start-voting-btn:hover {
-		transform: translateY(-3px);
-		box-shadow: 0 8px 24px rgba(212, 175, 55, 0.5);
-	}
-
-	.start-voting-btn:active {
-		transform: translateY(-1px);
-	}
-
-	.voting-arrow {
-		font-size: 1.25rem;
-		transition: transform 0.3s ease;
-	}
-
-	.start-voting-btn:hover .voting-arrow {
-		transform: translateX(6px);
-	}
-
 	@keyframes hourglass-rotate {
 		0%,
 		100% {
@@ -1808,12 +1760,36 @@
 			padding: 0.5rem 0.5rem;
 		}
 
+		.game-content {
+			gap: 0.5rem;
+		}
+
+		/* 筆記很長，房主的「開始投票」固定在畫面底部，不必捲到最後 */
+		.game-main.pinned {
+			position: sticky;
+			bottom: max(0.5rem, env(safe-area-inset-bottom));
+			z-index: 5;
+			pointer-events: none;
+		}
+
+		.discussion-host-actions {
+			padding: 0;
+		}
+
+		.start-voting-btn {
+			pointer-events: auto;
+		}
+
+		.action-area {
+			padding: 0.625rem;
+		}
+
 		.waiting-area {
-			margin: 1rem 0;
+			margin: 0.5rem 0;
 		}
 
 		.waiting-card {
-			padding: 1rem 1.5rem;
+			padding: 0.625rem 1rem;
 			gap: 0.75rem;
 		}
 

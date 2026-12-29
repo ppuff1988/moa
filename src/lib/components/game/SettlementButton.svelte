@@ -51,7 +51,7 @@
 </script>
 
 <button
-	class="settlement-btn"
+	class="btn-gold settlement-btn"
 	on:click={calculateSettlement}
 	disabled={isCalculating || !isHost || currentRound !== 3}
 >
@@ -65,67 +65,11 @@
 </button>
 
 <style>
-	.settlement-btn {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 0.875rem;
-		padding: 1rem 2.5rem;
-		background: linear-gradient(135deg, #d4af37 0%, #f4e5b1 50%, #d4af37 100%);
-		color: #1a1a1a;
-		border: none;
-		border-radius: 0.875rem;
-		font-size: 1.0625rem;
-		font-weight: 700;
-		cursor: pointer;
-		transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-		box-shadow: 0 4px 16px rgba(212, 175, 55, 0.3);
-		position: relative;
-		overflow: hidden;
-	}
-
-	.settlement-btn::before {
-		content: '';
-		position: absolute;
-		inset: 0;
-		background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
-		transform: translateX(-100%);
-		transition: transform 0.6s ease;
-	}
-
-	.settlement-btn:hover:not(:disabled)::before {
-		transform: translateX(100%);
-	}
-
-	.settlement-btn:hover:not(:disabled) {
-		transform: translateY(-3px);
-		box-shadow: 0 8px 24px rgba(212, 175, 55, 0.5);
-	}
-
-	.settlement-btn:active:not(:disabled) {
-		transform: translateY(-1px);
-	}
-
-	.settlement-btn:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
-		background: linear-gradient(135deg, #6b7280 0%, #4b5563 100%);
-	}
-
-	.settlement-arrow {
-		font-size: 1.25rem;
-		transition: transform 0.3s ease;
-	}
-
-	.settlement-btn:hover:not(:disabled) .settlement-arrow {
-		transform: translateX(6px);
-	}
-
 	.spinner {
 		width: 16px;
 		height: 16px;
-		border: 2px solid rgba(255, 255, 255, 0.3);
-		border-top: 2px solid white;
+		border: 2px solid #ffffff4d;
+		border-top-color: #fff;
 		border-radius: 50%;
 		animation: spin 0.8s linear infinite;
 	}

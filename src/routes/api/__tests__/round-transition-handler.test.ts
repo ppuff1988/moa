@@ -102,7 +102,7 @@ describe('POST /api/room/[name]/start round transition', () => {
 
 			expect(response.status).toBe(409);
 			expect(await response.json()).toEqual({
-				message: `第 2 回合尚未完成投票結果公布`
+				message: `第 2 輪尚未完成投票結果公布`
 			});
 			expect(mocks.select).toHaveBeenCalledTimes(2);
 		}

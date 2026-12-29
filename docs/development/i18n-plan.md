@@ -102,8 +102,8 @@ src/lib/i18n/
 ### 3.3 遊戲中切換
 
 - 大廳與遊戲共用的頁首（`HeaderActions.svelte`）加入語言按鈕（`LanguageSwitcher.svelte`），首頁、登入頁、條款與排行榜的頁首使用同一個元件。點擊後開啟瀏覽器原生選單，列出「繁體中文」「简体中文」「English」。每種語言以自己的文字顯示，看不懂目前語言的人也找得到。
-- 三輪的所有階段都能切換，包含不是自己的回合時。
-- 切換後保留：未儲存的筆記草稿、已分配但未提交的籌碼、展開的玩家、選看的回合，以及已開啟的對話框。
+- 三輪的所有階段都能切換，包含還沒輪到自己行動時。
+- 切換後保留：未儲存的筆記草稿、已分配但未提交的籌碼、展開的玩家、選看的輪次，以及已開啟的對話框。
 - 按鈕至少 44px，並檢查 375px 寬度下頁首不溢出。頁面就緒前按鈕停用，避免選了卻沒有生效。
 - 遊戲與大廳的初始載入畫面沒有頁首，載入完成後才能切換。
 - 畫面上留存的錯誤訊息以 `DisplayText` 保存，顯示時才用 `resolveText` 轉成文字，切換後才會跟著更新。伺服器訊息也經過同一個函式，階段 3 在該處加入對照。通知同樣以 `DisplayText` 保存，由 `NotificationManager` 顯示時轉成文字；瀏覽器內建的 `alert` 則使用跳出當下的語言。
@@ -131,7 +131,7 @@ src/lib/i18n/
 | 木戶加奈、姬云浮       | Kido Kana、Ji Yunfu                  |
 | 老朝奉、藥不然、鄭國渠 | Lao Chaofeng、Yao Buran、Zheng Guoqu |
 | 獸首、鼠首             | zodiac head、Rat head                |
-| 真品／贗品             | Genuine／Fake                        |
+| 真／偽                 | Genuine／Fake                        |
 | 鑑定獸首／鑑定玩家     | Appraise／Check player               |
 | 封鎖／偷襲／交換真偽   | Block／Ambush／Swap                  |
 | 鑑人階段               | Identification phase                 |

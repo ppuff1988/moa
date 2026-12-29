@@ -10,9 +10,7 @@
 	export let isHost: boolean;
 	export let gameStatus: string;
 	export let autoAssignRolesAndColors: boolean = false;
-	export let roomName: string;
 	export let onKickPlayer: ((userId: number) => void) | undefined;
-	export let onToggleReady: ((isReady: boolean) => void) | undefined;
 
 	// 排序玩家列表：當前玩家排第一，其他玩家保持原順序
 	$: sortedPlayers = [...players].sort((a, b) => {
@@ -38,9 +36,6 @@
 					: undefined}
 				{gameStatus}
 				{autoAssignRolesAndColors}
-				{roomName}
-				onToggleReady={player.userId === currentUserId ? onToggleReady : undefined}
-				playerCount={players.length}
 			/>
 		{/each}
 	</div>
@@ -48,22 +43,22 @@
 
 <style>
 	.players-section {
-		margin-bottom: 3rem;
+		margin-bottom: 1rem;
 		width: 100%;
 	}
 
 	.section-title {
 		color: hsl(var(--foreground));
-		font-size: 1.5rem;
+		font-size: 1.125rem;
 		font-weight: 600;
-		margin-bottom: 1.5rem;
+		margin-bottom: 0.625rem;
 		text-shadow: 0 2px 4px hsl(var(--background) / 0.8);
 	}
 
 	.players-grid {
 		display: grid;
-		grid-template-columns: repeat(4, minmax(0, 1fr));
-		gap: 1rem;
+		grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+		gap: 0.5rem;
 	}
 
 	@media (max-width: 768px) {

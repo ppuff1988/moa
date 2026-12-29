@@ -24,7 +24,7 @@ export const POST: RequestHandler = async ({ request, params }) => {
 			if (!currentRound) {
 				return {
 					outcome: 'error' as const,
-					response: json({ success: false, message: '當前沒有進行中的回合' }, { status: 400 })
+					response: json({ success: false, message: '目前沒有進行中的輪次' }, { status: 400 })
 				};
 			}
 

@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vitest';
 
 import FinalResultPanel from './FinalResultPanel.svelte';
 
-describe('FinalResultPanel settlement hierarchy', () => {
-	it('presents the final score, selected artifacts, vote details, and player colors clearly', () => {
+describe('FinalResultPanel ', () => {
+	it('先說誰贏，再逐項列出得分與所有角色', () => {
 		const { body } = render(FinalResultPanel, {
 			props: {
+				selfId: 1,
 				winner: '許愿陣營',
 				xuYuanScore: 7,
 				allArtifacts: [
@@ -51,21 +52,17 @@ describe('FinalResultPanel settlement hierarchy', () => {
 			} as never
 		});
 
-		expect(body).toContain('aria-labelledby="settlement-title"');
-		expect(body).toContain('role="progressbar"');
-		expect(body).toContain('aria-valuenow="7"');
-		expect(body).toContain('src="/zodiac/zodiac_09.png"');
-		expect(body).toContain('alt="猴首雕像"');
-		expect(body).toContain('aria-label="第 1 名"');
-		expect(body).toContain('<details class="vote-disclosure');
-		expect(body).toContain('--player-color: #EF4444');
-		expect(body).toContain('data-faction-color="red"');
-		expect(body).toContain('data-faction-color="black"');
-		expect(body).toContain('紅方');
-		expect(body).toContain('黑方');
-		expect(body).toContain('👼');
-		expect(body).toContain('😈');
-		expect(body).not.toContain('>藏<');
-		expect(body).not.toContain('獲勝！');
+		const text = body
+			.replace(/<[^>]+>/g, ' ')
+			.replace(/\s+/g, ' ')
+			.trim();
+		expect(text).toContain('你的陣營贏了 許愿陣營 獲勝 許愿陣營得分 7 達到 6 分即獲勝');
+		expect(text).toContain('第 1 輪 猴 偽 狗 真 +1');
+		expect(text).toContain(
+			'許愿陣營沒找出老朝奉 最多人選藥不然：2 票，需要 3 票 正確是木戶加奈 +0'
+		);
+		expect(text).toContain('許愿 許愿玩家（你）');
+		expect(text).toContain('老朝奉 老朝奉玩家');
+		expect(body).toContain('/zodiac/zodiac_09.png');
 	});
 });

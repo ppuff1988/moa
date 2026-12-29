@@ -115,7 +115,7 @@
 </script>
 
 {#if showRoomForm}
-	<div class="room-form-overlay">
+	<div class="room-form-overlay" data-scroll-lock>
 		<RoomForm mode={roomFormMode} {initialRoomName} onCancel={closeRoomForm} />
 	</div>
 {/if}
@@ -123,6 +123,7 @@
 {#if user}
 	<!-- 已登入用戶界面 -->
 	<ConfirmModal
+		danger
 		isOpen={$showLeaveConfirmModal}
 		title={$t.leaveRoom.confirmTitle}
 		message={$t.leaveRoom.confirmMessage}

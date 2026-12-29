@@ -235,20 +235,20 @@
 	/* 手機版調整 */
 	@media (max-width: 640px) {
 		.turn-order-section {
-			padding: 0.75rem;
-			margin-bottom: 0.75rem;
+			padding: 0.5rem;
+			margin-bottom: 0.5rem;
 		}
 
 		.turn-info {
-			gap: 0.75rem;
+			gap: 0.5rem;
 		}
 
 		.round-display {
-			font-size: 1.125rem;
+			font-size: 1rem;
 		}
 
 		.current-player {
-			padding: 0.375rem 0.75rem;
+			padding: 0.25rem 0.75rem;
 			gap: 0.5rem;
 		}
 

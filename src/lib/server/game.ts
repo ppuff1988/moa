@@ -694,7 +694,7 @@ export async function canPlayerTakeAction(playerId: number, currentRound: number
 		if (role && (role.name === '木戶加奈' || role.name === '黃煙煙')) {
 			// 檢查 blockedRound 是否與當前回合吻合
 			if (player.blockedRound === currentRound) {
-				return { canAct: false, reason: `${role.name} 在回合 ${currentRound} 被封鎖` };
+				return { canAct: false, reason: `${role.name} 在第 ${currentRound} 輪被封鎖` };
 			}
 		}
 	}
@@ -754,7 +754,7 @@ export async function advanceToNextPlayer(gameId: string, currentRoundId: number
 		.limit(1);
 
 	if (!currentRound) {
-		throw new Error('回合不存在');
+		throw new Error('找不到這一輪');
 	}
 
 	// 獲取所有玩家
@@ -837,7 +837,7 @@ export async function startNewRound(
 	executor: GameExecutor = db
 ) {
 	if (roundNumber < 2 || roundNumber > 3) {
-		throw new Error('回合數必須為 2 或 3');
+		throw new Error('輪次必須為 2 或 3');
 	}
 
 	// 檢查上一個回合是否存在且已完成
@@ -848,11 +848,11 @@ export async function startNewRound(
 		.limit(1);
 
 	if (!previousRound) {
-		throw new Error(`第 ${roundNumber - 1} 回合不存在`);
+		throw new Error(`第 ${roundNumber - 1} 輪不存在`);
 	}
 
 	if (!previousRound.completedAt) {
-		throw new Error(`第 ${roundNumber - 1} 回合尚未完成`);
+		throw new Error(`第 ${roundNumber - 1} 輪尚未完成`);
 	}
 
 	// 檢查新回合是否已存在
@@ -863,12 +863,12 @@ export async function startNewRound(
 		.limit(1);
 
 	if (existingRound) {
-		throw new Error(`第 ${roundNumber} 回合已存在`);
+		throw new Error(`第 ${roundNumber} 輪已存在`);
 	}
 
 	const lastPlayerId = getNextRoundStarter(previousRound.actionOrder);
 	if (lastPlayerId === null) {
-		throw new Error('上一回合沒有有效的行動順序');
+		throw new Error('上一輪沒有有效的行動順序');
 	}
 
 	// 創建新回合，並將上一回合最後一位玩家設為第一位
@@ -878,7 +878,7 @@ export async function startNewRound(
 			gameId,
 			round: roundNumber,
 			phase: 'action',
-			actionOrder: [lastPlayerId] // 上一回合最後一位玩家成為本回合第一位
+			actionOrder: [lastPlayerId] // 上一輪最後一位玩家成為本輪第一位
 		})
 		.returning();
 
@@ -918,7 +918,7 @@ export async function startVotingPhase(gameId: string, currentRoundNumber: numbe
 		.limit(1);
 
 	if (!currentRound) {
-		throw new Error('當前回合不存在');
+		throw new Error('找不到目前這一輪');
 	}
 
 	if (currentRound.phase !== 'discussion') {
@@ -955,7 +955,7 @@ export async function completeVotingPhase(
 		.for('update');
 
 	if (!currentRound) {
-		throw new Error('當前回合不存在');
+		throw new Error('找不到目前這一輪');
 	}
 
 	if (currentRound.phase !== 'voting') {

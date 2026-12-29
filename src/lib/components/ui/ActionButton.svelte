@@ -69,6 +69,7 @@
 	}
 
 	.action-btn.compact {
+		min-height: 44px;
 		padding: 0.625rem 1.25rem;
 		font-size: 0.875rem;
 		min-width: auto;
@@ -87,7 +88,7 @@
 	}
 
 	:global(.create-btn) {
-		background: linear-gradient(135deg, #c6a664, #d4b875);
+		background: var(--gold-button);
 		color: hsl(var(--card-foreground));
 		border: 2px solid rgba(198, 166, 100, 0.5);
 	}
@@ -133,7 +134,7 @@
 	}
 
 	:global(.primary-btn) {
-		background: linear-gradient(135deg, #c6a664, #d4b875);
+		background: var(--gold-button);
 		color: hsl(var(--card-foreground));
 		border: 2px solid rgba(198, 166, 100, 0.5);
 	}

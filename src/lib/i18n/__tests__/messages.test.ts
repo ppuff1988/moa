@@ -50,7 +50,7 @@ describe.each(LOCALES)('%s 字典', (locale) => {
 });
 
 describe('名稱對照', () => {
-	const { names, common, notes, history } = getMessages('zh-CN');
+	const { names, common } = getMessages('zh-CN');
 
 	it('轉換角色、獸首、顏色與陣營', () => {
 		expect(names.role('鄭國渠')).toBe('郑国渠');
@@ -60,8 +60,6 @@ describe('名稱對照', () => {
 		expect(common.colorLabel('綠')).toBe('绿色');
 		expect(common.colorLabel('未設定')).toBe(common.noColor);
 		expect(names.camp('許愿陣營')).toBe('许愿阵营');
-		expect(notes.claimSummary('豬', '真')).toBe('猪：真');
-		expect(history.details.artifact('龍首')).toBe('宝物：龙首');
 	});
 
 	it('不認得的值維持原樣', () => {
@@ -72,7 +70,7 @@ describe('名稱對照', () => {
 });
 
 describe('英文字典', () => {
-	const { common, names, game, voting, leaderboard, userStats, history } = getMessages('en');
+	const { common, names, game, voting, leaderboard, userStats } = getMessages('en');
 
 	it('除了印章裝飾字與括號內的原名，沒有殘留中文', () => {
 		const leftovers = flatten(getMessages('en')).filter(
@@ -91,7 +89,6 @@ describe('英文字典', () => {
 		expect(common.colorLabel('綠')).toBe('Green');
 		expect(common.colorLabel('未設定')).toBe(common.noColor);
 		expect(game.finished('許愿陣營')).toBe('Game over! Appraisers win!');
-		expect(history.details.artifact('龍首')).toBe('Zodiac head: Dragon head');
 		expect(names.role('新角色')).toBe('新角色');
 		expect(names.identifiedPlayer('龍哥')).toBe('龍哥');
 	});
