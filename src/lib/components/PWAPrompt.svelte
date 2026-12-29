@@ -1,93 +1,69 @@
 <script lang="ts">
+	import { page } from '$app/state';
+	import UpdatePrompt from '$lib/components/notification/UpdatePrompt.svelte';
+	import { readSnoozedAt, saveSnoozedAt, shouldShowUpdatePrompt } from '$lib/utils/update-prompt';
 	import { onMount } from 'svelte';
-	import { useI18n } from '$lib/i18n';
 
-	const t = useI18n();
+	/** 新版接手後會自動重新載入；其他分頁已先更新時不會觸發，改由這裡重新載入 */
+	const RELOAD_FALLBACK_MS = 4000;
+	const CLOCK_INTERVAL_MS = 60_000;
 
 	let needRefresh = $state(false);
-	let offlineReady = $state(false);
+	let updating = $state(false);
+	let snoozedAt = $state(readSnoozedAt());
+	let now = $state(Date.now());
 	let updateServiceWorker: (() => Promise<void>) | undefined;
+
+	const visible = $derived(
+		needRefresh && shouldShowUpdatePrompt(page.url.pathname, snoozedAt, now)
+	);
+
+	// 同一頁面一直開著時，延後期滿也要再次提示；背景休眠後回到畫面時立即重新計算
+	$effect(() => {
+		if (!needRefresh) return;
+		const tick = () => (now = Date.now());
+		tick();
+		const timer = setInterval(tick, CLOCK_INTERVAL_MS);
+		document.addEventListener('visibilitychange', tick);
+		return () => {
+			clearInterval(timer);
+			document.removeEventListener('visibilitychange', tick);
+		};
+	});
 
 	onMount(async () => {
 		try {
 			const { pwaInfo } = await import('virtual:pwa-info' as string);
+			if (!pwaInfo) return;
 
-			if (pwaInfo) {
-				const { registerSW } = await import('virtual:pwa-register' as string);
-
-				updateServiceWorker = registerSW({
-					immediate: true,
-					onRegisteredSW(swUrl: string) {
-						console.log('SW 已註冊:', swUrl);
-					},
-					onOfflineReady() {
-						offlineReady = true;
-						console.log('PWA 應用已準備好離線使用');
-						// 離線就緒只是資訊性通知，3 秒後自動關閉
-						setTimeout(() => {
-							offlineReady = false;
-						}, 3000);
-					},
-					onNeedRefresh() {
-						needRefresh = true;
-						console.log('PWA 應用有新版本可用');
-					},
-					onRegisterError(err: Error) {
-						console.error('SW 註冊錯誤:', err);
-					}
-				});
-			}
+			const { registerSW } = await import('virtual:pwa-register' as string);
+			updateServiceWorker = registerSW({
+				immediate: true,
+				onNeedRefresh() {
+					needRefresh = true;
+				},
+				onRegisterError(err: Error) {
+					console.error('SW 註冊錯誤:', err);
+				}
+			});
 		} catch {
-			// PWA 功能未啟用或在開發環境中
-			console.log('PWA 功能未啟用');
+			// 開發環境沒有 PWA 功能
 		}
 	});
 
 	async function updateApp() {
-		if (updateServiceWorker) {
-			await updateServiceWorker();
-			needRefresh = false;
-		}
+		updating = true;
+		setTimeout(() => location.reload(), RELOAD_FALLBACK_MS);
+		await updateServiceWorker?.();
 	}
 
-	function close() {
-		offlineReady = false;
-		needRefresh = false;
+	function later() {
+		now = Date.now();
+		snoozedAt = now;
+		saveSnoozedAt(now);
 	}
 </script>
 
-{#if needRefresh || offlineReady}
-	<div
-		class="fixed right-4 bottom-4 z-50 max-w-md rounded-lg border border-gray-700 bg-gray-900 p-4 shadow-lg"
-		role="alert"
-	>
-		<div class="flex items-start gap-4">
-			<div class="flex-1">
-				{#if offlineReady}
-					<h3 class="mb-1 font-semibold text-white">✅ {$t.pwa.offlineReadyTitle}</h3>
-					<p class="text-sm text-gray-300">{$t.pwa.offlineReadyDescription}</p>
-				{:else if needRefresh}
-					<h3 class="mb-1 font-semibold text-white">🎉 {$t.pwa.updateAvailableTitle}</h3>
-					<p class="text-sm text-gray-300">{$t.pwa.updateAvailableDescription}</p>
-				{/if}
-			</div>
-
-			<div class="flex gap-2">
-				{#if needRefresh}
-					<button
-						onclick={updateApp}
-						class="rounded bg-blue-600 px-3 py-1 text-sm font-medium text-white transition-colors hover:bg-blue-700"
-					>
-						{$t.pwa.update}
-					</button>
-				{/if}
-				<button
-					onclick={close}
-					class="px-3 py-1 text-sm font-medium text-gray-300 transition-colors hover:text-white"
-				>
-					{$t.common.close}
-				</button>
-			</div>
-		</div>
-	</div>
+{#if visible}
+	<UpdatePrompt {updating} onUpdate={updateApp} onLater={later} />
 {/if}

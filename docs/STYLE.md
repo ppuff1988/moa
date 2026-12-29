@@ -52,6 +52,8 @@
 
 短暫訊息用 `stores/notifications.ts` 的 `addNotification`，由全站共用的 `notification/NotificationManager.svelte` 顯示在畫面上方。同類型的新訊息會取代舊的；畫面上已經看得到的內容不要再跳訊息。
 
+有新版本時的提示是 `notification/UpdatePrompt.svelte`，房間內不顯示。
+
 選擇類元件只回報選了什麼，不處理送出或儲存。
 
 ## 版面
