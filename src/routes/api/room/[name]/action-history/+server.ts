@@ -1,6 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { verifyPlayerInRoom } from '$lib/server/api-helpers';
+import { toOwnActionData } from '$lib/server/action-data';
 import { db } from '$lib/server/db';
 import {
 	artifactVoteAllocations,
@@ -116,12 +117,12 @@ export const GET: RequestHandler = async ({ request, params }) => {
 
 				// 解析行動數據
 				const parsedActions = actions.map((action) => {
-					const actionData = action.actionData as Record<string, unknown> | null;
+					const data = toOwnActionData(action.actionData);
 					return {
 						id: action.id,
 						ordering: action.ordering,
-						type: (actionData?.type as string) || 'unknown',
-						data: actionData || {},
+						type: (data.type as string) || 'unknown',
+						data,
 						timestamp: action.timestamp
 					};
 				});

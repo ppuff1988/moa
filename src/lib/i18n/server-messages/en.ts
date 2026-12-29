@@ -81,6 +81,7 @@ const exact: Record<string, string> = {
 	'Session 無效或已過期': 'Your session is invalid or has expired',
 	'JWT token 生成成功': 'JWT token created',
 	'伺服器錯誤，請稍後再試': 'Server error. Please try again later.',
+	'嘗試次數過多，請稍後再試': 'Too many attempts. Please try again later.',
 	'請輸入 Email': 'Please enter your email',
 	'如果該 Email 已註冊，您將收到密碼重置郵件':
 		'If this email is registered, you will receive a password reset email',
@@ -267,6 +268,7 @@ const exact: Record<string, string> = {
 	獲取遊戲資料失敗: "Couldn't load the game data",
 	暱稱不能為空: 'Nickname cannot be empty',
 	'暱稱不能超過 50 個字符': 'Nickname cannot be longer than 50 characters',
+	'頭像只支援 Google 帳號的圖片網址': 'Only Google account image URLs are supported',
 	獲取統計資料失敗: "Couldn't load the statistics",
 	房間已滿: 'The room is full',
 	下一回合資料同步失敗: "Couldn't load the next round",

@@ -14,7 +14,7 @@ let isWorkerRunning = false;
 async function handleEmailJob([job]: PgBoss.Job<EmailJob>[]): Promise<void> {
 	const { to, subject, html, text } = job.data;
 
-	console.log(`📮 處理郵件任務 [${job.id}]: 發送給 ${to}`);
+	console.log(`📮 處理郵件任務 [${job.id}]`);
 
 	const success = await sendEmail({ to, subject, html, text });
 	if (!success) {

@@ -3,8 +3,14 @@ import { generateUserJWT } from '$lib/server/auth';
 import { LOCALE_COOKIE, parseLocale } from '$lib/i18n/locale';
 import { resendVerificationEmail } from '$lib/server/email-verification';
 import { lucia } from '$lib/server/lucia';
+import {
+	RATE_LIMIT_MESSAGE,
+	consumeRateLimit,
+	getClientIp,
+	releaseRateLimit
+} from '$lib/server/rate-limit';
 import { verifyPassword } from '$lib/server/password';
-import { findUserByEmail } from '$lib/server/user-email';
+import { findUserByEmail, normalizeEmail } from '$lib/server/user-email';
 import type { Actions, ServerLoadEvent } from '@sveltejs/kit';
 import { fail, redirect } from '@sveltejs/kit';
 
@@ -16,7 +22,6 @@ import { fail, redirect } from '@sveltejs/kit';
 export const load = async ({ locals }: ServerLoadEvent) => {
 	// 如果用戶已經登入，重定向到首頁
 	if (locals.user) {
-		console.log('⚠️ 已登入用戶訪問登入頁，redirect 到首頁:', locals.user.email);
 		throw redirect(302, '/');
 	}
 
@@ -28,13 +33,19 @@ export const load = async ({ locals }: ServerLoadEvent) => {
  * 避免 client-side fetch → window.location.href 在無痕模式下的 cookie race condition。
  */
 export const actions: Actions = {
-	default: async ({ request, cookies, url }) => {
+	default: async ({ request, cookies, url, getClientAddress }) => {
 		const formData = await request.formData();
 		const email = String(formData.get('email') ?? '').trim();
 		const password = String(formData.get('password') ?? '');
 
 		if (!email || !password) {
 			return fail(400, { message: '請填寫 Email 和密碼', email });
+		}
+
+		const ip = getClientIp({ request, getClientAddress });
+		const accountKey = `${ip}|${normalizeEmail(email)}`;
+		if (!consumeRateLimit(['loginAccount', accountKey], ['loginIp', ip])) {
+			return fail(429, { message: RATE_LIMIT_MESSAGE, email });
 		}
 
 		try {
@@ -52,6 +63,9 @@ export const actions: Actions = {
 			if (!isValidPassword) {
 				return fail(401, { message: 'Email 或密碼錯誤', email });
 			}
+
+			// 只計算失敗的登入
+			releaseRateLimit(['loginAccount', accountKey], ['loginIp', ip]);
 
 			if (!userData.emailVerified) {
 				const resent = await resendVerificationEmail(
@@ -72,12 +86,6 @@ export const actions: Actions = {
 			const session = await lucia.createSession(String(userData.id), {});
 			const sessionCookie = lucia.createSessionCookie(session.id);
 
-			console.log('🔐 登入成功，設定 cookies:');
-			console.log('   User ID:', userData.id);
-			console.log('   Session ID:', session.id);
-			console.log('   Cookie 名稱:', sessionCookie.name);
-			console.log('   Cookie 屬性:', JSON.stringify(sessionCookie.attributes, null, 2));
-
 			cookies.set(sessionCookie.name, sessionCookie.value, {
 				...sessionCookie.attributes,
 				path: '/'
@@ -92,8 +100,6 @@ export const actions: Actions = {
 				sameSite: 'lax',
 				maxAge: 60 * 60 * 24 * 30
 			});
-
-			console.log('   ✓ 兩個 cookies 已設定完成');
 		} catch (error) {
 			console.error('登入錯誤:', error);
 			return fail(500, { message: '伺服器錯誤，請稍後再試' });

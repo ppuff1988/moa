@@ -3,6 +3,8 @@ import { generateVerificationToken } from '$lib/server/auth';
 import { db } from '$lib/server/db';
 import { user } from '$lib/server/db/schema';
 import { queueEmailVerification } from '$lib/server/email';
+import { consumeRateLimit } from '$lib/server/rate-limit';
+import { normalizeEmail } from '$lib/server/user-email';
 import { eq } from 'drizzle-orm';
 
 const VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
@@ -23,6 +25,8 @@ export async function resendVerificationEmail(
 			// 鎖定該列，避免同時重寄時各自產生 token，讓其中一封信失效
 			const [current] = await tx.select().from(user).where(eq(user.id, userId)).for('update');
 			if (!current || current.emailVerified) return null;
+
+			if (!consumeRateLimit(['mailAddress', normalizeEmail(current.email)])) return null;
 
 			const now = Date.now();
 			const { emailVerificationToken: existing, emailVerificationTokenExpiresAt: expiresAt } =

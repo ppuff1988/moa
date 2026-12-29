@@ -924,7 +924,7 @@ export const zhCN: Messages = {
 		nickname: '昵称',
 		nicknamePlaceholder: '请输入昵称',
 		avatarUrl: '头像 URL',
-		avatarHint: '选填，留空将使用默认头像',
+		avatarHint: '选填，只支持 Google 账号的图片网址；留空将使用默认头像',
 		save: '保存',
 		saving: '保存中...',
 		nicknameRequired: '昵称不能为空',

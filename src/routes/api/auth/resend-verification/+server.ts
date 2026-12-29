@@ -1,14 +1,19 @@
 import { json, type RequestEvent } from '@sveltejs/kit';
 import { LOCALE_COOKIE, parseLocale } from '$lib/i18n/locale';
 import { resendVerificationEmail } from '$lib/server/email-verification';
+import { consumeRateLimit, getClientIp, rateLimitedResponse } from '$lib/server/rate-limit';
 import { findUserByEmail, normalizeEmail } from '$lib/server/user-email';
 
-export async function POST({ request, url, cookies }: RequestEvent) {
+export async function POST({ request, url, cookies, getClientAddress }: RequestEvent) {
 	try {
 		const { email } = await request.json();
 
 		if (!normalizeEmail(email)) {
 			return json({ message: '請提供 Email 地址' }, { status: 400 });
+		}
+
+		if (!consumeRateLimit(['mailIp', getClientIp({ request, getClientAddress })])) {
+			return rateLimitedResponse();
 		}
 
 		// 查找用戶

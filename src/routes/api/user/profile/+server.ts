@@ -4,6 +4,21 @@ import { user } from '$lib/server/db/schema';
 import { json, type RequestHandler } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 
+/** 頭像會由同房玩家的瀏覽器載入，任意網址可用來取得他們的 IP，因此只接受 Google 的圖片。 */
+function isAllowedAvatar(value: string): boolean {
+	try {
+		const { protocol, hostname, port } = new URL(value);
+		return (
+			value.length <= 2048 &&
+			protocol === 'https:' &&
+			port === '' &&
+			hostname.endsWith('.googleusercontent.com')
+		);
+	} catch {
+		return false;
+	}
+}
+
 // GET - 獲取用戶資料
 export const GET: RequestHandler = async ({ request, locals }) => {
 	try {
@@ -68,7 +83,12 @@ export const PUT: RequestHandler = async ({ request, locals }) => {
 			updatedAt: new Date()
 		};
 
-		if (avatar !== undefined) {
+		if (avatar === null || avatar === '') {
+			updateData.avatar = null;
+		} else if (avatar !== undefined) {
+			if (typeof avatar !== 'string' || !isAllowedAvatar(avatar)) {
+				return json({ error: '頭像只支援 Google 帳號的圖片網址' }, { status: 400 });
+			}
 			updateData.avatar = avatar;
 		}
 

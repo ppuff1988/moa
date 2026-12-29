@@ -1,18 +1,30 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
+import {
+	consumeRateLimit,
+	getClientIp,
+	rateLimitedResponse,
+	releaseRateLimit
+} from '$lib/server/rate-limit';
 import { verifyPassword } from '$lib/server/password';
 import { generateUserJWT } from '$lib/server/auth';
 import { LOCALE_COOKIE, parseLocale } from '$lib/i18n/locale';
 import { resendVerificationEmail } from '$lib/server/email-verification';
 import { lucia } from '$lib/server/lucia';
-import { findUserByEmail } from '$lib/server/user-email';
+import { findUserByEmail, normalizeEmail } from '$lib/server/user-email';
 
-export const POST: RequestHandler = async ({ request, url, cookies }) => {
+export const POST: RequestHandler = async ({ request, url, cookies, getClientAddress }) => {
 	try {
 		const { email, password } = await request.json();
 
 		if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
 			return json({ message: '請填寫 Email 和密碼' }, { status: 400 });
+		}
+
+		const ip = getClientIp({ request, getClientAddress });
+		const accountKey = `${ip}|${normalizeEmail(email)}`;
+		if (!consumeRateLimit(['loginAccount', accountKey], ['loginIp', ip])) {
+			return rateLimitedResponse();
 		}
 
 		const userData = await findUserByEmail(email);
@@ -30,6 +42,9 @@ export const POST: RequestHandler = async ({ request, url, cookies }) => {
 		if (!isValidPassword) {
 			return json({ message: 'Email 或密碼錯誤' }, { status: 401 });
 		}
+
+		// 只計算失敗的登入
+		releaseRateLimit(['loginAccount', accountKey], ['loginIp', ip]);
 
 		// 檢查 Email 是否已驗證
 		if (!userData.emailVerified) {

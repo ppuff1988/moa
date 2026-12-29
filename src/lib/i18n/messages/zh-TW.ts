@@ -876,7 +876,7 @@ export const zhTW = {
 		nickname: '暱稱',
 		nicknamePlaceholder: '請輸入暱稱',
 		avatarUrl: '頭像 URL',
-		avatarHint: '選填，留空將使用預設頭像',
+		avatarHint: '選填，只支援 Google 帳號的圖片網址；留空將使用預設頭像',
 		save: '儲存',
 		saving: '儲存中...',
 		nicknameRequired: '暱稱不能為空',
