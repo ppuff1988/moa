@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { replaceState } from '$app/navigation';
+	import { page } from '$app/state';
+	import AnnouncementSection from '$lib/components/home/AnnouncementSection.svelte';
 	import HomeLanding from '$lib/components/home/HomeLanding.svelte';
 	import UpdateNotice from '$lib/components/home/UpdateNotice.svelte';
 	import RoomForm from '$lib/components/room/RoomForm.svelte';
@@ -11,7 +14,7 @@
 	import { useI18n } from '$lib/i18n';
 	import { logout as logoutUser } from '$lib/utils/jwt';
 	import { getRoomPath } from '$lib/utils/roomPath';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -32,6 +35,7 @@
 
 	let showRoomForm = $state(false);
 	let roomFormMode: 'create' | 'join' = $state('create');
+	let initialRoomName = $state('');
 
 	const {
 		showLeaveConfirmModal,
@@ -53,6 +57,7 @@
 
 	function closeRoomForm() {
 		showRoomForm = false;
+		initialRoomName = '';
 	}
 
 	async function logout() {
@@ -82,6 +87,17 @@
 
 	// 防止瀏覽器快取造成的登出後返回問題
 	onMount(() => {
+		// 開啟分享的房間連結但還沒加入：直接顯示已填好房號的加入視窗
+		const invitedRoom = page.url.searchParams.get('join');
+		if (invitedRoom) {
+			if (user && !currentGame) {
+				initialRoomName = invitedRoom;
+				joinRoom();
+			}
+			// 網址用過就清掉，重新整理不會再次跳出
+			void tick().then(() => replaceState('/', {}));
+		}
+
 		// 監聯 pageshow 事件，檢測頁面是否從快取恢復
 		const handlePageShow = (event: PageTransitionEvent) => {
 			// 如果頁面是從快取恢復的，強制重新載入以確保 session 狀態正確
@@ -100,7 +116,7 @@
 
 {#if showRoomForm}
 	<div class="room-form-overlay">
-		<RoomForm mode={roomFormMode} onCancel={closeRoomForm} />
+		<RoomForm mode={roomFormMode} {initialRoomName} onCancel={closeRoomForm} />
 	</div>
 {/if}
 
@@ -171,7 +187,7 @@
 		<a class="leaderboard-link" href="/leaderboard"
 			>{$t.home.leaderboardLink} <span aria-hidden="true">↗</span></a
 		>
-		<a class="updates-link" href="/updates">{$t.updates.title}</a>
+		<AnnouncementSection />
 		<p class="footer-text">{$t.home.footer}</p>
 	</div>
 {:else}
@@ -189,22 +205,6 @@
 	.leaderboard-link:focus-visible {
 		outline: 2px solid hsl(var(--secondary));
 		outline-offset: 4px;
-	}
-	.updates-link {
-		display: inline-flex;
-		align-items: center;
-		min-height: 44px;
-		margin-top: 0.75rem;
-		padding: 0 1rem;
-		color: hsl(var(--foreground) / 0.75);
-		font-size: 0.9375rem;
-	}
-	.updates-link:hover {
-		text-decoration: underline;
-	}
-	.updates-link:focus-visible {
-		outline: 2px solid hsl(var(--secondary));
-		outline-offset: 2px;
 	}
 	/* 左上角，與右上角的使用者選單對稱 */
 	.language-slot {
@@ -275,7 +275,8 @@
 		padding: 1rem 0;
 		box-sizing: border-box;
 		overflow-y: auto;
-		z-index: 100;
+		/* 高於語言切換與使用者選單 */
+		z-index: 200;
 	}
 
 	@media (max-width: 768px) {

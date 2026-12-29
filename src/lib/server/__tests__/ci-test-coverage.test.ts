@@ -73,7 +73,7 @@ describe('CI test coverage', () => {
 		expect(serverStep).toContain('ORIGIN: http://localhost:5173');
 	});
 
-	it('smoke suite 以七個短案例覆蓋 health、auth、room 與 authorization', () => {
+	it('smoke suite 以十個短案例覆蓋 health、auth、room 與 authorization', () => {
 		const smokeDirectory = resolve(root, 'e2e/smoke');
 		const smokeFiles = ['health.test.ts', 'auth.test.ts', 'room.test.ts', 'authorization.test.ts'];
 
@@ -87,7 +87,7 @@ describe('CI test coverage', () => {
 			return count + (readFileSync(path, 'utf8').match(/\btest\(/g)?.length ?? 0);
 		}, 0);
 
-		expect(testCount).toBe(7);
+		expect(testCount).toBe(10);
 	});
 
 	it('8 人 completion E2E 嚴格驗證三輪、鑑人與最終結果', () => {

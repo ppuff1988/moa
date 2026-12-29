@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import AnnouncementSection from '$lib/components/home/AnnouncementSection.svelte';
 	import LanguageSwitcher from '$lib/components/ui/LanguageSwitcher.svelte';
 	import { homeSchema } from '$lib/content/home';
 	import { useI18n } from '$lib/i18n';
@@ -76,6 +77,7 @@
 				<a href="#features" onclick={closeMenu}>{$t.landing.nav.features}</a>
 				<a href="#how-to-play" onclick={closeMenu}>{$t.landing.nav.howToPlay}</a>
 				<a href="#faq" onclick={closeMenu}>{$t.landing.nav.faq}</a>
+				<a href="#announcements" onclick={closeMenu}>{$t.updates.sectionTitle}</a>
 				<a href="/leaderboard" onclick={closeMenu}>{$t.landing.nav.leaderboard}</a>
 				<a href="/auth/login" class="nav-login" onclick={closeMenu}
 					>{$t.landing.nav.login} <span aria-hidden="true">↗</span></a
@@ -174,6 +176,10 @@
 				>
 			</div>
 		</section>
+
+		<div class="container">
+			<AnnouncementSection />
+		</div>
 
 		<section
 			id="features"

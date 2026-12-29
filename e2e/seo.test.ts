@@ -46,7 +46,7 @@ test.describe('SEO metadata', () => {
 		expect(website).toMatchObject({
 			'@type': 'WebSite',
 			name: '古董局中局',
-			alternateName: ['MOA', '古董局中局非官方APP', 'moa.sportify.tw'],
+			alternateName: ['MOA 古董局中局', '古董局中局非官方APP', 'MOA'],
 			url: `${SITE_URL}/`
 		});
 	});

@@ -347,7 +347,10 @@ export const en: Messages = {
 		startGameFailed: "Couldn't start the game",
 		updateReadyFailed: "Couldn't update your ready status",
 		kickSucceeded: 'Player removed',
-		kickFailed: "Couldn't remove the player"
+		kickFailed: "Couldn't remove the player",
+		kickConfirm: (nickname) =>
+			`Remove "${nickname}" from the room? They will need the room number and password to come back.`,
+		kickConfirmButton: 'Remove'
 	},
 	seating: {
 		heading: 'Seating',
@@ -417,10 +420,8 @@ export const en: Messages = {
 		description: (count) => `Choose someone who hasn't acted yet · ${plural(count, 'player')} left`
 	},
 	blockedAction: {
-		title: 'You cannot act',
-		attacked: 'Yao Buran ambushed you!',
-		description: "You can't do anything this round",
-		acknowledge: 'Got it'
+		identify: 'Your appraisal will fail this round. Tap a head as usual, then choose who goes next',
+		skill: 'Your skill will fail this round. Carry on as usual, then choose who goes next'
 	},
 	skill: {
 		completed: 'Done',
@@ -439,7 +440,11 @@ export const en: Messages = {
 		confirmBlock: (artifact) => `Block the ${artifact}`,
 		selectArtifactFirst: 'Choose a zodiac head first',
 		attack: 'Ambush player',
-		attackDescription: 'The target cannot act next round',
+		attackDescription:
+			"The target can't appraise or use skills for one round: this round if they haven't acted yet, otherwise next round",
+		confirmIdentifyPlayer: 'Confirm check',
+		confirmAttack: 'Confirm ambush',
+		selectPlayerFirst: 'Choose a player first',
 		chooseAttackTarget: 'Choose a target',
 		swap: 'Swap',
 		swapDescription: 'Swap which zodiac heads are genuine and fake',
@@ -610,6 +615,8 @@ export const en: Messages = {
 		votesLocked: 'Your vote is locked in and cannot be changed'
 	},
 	voteResult: {
+		collapse: 'Hide results',
+		expand: 'Show vote results',
 		title: 'Voting result',
 		description: 'Voting is complete for this round',
 		resultsLabel: 'Votes for the four zodiac heads',
@@ -1167,6 +1174,8 @@ export const en: Messages = {
 		closingLine: 'A good game for every gathering.'
 	},
 	updates: {
+		sectionTitle: 'News',
+		viewAllAnnouncements: 'See all updates',
 		pageTitle: "What's new | The Deception of Antiques companion",
 		pageDescription:
 			'New features and fixes in each version of the unofficial The Deception of Antiques companion.',

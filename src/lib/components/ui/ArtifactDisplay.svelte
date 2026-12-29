@@ -38,6 +38,7 @@
 		showIdentifyHint?: boolean; // 是否顯示鑑定提示
 		remainingIdentifyCount?: number; // 剩餘鑑定次數
 		hasIdentifySkill?: boolean; // 是否有鑑定技能
+		isAttacked?: boolean; // 本回合被攻擊；外觀與平常相同，避免現場被旁人看出來
 		votingControls?: VotingControls;
 	}
 
@@ -58,6 +59,7 @@
 		showIdentifyHint = false,
 		remainingIdentifyCount = 0,
 		hasIdentifySkill = true,
+		isAttacked = false,
 		votingControls
 	}: Props = $props();
 
@@ -263,7 +265,9 @@
 				{#if hasIdentifySkill}
 					<div class="identify-hint-content">
 						<div class="hint-icon">🔍</div>
-						<p class="hint-text">{$t.artifacts.tapToIdentify}</p>
+						<p class="hint-text">
+							{isAttacked ? $t.blockedAction.identify : $t.artifacts.tapToIdentify}
+						</p>
 						{#if remainingIdentifyCount > 0}
 							<div class="remaining-badge">
 								<span class="badge-label">{$t.artifacts.remaining}</span>

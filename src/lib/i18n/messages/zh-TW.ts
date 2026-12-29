@@ -280,7 +280,10 @@ export const zhTW = {
 		startGameFailed: '開始遊戲失敗',
 		updateReadyFailed: '更新準備狀態失敗',
 		kickSucceeded: '已踢出玩家',
-		kickFailed: '踢出玩家失敗'
+		kickFailed: '踢出玩家失敗',
+		kickConfirm: (nickname: string) =>
+			`確定要將「${nickname}」移出房間嗎？對方要重新輸入房號與密碼才能回來。`,
+		kickConfirmButton: '移出房間'
 	},
 	seating: {
 		heading: '座位安排',
@@ -349,10 +352,8 @@ export const zhTW = {
 		description: (count: number) => `選擇尚未行動的玩家 · 還有 ${count} 位玩家待指派`
 	},
 	blockedAction: {
-		title: '無法行動',
-		attacked: '你被藥不然攻擊了！',
-		description: '本回合你無法進行任何操作',
-		acknowledge: '我知道了'
+		identify: '本回合鑑定會失敗，請照常點選獸首，再指派下一位',
+		skill: '本回合技能會失敗，請照常操作，再指派下一位'
 	},
 	skill: {
 		completed: '已完成',
@@ -371,7 +372,10 @@ export const zhTW = {
 		confirmBlock: (artifact: string) => `確認封鎖${artifact}`,
 		selectArtifactFirst: '請先選擇獸首',
 		attack: '偷襲玩家',
-		attackDescription: '使目標玩家下回合無法行動',
+		attackDescription: '目標有一輪無法鑑定或使用技能：尚未行動者本輪生效，已行動者下一輪生效',
+		confirmIdentifyPlayer: '確認鑑定',
+		confirmAttack: '確認偷襲',
+		selectPlayerFirst: '請先選擇玩家',
 		chooseAttackTarget: '選擇偷襲目標',
 		swap: '交換真偽',
 		swapDescription: '交換兩個獸首的真偽屬性',
@@ -538,6 +542,8 @@ export const zhTW = {
 		votesLocked: '投票已鎖定，無法修改'
 	},
 	voteResult: {
+		collapse: '收起結果',
+		expand: '查看投票結果',
 		title: '投票結果公布',
 		description: '本回合投票已完成',
 		resultsLabel: '四個獸首投票結果',
@@ -1051,6 +1057,8 @@ export const zhTW = {
 		closingLine: '為每一場相聚，留一席好局。'
 	},
 	updates: {
+		sectionTitle: '公告區',
+		viewAllAnnouncements: '查看全部公告',
 		pageTitle: '更新公告｜古董局中局',
 		pageDescription: '古董局中局非官方APP各版本新增的功能與修正的問題。',
 		title: '更新公告',

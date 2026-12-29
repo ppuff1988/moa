@@ -520,6 +520,9 @@
 	}
 
 	.kick-btn {
+		width: 44px;
+		height: 44px;
+		margin: -0.5rem -0.5rem 0 0;
 		color: #ef4444;
 	}
 

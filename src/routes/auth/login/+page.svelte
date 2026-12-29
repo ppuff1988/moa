@@ -5,8 +5,11 @@
 	import { useI18n } from '$lib/i18n';
 	import { resolveText } from '$lib/i18n/display-text';
 	import { onMount } from 'svelte';
+	import type { PageData } from './$types';
 
 	const t = useI18n();
+
+	export let data: PageData;
 
 	/** SvelteKit 自動傳入 form action 回傳資料 */
 	export let form: { message?: string; email?: string; requiresVerification?: boolean } | null =
@@ -17,6 +20,11 @@
 	let isLoading = false;
 	let hydrated = false;
 
+	$: googleHref =
+		data.returnPath === '/'
+			? '/auth/google'
+			: `/auth/google?redirectTo=${encodeURIComponent(data.returnPath)}`;
+
 	onMount(() => {
 		hydrated = true;
 	});
@@ -26,7 +34,7 @@
 	<h1>{$t.auth.login}</h1>
 
 	<div class="oauth-section">
-		<a href="/auth/google" class="google-btn" data-sveltekit-preload-data="off">
+		<a href={googleHref} class="google-btn" data-sveltekit-preload-data="off">
 			<span class="google-btn-content">
 				<svg class="google-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
 					<path
@@ -76,11 +84,10 @@
 
 				// 登入成功：攔截 redirect，手動處理導航
 				if (result.type === 'redirect') {
-					console.log('🔄 登入成功，即將導航到首頁...');
 					// 重新載入所有 load 函數（包括 layout，確保 user 被更新）
 					await invalidateAll();
-					// 導航到首頁
-					await goto('/', { replaceState: true });
+					// 導航到原本的房間或首頁
+					await goto(result.location, { replaceState: true });
 					return;
 				}
 

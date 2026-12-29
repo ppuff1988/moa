@@ -80,6 +80,9 @@ export function useRoomLobby(roomName: string) {
 		}
 	}
 
+	// 曾成功載入過房間；用來分辨「開啟別人分享的連結」與「中途離開房間」
+	let hasLoadedRoom = false;
+
 	// 獲取房間狀態（用於 polling）
 	async function fetchRoomState() {
 		try {
@@ -94,7 +97,9 @@ export function useRoomLobby(roomName: string) {
 					await goto('/auth/login', { replaceState: true, invalidateAll: true });
 				} else if (roomResponse.status === 403) {
 					addNotification((m) => m.lobby.notInRoom, 'error');
-					await goto('/', { replaceState: true, invalidateAll: true });
+					// 從分享的連結進來、還沒加入的人，回首頁後直接開啟已填好房號的加入視窗
+					const home = hasLoadedRoom ? '/' : `/?join=${encodeURIComponent(roomName)}`;
+					await goto(home, { replaceState: true, invalidateAll: true });
 				} else if (roomResponse.status === 404) {
 					addNotification((m) => m.lobby.roomNotFound, 'error');
 					await goto('/', { replaceState: true, invalidateAll: true });
@@ -113,6 +118,7 @@ export function useRoomLobby(roomName: string) {
 					return false;
 				}
 				applyGameData(roomData.game);
+				hasLoadedRoom = true;
 			}
 
 			if (roomData && roomData.players && Array.isArray(roomData.players)) {

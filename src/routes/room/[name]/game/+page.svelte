@@ -17,7 +17,6 @@
 	import { SvelteMap } from 'svelte/reactivity';
 	// Components
 	import AssignPhase from '$lib/components/game/AssignPhase.svelte';
-	import BlockedActionModal from '$lib/components/game/BlockedActionModal.svelte';
 	import FinalResultPanel from '$lib/components/game/FinalResultPanel.svelte';
 	import GameHeader from '$lib/components/game/GameHeader.svelte';
 	import DiscussionPanel from '$lib/components/game/DiscussionPanel.svelte';
@@ -77,7 +76,8 @@
 	let gameService: GameService;
 	let socket: Socket | null = null;
 	let teammateInfo: { roleName: string; nickname: string; colorCode: string } | null = $state(null);
-	let showBlockedModal = $state(false);
+	/** 輪到自己時，因被攻擊而無法鑑定或使用技能的回合 */
+	let attackedRound = $state<number | null>(null);
 	let showIdentifyConfirmModal = $state(false);
 	let showStaleDataModal = $state(false);
 	let pendingIdentifyBeastId: number | null = $state(null);
@@ -246,10 +246,9 @@
 			performedActions.set(actions);
 		}
 
-		// 檢查 canAction 狀態，如果是我的回合但無法行動，顯示 modal
-		// 只在行動階段（action phase）才顯示被攻擊 modal，其他階段不顯示
+		// 輪到自己但被攻擊：只改說明文字，流程與平常相同，避免現場被旁人看出來
 		if (playerCanAction === false && isMyTurn && $roundPhase === 'action') {
-			showBlockedModal = true;
+			attackedRound = $currentRound;
 		}
 	}
 
@@ -1144,10 +1143,8 @@
 							// Fetch role info to check canAction status
 							const roleData = await gameService.fetchMyRole();
 
-							// If canAction is false, show blocked modal
-							// 只在行動階段（action phase）才顯示被攻擊 modal
 							if (roleData.canAction === false && $roundPhase === 'action') {
-								showBlockedModal = true;
+								attackedRound = $currentRound;
 							}
 
 							// Update skill actions if available
@@ -1375,6 +1372,7 @@
 							? $skillActions.checkArtifact - $usedSkills.checkArtifact
 							: 0}
 						hasIdentifySkill={$skillActions ? $skillActions.checkArtifact > 0 : false}
+						isAttacked={isMyTurn && attackedRound === $currentRound}
 						onBeastClick={(beastId) => {
 							if (
 								$gamePhase === 'identification' &&
@@ -1486,6 +1484,7 @@
 									onAttackPlayer={attackPlayer}
 									onSwapArtifact={swapArtifact}
 									onFinish={finishSkillPhase}
+									isAttacked={attackedRound === $currentRound}
 								/>
 							{:else if $gamePhase === 'assign-next'}
 								<AssignPhase
@@ -1504,12 +1503,6 @@
 
 	<NotificationManager />
 	<ActionSequence {roomName} bind:isOpen={isActionHistoryOpen} />
-	<BlockedActionModal
-		bind:isOpen={showBlockedModal}
-		onConfirm={() => {
-			showBlockedModal = false;
-		}}
-	/>
 	<ConfirmModal
 		isOpen={showIdentifyConfirmModal}
 		title={$t.game.confirmIdentifyTitle}
@@ -1807,6 +1800,7 @@
 		color: #ffd700;
 		font-weight: 700;
 		text-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+		overflow-wrap: anywhere;
 	}
 
 	@media (max-width: 768px) {

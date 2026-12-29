@@ -17,7 +17,8 @@ export const websiteSchema = {
 	'@type': 'WebSite',
 	'@id': `${SITE_URL}/#website`,
 	name: SITE_NAME,
-	alternateName: ['MOA', '古董局中局非官方APP', 'moa.sportify.tw'],
+	// 不列網域：主要名稱沒被採用時，Google 會優先改用列在這裡的網域當網站名稱
+	alternateName: ['MOA 古董局中局', '古董局中局非官方APP', 'MOA'],
 	url: `${SITE_URL}/`,
 	description: HOME_DESCRIPTION,
 	inLanguage: 'zh-TW'

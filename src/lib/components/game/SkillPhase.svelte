@@ -24,6 +24,26 @@
 	export let onAttackPlayer: (playerId: number | string) => void;
 	export let onSwapArtifact: () => void;
 	export let onFinish: () => void;
+	/** 本回合被攻擊；只換說明文字，避免現場被旁人看出來 */
+	export let isAttacked = false;
+
+	/** 先選取玩家，再按確認才送出，避免誤觸 */
+	let checkTarget: Player['id'] | null = null;
+	let attackTarget: Player['id'] | null = null;
+
+	function confirmCheck() {
+		if (checkTarget === null) return;
+		const target = checkTarget;
+		checkTarget = null;
+		onCheckPlayer(target);
+	}
+
+	function confirmAttack() {
+		if (attackTarget === null) return;
+		const target = attackTarget;
+		attackTarget = null;
+		onAttackPlayer(target);
+	}
 </script>
 
 <div class="skill-phase">
@@ -51,7 +71,9 @@
 						</div>
 						<div class="skill-info">
 							<h3 class="skill-title">{$t.skill.identifyPlayer}</h3>
-							<p class="skill-desc">{$t.skill.identifyPlayerDescription}</p>
+							<p class="skill-desc">
+								{isAttacked ? $t.blockedAction.skill : $t.skill.identifyPlayerDescription}
+							</p>
 						</div>
 						{#if usedSkills.checkPeople > 0}
 							<div class="skill-status completed">
@@ -97,18 +119,31 @@
 													</span>
 												</div>
 											{:else}
-												<button class="player-btn-inline" on:click={() => onCheckPlayer(player.id)}>
+												<button
+													class="player-btn-inline"
+													class:selected={checkTarget === player.id}
+													aria-pressed={checkTarget === player.id}
+													on:click={() => (checkTarget = player.id)}
+												>
 													<span
 														class="player-dot"
 														style:background-color={player.colorCode || '#888'}
 													></span>
 													<span class="player-name">{player.nickname}</span>
-													<span class="select-arrow">→</span>
 												</button>
 											{/if}
 										{/if}
 									{/each}
 								</div>
+								<button
+									class="action-button primary"
+									disabled={checkTarget === null}
+									on:click={confirmCheck}
+								>
+									{checkTarget === null
+										? $t.skill.selectPlayerFirst
+										: $t.skill.confirmIdentifyPlayer}
+								</button>
 							</div>
 						{:else if identifiedPlayers.length > 0}
 							<div class="result-section">
@@ -168,7 +203,9 @@
 						</div>
 						<div class="skill-info">
 							<h3 class="skill-title">{$t.skill.block}</h3>
-							<p class="skill-desc">{$t.skill.blockDescription}</p>
+							<p class="skill-desc">
+								{isAttacked ? $t.blockedAction.skill : $t.skill.blockDescription}
+							</p>
 						</div>
 						{#if usedSkills.block > 0}
 							<div class="skill-status completed">
@@ -249,7 +286,9 @@
 						</div>
 						<div class="skill-info">
 							<h3 class="skill-title">{$t.skill.attack}</h3>
-							<p class="skill-desc">{$t.skill.attackDescription}</p>
+							<p class="skill-desc">
+								{isAttacked ? $t.blockedAction.skill : $t.skill.attackDescription}
+							</p>
 						</div>
 						{#if usedSkills.attack > 0}
 							<div class="skill-status completed">
@@ -275,7 +314,9 @@
 									{#each attackablePlayers as player (player.id)}
 										<button
 											class="player-btn-inline attack-target"
-											on:click={() => onAttackPlayer(player.id)}
+											class:selected={attackTarget === player.id}
+											aria-pressed={attackTarget === player.id}
+											on:click={() => (attackTarget = player.id)}
 										>
 											<span class="player-dot" style:background-color={player.colorCode || '#888'}
 											></span>
@@ -283,6 +324,13 @@
 										</button>
 									{/each}
 								</div>
+								<button
+									class="action-button primary"
+									disabled={attackTarget === null}
+									on:click={confirmAttack}
+								>
+									{attackTarget === null ? $t.skill.selectPlayerFirst : $t.skill.confirmAttack}
+								</button>
 							</div>
 						{:else}
 							<div class="empty-state">
@@ -319,7 +367,9 @@
 						</div>
 						<div class="skill-info">
 							<h3 class="skill-title">{$t.skill.swap}</h3>
-							<p class="skill-desc">{$t.skill.swapDescription}</p>
+							<p class="skill-desc">
+								{isAttacked ? $t.blockedAction.skill : $t.skill.swapDescription}
+							</p>
 						</div>
 						{#if usedSkills.swap > 0}
 							<div class="skill-status completed">
@@ -615,6 +665,8 @@
 		transition: all 0.2s ease;
 		position: relative;
 		overflow: hidden;
+		min-width: 0;
+		min-height: 44px;
 		font-size: 1rem;
 		text-align: left;
 	}
@@ -654,6 +706,12 @@
 		background: linear-gradient(90deg, transparent, rgba(239, 68, 68, 0.2), transparent);
 	}
 
+	.player-btn-inline.selected {
+		background: rgba(212, 175, 55, 0.18);
+		border-color: #d4af37;
+		box-shadow: 0 0 0 1px #d4af37;
+	}
+
 	.player-btn-inline.identified {
 		background: rgba(34, 197, 94, 0.08);
 		border-color: rgba(34, 197, 94, 0.4);
@@ -684,23 +742,8 @@
 		font-weight: 500;
 		font-size: 0.9375rem;
 		color: hsl(var(--foreground));
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.select-arrow {
-		color: hsl(var(--muted-foreground));
-		font-size: 1.125rem;
-		opacity: 0.6;
-		transition: all 0.2s ease;
-		display: inline-block;
-		flex-shrink: 0;
-	}
-
-	.player-btn-inline:hover .select-arrow {
-		opacity: 1;
-		transform: translateX(4px);
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 
 	/* ===== 玩家結果 ===== */
@@ -944,7 +987,7 @@
 		}
 
 		.player-selection-grid {
-			grid-template-columns: repeat(2, 1fr);
+			grid-template-columns: repeat(2, minmax(0, 1fr));
 			gap: 0.5rem;
 		}
 
@@ -973,10 +1016,6 @@
 
 		.player-btn-inline.identified .camp-tag {
 			margin-left: calc(12px + 0.5rem);
-		}
-
-		.select-arrow {
-			font-size: 1rem;
 		}
 
 		.camp-tag {
