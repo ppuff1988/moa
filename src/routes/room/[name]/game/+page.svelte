@@ -5,7 +5,7 @@
 	import type { Messages } from '$lib/i18n/messages/zh-TW';
 	import { GameService } from '$lib/services/gameService';
 	import { createGameState } from '$lib/stores/gameState';
-	import { addNotification, currentGameStatus } from '$lib/stores/notifications';
+	import { addNotification } from '$lib/stores/notifications';
 	import { createFinalResultLoader } from '$lib/utils/finalResultLoader';
 	import { createLatestRequestTracker } from '$lib/utils/latestRequest';
 	import { getRoomPath, isLobbyStatus } from '$lib/utils/roomPath';
@@ -17,13 +17,13 @@
 	import { SvelteMap } from 'svelte/reactivity';
 	// Components
 	import AssignPhase from '$lib/components/game/AssignPhase.svelte';
+	import AttackedNotice from '$lib/components/game/AttackedNotice.svelte';
 	import FinalResultPanel from '$lib/components/game/FinalResultPanel.svelte';
 	import GameHeader from '$lib/components/game/GameHeader.svelte';
 	import DiscussionPanel from '$lib/components/game/DiscussionPanel.svelte';
 	import IdentifyPlayerPhase from '$lib/components/game/IdentifyPlayerPhase.svelte';
 	import PhaseIndicator from '$lib/components/game/PhaseIndicator.svelte';
 	import SkillPhase from '$lib/components/game/SkillPhase.svelte';
-	import NotificationManager from '$lib/components/notification/NotificationManager.svelte';
 	import PlayerOrderDisplay from '$lib/components/player/PlayerOrderDisplay.svelte';
 	import ActionSequence from '$lib/components/ui/ActionSequence.svelte';
 	import ArtifactDisplay from '$lib/components/ui/ArtifactDisplay.svelte';
@@ -78,6 +78,8 @@
 	let teammateInfo: { roleName: string; nickname: string; colorCode: string } | null = $state(null);
 	/** 輪到自己時，因被攻擊而無法鑑定或使用技能的回合 */
 	let attackedRound = $state<number | null>(null);
+	/** 已經看過被攻擊提醒的輪次，每輪只提醒一次 */
+	let attackedNoticeSeen = $state<number | null>(null);
 	let showIdentifyConfirmModal = $state(false);
 	let showStaleDataModal = $state(false);
 	let pendingIdentifyBeastId: number | null = $state(null);
@@ -126,11 +128,6 @@
 	// Update gameStatus based on roundPhase
 	let gameStatus = $derived($roundPhase === 'finished' ? 'finished' : 'playing');
 
-	// 同步遊戲狀態到通知系統
-	$effect(() => {
-		currentGameStatus.set(gameStatus);
-	});
-
 	// 當進入技能或指派階段時，自動滾動到行動區域
 	$effect(() => {
 		if (
@@ -163,7 +160,6 @@
 				gamePhase.set('skill');
 			} else {
 				gamePhase.set('assign-next');
-				addNotification((m) => m.game.assignNext, 'info', 3000);
 			}
 		}
 	});
@@ -246,7 +242,7 @@
 			performedActions.set(actions);
 		}
 
-		// 輪到自己但被攻擊：只改說明文字，流程與平常相同，避免現場被旁人看出來
+		// 輪到自己但被攻擊：提醒一次並改說明文字，操作流程與平常相同，避免現場被旁人看出來
 		if (playerCanAction === false && isMyTurn && $roundPhase === 'action') {
 			attackedRound = $currentRound;
 		}
@@ -542,14 +538,12 @@
 		// 鑑定次數用完後，根據其他技能使用情況決定階段
 		if (hasUsedSkills) {
 			gamePhase.set('assign-next');
-			addNotification((m) => m.game.assignNext, 'info', 3000);
 		} else if (identifyActions.length > 0) {
 			// 已完成鑑定但沒有其他技能使用記錄
 			if ($hasActualSkills) {
 				gamePhase.set('skill');
 			} else {
 				gamePhase.set('assign-next');
-				addNotification((m) => m.game.assignNext, 'info', 3000);
 			}
 		} else if ($skillActions.checkArtifact === 0) {
 			// 沒有鑑定能力，直接進入技能階段
@@ -646,9 +640,6 @@
 							gamePhase.set('skill');
 						}
 					}, 1500);
-				} else if ($skillActions) {
-					const remaining = $skillActions.checkArtifact - $usedSkills.checkArtifact;
-					addNotification((m) => m.game.identificationsLeft(remaining), 'info', 3000);
 				}
 			} else {
 				failedIdentifications.update((list) => [...list, beastId]);
@@ -682,9 +673,6 @@
 							gamePhase.set('skill');
 						}
 					}, 1500);
-				} else if ($skillActions) {
-					const remaining = $skillActions.checkArtifact - $usedSkills.checkArtifact;
-					addNotification((m) => m.game.identificationsLeft(remaining), 'info', 3000);
 				}
 			}
 		} catch (error) {
@@ -721,7 +709,6 @@
 
 					if (!hasOtherSkills) {
 						gamePhase.set('assign-next');
-						addNotification((m) => m.game.assignNext, 'info', 3000);
 					}
 				}
 			}, delayMs);
@@ -1503,8 +1490,14 @@
 		</div>
 	</div>
 
-	<NotificationManager />
 	<ActionSequence {roomName} bind:isOpen={isActionHistoryOpen} />
+	<AttackedNotice
+		isOpen={isMyTurn &&
+			$roundPhase === 'action' &&
+			attackedRound === $currentRound &&
+			attackedNoticeSeen !== $currentRound}
+		onClose={() => (attackedNoticeSeen = $currentRound)}
+	/>
 	<ConfirmModal
 		isOpen={showIdentifyConfirmModal}
 		title={$t.game.confirmIdentifyTitle}

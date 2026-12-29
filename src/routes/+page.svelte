@@ -230,8 +230,8 @@
 
 	.buttons-section {
 		display: flex;
-		gap: 4rem;
-		margin-bottom: 6rem;
+		gap: 3rem;
+		margin-bottom: 2.5rem;
 		align-items: flex-start;
 	}
 
@@ -290,7 +290,7 @@
 		}
 		.buttons-section {
 			flex-direction: column;
-			gap: 3rem;
+			gap: 1.5rem;
 			align-items: center;
 		}
 	}

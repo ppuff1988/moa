@@ -11,9 +11,8 @@
 	import RoleColorPicker from '$lib/components/room/RoleColorPicker.svelte';
 	import SeatingSetup from '$lib/components/room/SeatingSetup.svelte';
 	import PlayersGrid from '$lib/components/player/PlayersGrid.svelte';
-	import NotificationManager from '$lib/components/notification/NotificationManager.svelte';
 	import type { LobbyStep } from '$lib/utils/lobby-step';
-	import { addNotification, currentGameStatus } from '$lib/stores/notifications';
+	import { addNotification } from '$lib/stores/notifications';
 
 	const t = useI18n();
 
@@ -135,11 +134,6 @@
 		);
 	}
 
-	// 同步遊戲狀態到通知系統
-	$: if ($gameStatus) {
-		currentGameStatus.set($gameStatus);
-	}
-
 	// 監聽遊戲狀態變化，當遊戲已經開始或完成時導向遊戲頁面
 	$: if ($gameStatus && ($gameStatus === 'playing' || $gameStatus === 'finished') && !$isLoading) {
 		// 使用絕對路徑導航到遊戲頁面
@@ -238,7 +232,6 @@
 		/>
 	</div>
 
-	<NotificationManager />
 	<ConfirmModal
 		danger
 		isOpen={kickTarget !== null}

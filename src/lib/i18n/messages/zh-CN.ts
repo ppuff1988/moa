@@ -397,8 +397,11 @@ export const zhCN: Messages = {
 		description: (count: number) => `选择尚未行动的玩家 · 还有 ${count} 位玩家待指派`
 	},
 	blockedAction: {
-		identify: '本轮鉴定会失败，请照常点选兽首，再指派下一位',
-		skill: '本轮技能会失败，请照常操作，再指派下一位'
+		title: '你被攻击了',
+		description: '这一轮的鉴定与技能都会失败。请照常操作，再指派下一位，别让旁人看出来。',
+		acknowledge: '我知道了',
+		identify: '你被攻击，本轮鉴定会失败，请照常点选兽首，再指派下一位',
+		skill: '你被攻击，本轮技能会失败，请照常操作，再指派下一位'
 	},
 	skill: {
 		completed: '已完成',
@@ -670,11 +673,9 @@ export const zhCN: Messages = {
 		staleTitle: '数据已过期',
 		staleMessage: '兽首数据还停留在上一轮，请刷新页面以获取最新数据。',
 		reload: '刷新',
-		assignNext: '请指派下一位玩家',
 		noIdentificationsLeft: '你已经用完所有鉴定次数',
 		artifactUnavailable: '此兽首无法鉴定',
 		identified: (artifact: string, result: string) => `你鉴定了${artifact}，结果：${result}`,
-		identificationsLeft: (count: number) => `你还可以再鉴定 ${count} 次`,
 		unableToIdentify: (artifact: string) => `${artifact}无法鉴定`,
 		identifyNetworkError: '鉴定兽首失败，请检查网络连接',
 		noPlayerChecksLeft: '你没有剩余的鉴人次数',
@@ -882,14 +883,14 @@ export const zhCN: Messages = {
 		pageTitle: '古董局中局桌游辅助工具｜MOA 非官方 App・免下载',
 		description:
 			'MOA 是《古董局中局》的免费非官方网页桌游辅助工具，支持 6–8 人使用手机、平板或电脑加入房间，协助鉴定、投票与游戏流程。免下载，建议搭配实体桌游使用。',
-		subtitle: '在这个充满神秘色彩的古董世界中，运用您的智慧与判断力',
+		subtitle: '运用智慧与判断，识破局中真伪',
 		backToRoom: '回到房间',
-		backToRoomHint: '继续您的游戏旅程',
-		leaveRoomHint: '退出当前的游戏房间',
+		backToRoomHint: '继续进行中的游戏',
+		leaveRoomHint: '退出当前的房间',
 		createRoom: '创建房间',
-		createRoomHint: '邀请朋友一起体验古董鉴赏的乐趣',
+		createRoomHint: '担任房主，邀朋友一起玩',
 		joinRoom: '加入房间',
-		joinRoomHint: '加入其他玩家已经创建的游戏房间',
+		joinRoomHint: '输入朋友给的房号与密码',
 		leaderboardLink: '玩家排行榜 · 八席名家',
 		footer: '传承千年智慧，品鉴古董真伪'
 	},

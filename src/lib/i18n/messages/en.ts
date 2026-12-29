@@ -421,8 +421,14 @@ export const en: Messages = {
 		description: (count) => `Choose someone who hasn't acted yet · ${plural(count, 'player')} left`
 	},
 	blockedAction: {
-		identify: 'Your appraisal will fail this round. Tap a head as usual, then choose who goes next',
-		skill: 'Your skill will fail this round. Carry on as usual, then choose who goes next'
+		title: 'You were attacked',
+		description:
+			'Your appraisals and skills will fail this round. Carry on as usual, then choose who goes next, so nobody notices.',
+		acknowledge: 'Got it',
+		identify:
+			'You were attacked, so your appraisal will fail this round. Tap a head as usual, then choose who goes next',
+		skill:
+			'You were attacked, so your skill will fail this round. Carry on as usual, then choose who goes next'
 	},
 	skill: {
 		completed: 'Done',
@@ -707,11 +713,9 @@ export const en: Messages = {
 		staleMessage:
 			'The zodiac heads shown are from the last round. Please refresh the page to get the latest data.',
 		reload: 'Refresh',
-		assignNext: 'Please pick the next player',
 		noIdentificationsLeft: 'You have no appraisals left',
 		artifactUnavailable: "This zodiac head can't be appraised",
 		identified: (artifact, result) => `You appraised the ${artifact}: ${result}`,
-		identificationsLeft: (count) => `You have ${plural(count, 'appraisal')} left`,
 		unableToIdentify: (artifact) => `The ${artifact} can't be appraised`,
 		identifyNetworkError: "Couldn't appraise. Please check your connection.",
 		noPlayerChecksLeft: 'You have no player checks left',
@@ -952,14 +956,14 @@ export const en: Messages = {
 		pageTitle: 'The Deception of Antiques companion | MOA unofficial app · No download',
 		description:
 			'MOA is a free, unofficial web companion for the board game The Deception of Antiques. 6–8 players join a room on phone, tablet or computer for appraisals, voting and game flow. No download needed; best with the physical game.',
-		subtitle: 'Use your wits and judgment in a mysterious world of antiques',
+		subtitle: 'Trust your judgment. Spot the fakes.',
 		backToRoom: 'Back to room',
 		backToRoomHint: 'Continue your game',
-		leaveRoomHint: 'Leave the current game room',
+		leaveRoomHint: 'Leave the current room',
 		createRoom: 'Create room',
-		createRoomHint: 'Invite friends to appraise antiques together',
+		createRoomHint: 'Host a game for your friends',
 		joinRoom: 'Join room',
-		joinRoomHint: 'Join a room another player has created',
+		joinRoomHint: 'Enter the room number and password',
 		leaderboardLink: 'Leaderboard · Role masters',
 		footer: 'Ancient wisdom, passed down. Genuine or fake?'
 	},

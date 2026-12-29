@@ -2,6 +2,7 @@
 	import { browser } from '$app/environment';
 	import { page } from '$app/state';
 	import GTM from '$lib/components/GTM.svelte';
+	import NotificationManager from '$lib/components/notification/NotificationManager.svelte';
 	import PWAPrompt from '$lib/components/PWAPrompt.svelte';
 	import { SITE_NAME, SITE_URL, SOCIAL_IMAGE, websiteSchema } from '$lib/content/site';
 	import { getMessages, provideLocale } from '$lib/i18n';
@@ -88,6 +89,8 @@
 	<div class="background-blur"></div>
 	{@render children?.()}
 </div>
+
+<NotificationManager />
 
 {#if browser}
 	<PWAPrompt />

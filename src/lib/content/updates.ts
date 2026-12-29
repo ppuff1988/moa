@@ -19,7 +19,7 @@ export const updates: readonly [UpdateEntry, ...UpdateEntry[]] = [
 		date: '2026-12-30',
 		items: {
 			'zh-TW': [
-				'重新整理手機畫面：大廳、技能、投票、鑑人與結算都更清楚，主要按鈕不必再往下找',
+				'手機畫面更清楚，主要按鈕不用再往下找',
 				'私人筆記可以猜每位玩家的角色，好壞人的判斷會自動帶到下一輪，也能用一張表對照所有人的說法',
 				'投票時會直接顯示你這一輪的鑑定結果',
 				'行動歷史與結算重新設計，可以看到每一分怎麼來的',
@@ -27,7 +27,7 @@ export const updates: readonly [UpdateEntry, ...UpdateEntry[]] = [
 				'把房間網址傳給朋友，登入後就能直接輸入密碼加入'
 			],
 			'zh-CN': [
-				'重新整理手机画面：大厅、技能、投票、鉴人与结算都更清楚，主要按钮不必再往下找',
+				'手机画面更清楚，主要按钮不用再往下找',
 				'私人笔记可以猜每位玩家的角色，好坏人的判断会自动带到下一轮，也能用一张表对照所有人的说法',
 				'投票时会直接显示你这一轮的鉴定结果',
 				'行动历史与结算重新设计，可以看到每一分怎么来的',
@@ -35,7 +35,7 @@ export const updates: readonly [UpdateEntry, ...UpdateEntry[]] = [
 				'把房间网址发给朋友，登录后就能直接输入密码加入'
 			],
 			en: [
-				'Clearer screens on phones: the lobby, skills, voting, identification and results are easier to read, and the main button is always within reach',
+				'Clearer phone screens, with the main button always in reach',
 				"Private notes now let you guess each player's role, carry your good or bad reads into the next round, and compare everyone's claims in one table",
 				'Your own appraisals for the round are shown while you vote',
 				'Redesigned action history and results, showing where every point came from',

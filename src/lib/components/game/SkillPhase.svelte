@@ -43,7 +43,7 @@
 		onAttackPlayer: (playerId: number | string) => void;
 		onSwapArtifact: () => void;
 		onFinish: () => void;
-		/** 本輪被攻擊；只換說明文字，避免現場被旁人看出來 */
+		/** 本輪被攻擊；操作畫面只換說明文字，避免現場被旁人看出來 */
 		isAttacked?: boolean;
 	} = $props();
 

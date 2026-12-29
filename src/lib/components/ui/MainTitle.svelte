@@ -21,16 +21,17 @@
 		color: hsl(var(--foreground));
 		font-size: 4rem;
 		font-weight: 400;
-		margin: 0 0 2rem 0;
+		margin: 0 0 1rem 0;
 		text-shadow: 0 4px 8px hsl(var(--background) / 0.8);
 		letter-spacing: 0.2em;
 	}
 
 	.subtitle {
-		color: hsl(var(--muted-foreground));
+		color: #c8c1b4;
 		font-size: 1.2rem;
-		margin: 0 0 2rem 0;
-		line-height: 1.8;
+		margin: 0 0 1.25rem 0;
+		line-height: 1.6;
+		text-wrap: balance;
 		max-width: 600px;
 	}
 
@@ -38,7 +39,7 @@
 		width: 8rem;
 		height: 4px;
 		background: linear-gradient(to right, hsl(var(--primary)), hsl(var(--secondary)));
-		margin: 0 auto 4rem;
+		margin: 0 auto 2.5rem;
 		border-radius: 2px;
 	}
 
@@ -52,10 +53,16 @@
 		.main-title {
 			font-size: 2.8rem;
 			letter-spacing: 0.1em;
+			margin-bottom: 0.75rem;
 		}
 
 		.subtitle {
 			font-size: 1rem;
+		}
+
+		.gradient-line {
+			height: 3px;
+			margin-bottom: 1.75rem;
 		}
 	}
 

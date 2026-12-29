@@ -361,14 +361,19 @@ async function playFullGame(browser: Browser, testInfo: TestInfo, scenario: Scen
 			const { page, role } = player;
 			await expectTurn(player);
 
-			// 被攻擊時只換說明文字，不跳出視窗，避免現場被旁人看出來
+			// 被攻擊時跳出一次提醒，關閉後照常操作，畫面只換說明文字
+			const attackedDialog = page.getByRole('dialog', { name: '你被攻擊了' });
 			const blockedNotice = page.getByText(/本輪(鑑定|技能)會失敗/).first();
 			if (attackedIn(role, state.round)) {
-				await expect(blockedNotice).toBeVisible();
+				await expect(attackedDialog).toBeVisible();
 				await page.screenshot({
 					path: testInfo.outputPath(`round-${state.round}-attacked-${role}.png`)
 				});
+				await attackedDialog.getByRole('button', { name: '我知道了' }).click();
+				await expect(attackedDialog).toBeHidden();
+				await expect(blockedNotice).toBeVisible();
 			} else {
+				await expect(attackedDialog).toBeHidden();
 				await expect(blockedNotice).toBeHidden();
 			}
 

@@ -1,31 +1,54 @@
 import type { DisplayText } from '$lib/i18n/display-text';
 import { writable } from 'svelte/store';
 
+export type NotificationType = 'success' | 'info' | 'warning' | 'error';
+
 export interface Notification {
-	id: string;
+	id: number;
 	message: DisplayText;
-	type: 'success' | 'info' | 'warning' | 'error';
-	duration?: number;
+	type: NotificationType;
 }
+
+/** 畫面上最多同時顯示幾則 */
+const MAX_VISIBLE = 2;
 
 export const notifications = writable<Notification[]>([]);
 
-// 追蹤當前遊戲狀態，用於決定通知位置
-export const currentGameStatus = writable<string>('waiting');
+const timers = new Map<number, ReturnType<typeof setTimeout>>();
+let nextId = 0;
 
+/**
+ * 顯示一則短暫訊息。同類型的新訊息會取代舊的，避免越堆越多。
+ * 計時放在這裡而不是元件內，換頁後仍會準時消失。
+ */
 export function addNotification(
 	message: DisplayText,
-	type: 'success' | 'info' | 'warning' | 'error' = 'info',
+	type: NotificationType = 'info',
 	duration: number = 3000
 ) {
-	const id = Date.now().toString() + Math.random().toString(36).substr(2, 9);
-	const notification: Notification = { id, message, type, duration };
+	const id = ++nextId;
 
-	notifications.update((n) => [...n, notification]);
+	notifications.update((current) => {
+		const next = [...current.filter((item) => item.type !== type), { id, message, type }].slice(
+			-MAX_VISIBLE
+		);
+		for (const item of current) if (!next.includes(item)) clearTimer(item.id);
+		return next;
+	});
+	timers.set(
+		id,
+		setTimeout(() => removeNotification(id), duration)
+	);
 
 	return id;
 }
 
-export function removeNotification(id: string) {
-	notifications.update((n) => n.filter((notification) => notification.id !== id));
+export function removeNotification(id: number) {
+	clearTimer(id);
+	notifications.update((current) => current.filter((item) => item.id !== id));
+}
+
+function clearTimer(id: number) {
+	clearTimeout(timers.get(id));
+	timers.delete(id);
 }

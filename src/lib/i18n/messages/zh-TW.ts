@@ -349,8 +349,11 @@ export const zhTW = {
 		description: (count: number) => `選擇尚未行動的玩家 · 還有 ${count} 位玩家待指派`
 	},
 	blockedAction: {
-		identify: '本輪鑑定會失敗，請照常點選獸首，再指派下一位',
-		skill: '本輪技能會失敗，請照常操作，再指派下一位'
+		title: '你被攻擊了',
+		description: '這一輪的鑑定與技能都會失敗。請照常操作，再指派下一位，別讓旁人看出來。',
+		acknowledge: '我知道了',
+		identify: '你被攻擊，本輪鑑定會失敗，請照常點選獸首，再指派下一位',
+		skill: '你被攻擊，本輪技能會失敗，請照常操作，再指派下一位'
 	},
 	skill: {
 		completed: '已完成',
@@ -622,11 +625,9 @@ export const zhTW = {
 		staleTitle: '數據已過期',
 		staleMessage: '獸首數據還停留在上一輪，請重新整理頁面以獲取最新數據。',
 		reload: '重新整理',
-		assignNext: '請指派下一位玩家',
 		noIdentificationsLeft: '你已經用完所有鑑定次數',
 		artifactUnavailable: '此獸首無法鑑定',
 		identified: (artifact: string, result: string) => `你鑑定了${artifact}，結果：${result}`,
-		identificationsLeft: (count: number) => `你還可以再鑑定 ${count} 次`,
 		unableToIdentify: (artifact: string) => `${artifact}無法鑑定`,
 		identifyNetworkError: '鑑定獸首失敗，請檢查網路連接',
 		noPlayerChecksLeft: '你沒有剩餘的鑑人次數',
@@ -834,14 +835,14 @@ export const zhTW = {
 		pageTitle: '古董局中局桌遊輔助工具｜MOA 非官方 App・免下載',
 		description:
 			'MOA 是《古董局中局》的免費非官方網頁桌遊輔助工具，支援 6–8 人使用手機、平板或電腦加入房間，協助鑑定、投票與遊戲流程。免下載，建議搭配實體桌遊使用。',
-		subtitle: '在這個充滿神秘色彩的古董世界中，運用您的智慧與判斷力',
+		subtitle: '運用智慧與判斷，識破局中真偽',
 		backToRoom: '回到房間',
-		backToRoomHint: '繼續您的遊戲旅程',
-		leaveRoomHint: '退出當前的遊戲房間',
+		backToRoomHint: '繼續進行中的遊戲',
+		leaveRoomHint: '退出目前的房間',
 		createRoom: '創建房間',
-		createRoomHint: '邀請朋友一起體驗古董鑑賞的樂趣',
+		createRoomHint: '擔任房主，邀朋友一起玩',
 		joinRoom: '加入房間',
-		joinRoomHint: '加入其他玩家已經創建的遊戲房間',
+		joinRoomHint: '輸入朋友給的房號與密碼',
 		leaderboardLink: '玩家排行榜 · 八席名家',
 		footer: '傳承千年智慧，品鑑古董真偽'
 	},
