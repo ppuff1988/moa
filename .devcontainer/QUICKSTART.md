@@ -14,7 +14,7 @@
 
 ```bash
 # 複製範例環境變數檔案
-cp .env.devcontainer.example .env
+cp .env.example .env
 
 # 編輯 .env 檔案，填入必要的值
 # 至少需要設定：
