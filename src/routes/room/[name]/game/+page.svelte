@@ -1192,7 +1192,8 @@
 				}
 
 				updateInterval = window.setInterval(() => {
-					updatePlayersAndRound();
+					// 斷線時讀取會失敗，下一次輪詢會再試
+					updatePlayersAndRound().catch((error) => console.warn('更新玩家狀態失敗:', error));
 					fetchRoundStatus();
 					// 移除 fetchArtifacts() - 獸首資料只在特定事件時更新，不需要輪詢
 				}, 3000);
