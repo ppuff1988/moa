@@ -61,7 +61,7 @@ npm run check
 npm run test:unit -- --run
 npm run test:api:auto             # 自動啟動測試服務
 npm run test:e2e:smoke            # 主要流程的瀏覽器測試
-npm run test:e2e:full-game        # 8 人全程操作畫面玩完一局，約 3 分鐘，CI 不會執行
+npm run test:e2e:full-game        # 8 人全程操作畫面玩完兩局，約 6 分鐘，CI 不會執行
 ```
 
 API 與瀏覽器測試會寫入資料，請先將 `DATABASE_URL` 指向獨立的測試資料庫。其他指令見[開發工具](docs/DEVELOPMENT-TOOLS.md)。

@@ -1,11 +1,19 @@
-import { expect, test, type BrowserContext, type Page, type Response } from '@playwright/test';
+import {
+	expect,
+	test,
+	type Browser,
+	type BrowserContext,
+	type Page,
+	type Response,
+	type TestInfo
+} from '@playwright/test';
 import { createTestUser, createTestUsersInDatabase } from './helpers';
 import { joinRoomThroughUi } from './smoke/fixtures';
 
 /**
  * 8 個手機畫面同時開著，從登入到結算全部用點的完成一局線上投票。
  *
- * 行動順序與目標由測試決定，因此每個技能的影響都能事先推算；任何一步沒有生效就失敗。
+ * 角色由玩家選擇或系統隨機分派；行動順序與目標依角色決定，因此每個技能的影響都能事先推算；任何一步沒有生效就失敗。
  * 只有核對最後的真偽與分數時直接讀取 API。
  */
 
@@ -49,13 +57,23 @@ interface Player {
 }
 
 interface RoundState {
+	round: number;
+	/** 已結束行動的玩家；此時被攻擊會遞延到下一輪 */
+	acted: Set<Role>;
 	swapped: boolean;
 	blockedAnimal: string | null;
-	attacked: Set<Role>;
 	/** 由鑑定結果反推的真偽 */
 	truth: Map<string, boolean>;
-	/** 許愿與姬云浮在交換後鑑定同一個獸首的結果 */
-	afterSwap: Map<Role, boolean>;
+}
+
+interface Scenario {
+	/** 由系統隨機分派角色與顏色，否則由玩家自己選 */
+	autoAssign: boolean;
+	/** 每一輪的行動順序；第一輪的先手由系統隨機決定，會移到最前面 */
+	priority: (round: number) => Role[];
+	victim: (round: number, last: Role) => Role;
+	/** 依先手推算因攻擊而無法行動的回合，格式為「回合:角色」 */
+	expectedBlocks: (firstRole: Role, victims: Role[]) => string[];
 }
 
 const exactText = (text: string) =>
@@ -76,7 +94,7 @@ async function submit(page: Page, path: string, action: () => Promise<void>): Pr
 	const [response] = await Promise.all([
 		page.waitForResponse(
 			(candidate) =>
-				new URL(candidate.url()).pathname.endsWith(path) && candidate.request().method() === 'POST'
+				new URL(candidate.url()).pathname.endsWith(path) && candidate.request().method() !== 'GET'
 		),
 		action()
 	]);
@@ -87,19 +105,20 @@ async function expectToast(page: Page, text: string) {
 	await expect(page.locator('.toast-message', { hasText: text }).first()).toBeVisible();
 }
 
-test('8 人全程操作畫面，使用所有技能完成三輪線上投票', async ({ browser }, testInfo) => {
+async function playFullGame(browser: Browser, testInfo: TestInfo, scenario: Scenario) {
 	test.setTimeout(360_000);
 
-	const timestamp = Date.now();
+	// 多局同時開始時，避免測試帳號同名
+	const timestamp = Date.now() + testInfo.workerIndex * 1_000_000;
 	const users = ROLES.map((_, index) => createTestUser(`ui${index}`, timestamp));
 	const players: Player[] = [];
 	const problems: string[] = [];
 
-	const watch = (page: Page, role: Role) => {
-		page.on('pageerror', (error) => problems.push(`${role}：${error.message}`));
+	const watch = (page: Page, player: Player) => {
+		page.on('pageerror', (error) => problems.push(`${player.role}：${error.message}`));
 		page.on('response', (response) => {
 			if (response.status() >= 500)
-				problems.push(`${role}：${response.status()} ${response.url()}`);
+				problems.push(`${player.role}：${response.status()} ${response.url()}`);
 		});
 	};
 	const byRole = (role: Role) => players.find((player) => player.role === role)!;
@@ -112,15 +131,16 @@ test('8 人全程操作畫面，使用所有技能完成三輪線上投票', asy
 		for (const [index, role] of ROLES.entries()) {
 			const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
 			const page = await context.newPage();
-			watch(page, role);
-			players.push({
+			const player: Player = {
 				role,
 				color: COLORS[index],
 				nickname: users[index].nickname,
 				context,
 				page,
 				chips: 0
-			});
+			};
+			watch(page, player);
+			players.push(player);
 		}
 		const host = players[0].page;
 		await createTestUsersInDatabase(host, users);
@@ -143,11 +163,14 @@ test('8 人全程操作畫面，使用所有技能完成三輪線上投票', asy
 				await expect(host.locator('#roomPassword')).toBeVisible({ timeout: 1000 });
 			}).toPass();
 			await host.locator('#roomPassword').fill('full-game');
-			const onlineVoting = host
-				.locator('.room-option-card')
-				.filter({ has: host.locator('strong', { hasText: exactText('線上投票') }) });
-			await onlineVoting.click();
-			await expect(onlineVoting.locator('input')).toBeChecked();
+			const options = scenario.autoAssign ? ['線上投票', '自動分派角色與顏色'] : ['線上投票'];
+			for (const name of options) {
+				const option = host
+					.locator('.room-option-card')
+					.filter({ has: host.locator('strong', { hasText: exactText(name) }) });
+				await option.click();
+				await expect(option.locator('input')).toBeChecked();
+			}
 			const created = await submit(host, '/api/room/create', () =>
 				host.locator('.room-form').getByRole('button', { name: '創建房間' }).click()
 			);
@@ -161,25 +184,45 @@ test('8 人全程操作畫面，使用所有技能完成三輪線上投票', asy
 				await joinRoomThroughUi(page, roomName, 'full-game');
 			}
 			await everyone(({ page }) => expect(page.getByTestId('player-item')).toHaveCount(8));
-			await host.getByRole('button', { name: '選擇角色' }).click();
+			if (scenario.autoAssign) {
+				for (const { page } of players) {
+					const ready = await submit(page, '/ready', () =>
+						page.getByRole('button', { name: '準備好了' }).click()
+					);
+					expect(ready.status(), await ready.text()).toBe(200);
+				}
+			} else {
+				await host.getByRole('button', { name: '選擇角色' }).click();
 
-			for (const [index, { page, role, color }] of players.entries()) {
-				await page.locator('select.selection-dropdown').first().selectOption({ label: role });
-				await page.locator('select.color-dropdown').selectOption(color);
-				const locked = await submit(page, '/lock-role', () =>
-					page.locator('button.confirm-btn', { hasText: '鎖定' }).click()
-				);
-				expect(locked.status(), await locked.text()).toBe(200);
-				// 其他人的畫面即時看到已鎖定的人數
-				await expect(host.locator('.lock-status.locked')).toHaveCount(index + 1);
+				for (const [index, { page, role, color }] of players.entries()) {
+					await page.locator('select.selection-dropdown').first().selectOption({ label: role });
+					await page.locator('select.color-dropdown').selectOption(color);
+					const locked = await submit(page, '/lock-role', () =>
+						page.locator('button.confirm-btn', { hasText: '鎖定' }).click()
+					);
+					expect(locked.status(), await locked.text()).toBe(200);
+					// 其他人的畫面即時看到已鎖定的人數
+					await expect(host.locator('.lock-status.locked')).toHaveCount(index + 1);
+				}
 			}
 
 			await host.getByRole('button', { name: '開始遊戲' }).click();
-			await everyone(async ({ page, role }) => {
+			await everyone(async (player) => {
+				const { page } = player;
 				await expect(page).toHaveURL(/\/game$/);
 				await expect(page.locator('.game-container')).toBeVisible();
-				await expect(page.locator('.game-container')).toContainText(role);
+				const ownRole = page.locator('.self-identity .identity-role').first();
+				await expect(ownRole).toHaveText(new RegExp(ROLES.join('|')));
+				const text = await ownRole.innerText();
+				const role = ROLES.find((name) => text.includes(name))!;
+				if (!scenario.autoAssign) expect(role).toBe(player.role);
+				player.role = role;
 				await markLoaded(page);
+			});
+			expect(new Set(players.map(({ role }) => role)).size, '每個角色各由一人扮演').toBe(8);
+			testInfo.annotations.push({
+				type: '角色（第一位是房主）',
+				description: players.map(({ role }) => role).join('、')
 			});
 		});
 
@@ -187,6 +230,16 @@ test('8 人全程操作畫面，使用所有技能完成三輪線上投票', asy
 		const topTwoByRound: string[][] = [];
 		const naturalBlocks = new Map<Role, number>();
 		let swapComparisons = 0;
+		const attackedRounds = new Map<Role, number[]>();
+		const victims: Role[] = [];
+		/** 實際在畫面上確認過、因攻擊而無法行動的回合 */
+		const blockedTurns = new Set<string>();
+
+		const attackedIn = (role: Role, round: number) =>
+			attackedRounds.get(role)?.includes(round) ?? false;
+		/** 姬云浮只要被攻擊過，之後都無法鑑定；其他角色只影響一輪 */
+		const cannotAct = (role: Role, round: number) =>
+			attackedIn(role, round) || (role === '姬云浮' && attackedRounds.has(role));
 
 		/** 目前輪到誰，以每個人的畫面為準，不重新整理也必須一致 */
 		const expectTurn = (player: Player) =>
@@ -202,11 +255,13 @@ test('8 人全程操作畫面，使用所有技能完成三輪線上投票', asy
 				page.getByRole('button', { name: '確認', exact: true }).click()
 			);
 
-			const mustFail = state.attacked.has(role) || state.blockedAnimal === animal;
+			const attacked = cannotAct(role, state.round);
+			const mustFail = attacked || state.blockedAnimal === animal;
 			if (mustFail || (NATURALLY_BLOCKED.includes(role) && response.status() === 403)) {
 				expect(response.status(), `${role}應無法鑑定${animal}首`).toBe(403);
 				if (!mustFail) naturalBlocks.set(role, (naturalBlocks.get(role) ?? 0) + 1);
 				await expectToast(page, `${animal}首無法鑑定`);
+				if (attacked) blockedTurns.add(`${state.round}:${role}`);
 				return;
 			}
 
@@ -220,14 +275,22 @@ test('8 人全程操作畫面，使用所有技能完成三輪線上投票', asy
 			expect(state.truth.get(animal) ?? genuine, `${role}鑑定${animal}首的結果不一致`).toBe(
 				genuine
 			);
+			// 已由不受影響的人確認過真偽，等於驗證了這位玩家確實看到相反的結果
+			if (fooled && state.truth.has(animal)) swapComparisons++;
 			state.truth.set(animal, genuine);
-			if (state.swapped) state.afterSwap.set(role, result.isGenuine);
 		}
 
 		async function useSkill(player: Player, state: RoundState, animals: string[], victim: Role) {
 			const { page, role } = player;
 			if (!['方震', '老朝奉', '藥不然', '鄭國渠'].includes(role)) return;
 			const completed = page.locator('.skill-phase .skill-status.completed');
+			const attacked = cannotAct(role, state.round);
+			/** 被攻擊的人使用技能會失敗，只能手動結束技能階段 */
+			const expectBlocked = async (response: Response, message: string) => {
+				expect(response.status(), `被攻擊的${role}應無法使用技能`).toBe(403);
+				await expectToast(page, message);
+				await page.getByRole('button', { name: '完成技能階段' }).click();
+			};
 			await expect(page.locator('.skill-phase')).toBeVisible();
 
 			if (role === '方震') {
@@ -246,8 +309,9 @@ test('8 人全程操作畫面，使用所有技能完成三輪線上投票', asy
 				const response = await submit(page, '/identify-player', () =>
 					playerButton(page, '.skill-phase', target.nickname).click()
 				);
-				if (state.attacked.has(role)) {
+				if (attacked) {
 					expect(response.status(), '被攻擊的方震應無法鑑定玩家').toBe(403);
+					blockedTurns.add(`${state.round}:${role}`);
 				} else {
 					expect(response.status(), await response.text()).toBe(200);
 					await expectToast(page, `你鑑定了 ${target.nickname}，陣營：${camp}`);
@@ -256,6 +320,7 @@ test('8 人全程操作畫面，使用所有技能完成三輪線上投票', asy
 				const response = await submit(page, '/swap-artifacts', () =>
 					page.getByRole('button', { name: '執行交換技能' }).click()
 				);
+				if (attacked) return expectBlocked(response, '你被攻擊了，無法執行交換真偽');
 				expect(response.status(), await response.text()).toBe(200);
 				state.swapped = true;
 			} else if (role === '藥不然') {
@@ -264,15 +329,19 @@ test('8 人全程操作畫面，使用所有技能完成三輪線上投票', asy
 				);
 				expect(response.status(), await response.text()).toBe(200);
 				await expectToast(page, `成功攻擊 ${byRole(victim).nickname}`);
-				state.attacked.add(victim);
-				// 方震被攻擊時，許愿同時無法行動
-				if (victim === '方震') state.attacked.add('許愿');
+				victims.push(victim);
+				// 方震被攻擊時，許愿連帶受影響；兩人各自依是否已行動決定影響哪一輪
+				for (const target of victim === '方震' ? (['方震', '許愿'] as const) : [victim]) {
+					const round = state.acted.has(target) ? state.round + 1 : state.round;
+					attackedRounds.set(target, [...(attackedRounds.get(target) ?? []), round]);
+				}
 			} else {
 				const target = animals[2];
 				await beastCard(page, target).click();
 				const response = await submit(page, '/block-artifact', () =>
 					page.getByRole('button', { name: `確認封鎖${target}首` }).click()
 				);
+				if (attacked) return expectBlocked(response, '你被攻擊了，無法執行封鎖獸首');
 				expect(response.status(), await response.text()).toBe(200);
 				state.blockedAnimal = target;
 			}
@@ -291,7 +360,7 @@ test('8 人全程操作畫面，使用所有技能完成三輪線上投票', asy
 			await expectTurn(player);
 
 			const blockedNotice = page.getByText('你被藥不然攻擊了！');
-			if (state.attacked.has(role)) {
+			if (attackedIn(role, state.round)) {
 				await expect(blockedNotice).toBeVisible();
 				await page.getByRole('button', { name: '我知道了' }).click();
 			}
@@ -311,6 +380,7 @@ test('8 人全程操作畫面，使用所有技能完成三輪線上投票', asy
 			await useSkill(player, state, animals, victim);
 
 			await expect(page.locator('.assign-phase')).toBeVisible();
+			state.acted.add(role);
 			if (next) {
 				const response = await submit(page, '/next-player', () =>
 					playerButton(page, '.assign-phase', next.nickname).click()
@@ -360,6 +430,8 @@ test('8 人全程操作畫面，使用所有技能完成三輪線上投票', asy
 		const offline = new Set<BrowserContext>();
 
 		let first: Player | undefined;
+		let firstRole: Role | undefined;
+		const usedAnimals = new Set<string>();
 		for (let round = 1; round <= 3; round++) {
 			await test.step(`第 ${round} 輪`, async () => {
 				await everyone(async ({ page }) => {
@@ -372,26 +444,42 @@ test('8 人全程操作畫面，使用所有技能完成三輪線上投票', asy
 				const current = players.find((player) => player.nickname === currentName)!;
 				// 上一輪最後行動的人先手
 				if (first) expect(current.role).toBe(first.role);
-				else testInfo.annotations.push({ type: '首位玩家', description: current.role });
+				else {
+					firstRole = current.role;
+					testInfo.annotations.push({ type: '首位玩家', description: current.role });
+				}
 
 				const order = [
 					current,
-					...ACTION_PRIORITY.filter((role) => role !== current.role).map(byRole)
+					...scenario
+						.priority(round)
+						.filter((role) => role !== current.role)
+						.map(byRole)
 				];
 				const last = order[order.length - 1];
-				// 前兩輪攻擊最後行動的人；第三輪攻擊方震，許愿會一起無法行動
-				const victim: Role = round === 3 ? '方震' : last.role;
+				const victim = scenario.victim(round, last.role);
 
 				// 不能鑑定獸首的方震先手時，他的獸首區會收合，因此從等待中的玩家讀取
-				const cards = order[1].page.locator('.beast-card .beast-name');
-				await expect(cards).toHaveCount(4);
-				const animals = (await cards.allInnerTexts()).map((name) => name.trim());
+				const readAnimals = async ({ page }: Player) =>
+					(await page.locator('.beast-card .beast-name').allInnerTexts()).map((name) =>
+						name.trim()
+					);
+				// 回合標題比獸首先更新；等到所有等待中的玩家都看到同樣 4 個沒出現過的獸首
+				let animals: string[] = [];
+				await expect(async () => {
+					const seen = await Promise.all(order.slice(1).map(readAnimals));
+					animals = seen[0];
+					expect(new Set(animals).size).toBe(4);
+					expect(animals.filter((animal) => usedAnimals.has(animal))).toEqual([]);
+					for (const other of seen) expect(other).toEqual(animals);
+				}).toPass({ timeout: 10_000 });
+				animals.forEach((animal) => usedAnimals.add(animal));
 				const state: RoundState = {
+					round,
+					acted: new Set(),
 					swapped: false,
 					blockedAnimal: null,
-					attacked: new Set(),
-					truth: new Map(),
-					afterSwap: new Map()
+					truth: new Map()
 				};
 
 				for (const [index, player] of order.entries()) {
@@ -399,17 +487,9 @@ test('8 人全程操作畫面，使用所有技能完成三輪線上投票', asy
 				}
 				first = last;
 				truthByRound.push(state.truth);
-				expect(state.swapped).toBe(true);
-				expect(state.blockedAnimal).not.toBeNull();
-				expect(state.attacked.size).toBe(round === 3 ? 2 : 1);
-
-				// 交換後，許愿看到相反的結果，姬云浮不受影響
-				const xuYuan = state.afterSwap.get('許愿');
-				const jiYunFu = state.afterSwap.get('姬云浮');
-				if (xuYuan !== undefined && jiYunFu !== undefined && !state.attacked.has('許愿')) {
-					expect(state.truth.get(animals[0])).toBe(jiYunFu);
-					swapComparisons++;
-				}
+				// 沒有被攻擊時，技能一定要生效
+				expect(state.swapped).toBe(!cannotAct('老朝奉', round));
+				expect(state.blockedAnimal !== null).toBe(!cannotAct('鄭國渠', round));
 
 				// ---------- 討論與投票 ----------
 				await everyone(({ page }) =>
@@ -489,7 +569,7 @@ test('8 人全程操作畫面，使用所有技能完成三輪線上投票', asy
 						offline.delete(absent.context);
 					} else {
 						absent.page = await absent.context.newPage();
-						watch(absent.page, absent.role);
+						watch(absent.page, absent);
 						await absent.page.goto(`/room/${roomName}/game`);
 						await markLoaded(absent.page);
 					}
@@ -527,6 +607,8 @@ test('8 人全程操作畫面，使用所有技能完成三輪線上投票', asy
 			});
 		}
 
+		testInfo.annotations.push({ type: '各輪被攻擊的玩家', description: victims.join('、') });
+		expect([...blockedTurns].sort()).toEqual(scenario.expectedBlocks(firstRole!, victims).sort());
 		expect(swapComparisons, '至少一輪應驗證交換真偽的影響').toBeGreaterThan(0);
 		for (const role of NATURALLY_BLOCKED) {
 			expect(naturalBlocks.get(role) ?? 0, `${role}最多一輪天生無法鑑定`).toBeLessThanOrEqual(1);
@@ -613,4 +695,45 @@ test('8 人全程操作畫面，使用所有技能完成三輪線上投票', asy
 	} finally {
 		await Promise.all(players.map(({ context }) => context.close().catch(() => undefined)));
 	}
+}
+
+/** 攻擊固定排在最後的人時，最後的人是黃煙煙；他先手時改為木戶加奈 */
+const lastRole = (firstRole: Role): Role => (firstRole === '黃煙煙' ? '木戶加奈' : '黃煙煙');
+
+test('8 人自選角色，使用所有技能完成三輪線上投票', async ({ browser }, testInfo) => {
+	await playFullGame(browser, testInfo, {
+		autoAssign: false,
+		priority: () => ACTION_PRIORITY,
+		// 前兩輪攻擊最後行動的人；第三輪攻擊方震，許愿一起無法行動
+		victim: (round, last) => (round === 3 ? '方震' : last),
+		expectedBlocks: (firstRole) => {
+			const last = lastRole(firstRole);
+			return [`1:${last}`, `2:${lastRole(last)}`, '3:方震', '3:許愿'];
+		}
+	});
+});
+
+test('8 人隨機分派角色，攻擊遞延到下一輪與姬云浮永久無法鑑定', async ({ browser }, testInfo) => {
+	const finalVictim: Role = Math.random() < 0.5 ? '老朝奉' : '鄭國渠';
+	await playFullGame(browser, testInfo, {
+		autoAssign: true,
+		priority: (round) =>
+			round === 1
+				? ACTION_PRIORITY
+				: round === 2
+					? // 方震先行動，許愿排在藥不然之後
+						['方震', '老朝奉', '鄭國渠', '藥不然', '許愿', '姬云浮', '木戶加奈', '黃煙煙']
+					: ['藥不然', '老朝奉', '鄭國渠', '方震', '許愿', '姬云浮', '木戶加奈', '黃煙煙'],
+		victim: (round) => (round === 1 ? '姬云浮' : round === 2 ? '方震' : finalVictim),
+		expectedBlocks: (firstRole) => [
+			// 姬云浮先手時，第一輪已行動完才被攻擊
+			...(firstRole === '姬云浮' ? [] : ['1:姬云浮']),
+			'2:姬云浮',
+			'3:姬云浮',
+			// 許愿尚未行動，當輪受影響；方震已行動，遞延到第三輪
+			'2:許愿',
+			'3:方震',
+			`3:${finalVictim}`
+		]
+	});
 });
