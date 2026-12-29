@@ -6,8 +6,7 @@
 	export let avatar: string | null = null;
 	export let onLogout: () => void;
 	export let onProfileUpdate:
-		| ((updatedUser: { nickname: string; avatar: string | null }) => void)
-		| undefined = undefined;
+		((updatedUser: { nickname: string; avatar: string | null }) => void) | undefined = undefined;
 
 	import EditProfileModal from './EditProfileModal.svelte';
 	import UserStatsModal from './UserStatsModal.svelte';
