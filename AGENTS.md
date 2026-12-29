@@ -76,6 +76,7 @@ MOA 是「古董局中局」非官方桌遊輔助網站，支援實體與線上�
 - API／E2E 使用隔離測試資料庫，先確認 `DATABASE_URL`；服務與測試需使用相同資料庫、`JWT_SECRET` 及 `API_BASE_URL`。`test:api:auto` 只代管服務，不會自動隔離資料庫。
 - 自訂測試 port 時，同步設定服務的 `PORT` 與測試的 `API_BASE_URL`。`npm run dev` 會把 `NODE_ENV` 設為 development，不能僅靠外層 `NODE_ENV=test` 判斷連到了測試資料庫。
 - `npm run dev:vite` 不取代含 Socket.IO 的完整服務。Socket 或 Vite 設定改動後，若連線異常，先確認服務有真正重啟且 port 未被舊程序佔用。
+- 需要實際操作整場遊戲時，用 `npm run bots` 開啟陪玩環境，結束後執行 `npm run bots:stop`，見[開發工具](docs/DEVELOPMENT-TOOLS.md#陪玩自動玩家)。自動玩家 `scripts/dev-bots/player.js` 直接讀取該環境的資料庫，修改遊戲 API、階段或資料表時一併檢查；不可改成能連到其他資料庫。
 - Playwright 在 `CI=1` 時不自動啟動 web server。可用 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` 指定已安裝的 Chromium／Chrome。
 - 部分 server 單元測試會載入 DB 模組；執行前仍需準備適當環境。不要把 Vitest server project 當成不需服務的純單元測試集合。
 - 依修改範圍選測試：規則／權限／交易跑單元與 API，互動跑元件，跨階段流程跑 E2E。純文件修改只需格式與連結檢查。

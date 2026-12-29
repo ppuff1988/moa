@@ -1,0 +1,65 @@
+# 陪玩環境：獨立的資料庫、網站與自動玩家，由 cli.js 啟動。
+# 只供本機測試；帳號密碼是公開的測試資料，不可用於正式站。
+name: moa-bots
+
+x-app: &app
+  image: moa-bots
+  build:
+    context: ../..
+    target: app
+
+x-env: &env # test 模式不寄信、不限制登入次數，也允許以 http 登入
+  NODE_ENV: test
+  DATABASE_URL: postgres://moa_bots:moa_bots@db:5432/moa_bots
+  JWT_SECRET: local-dev-bots-only
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: moa_bots
+      POSTGRES_PASSWORD: moa_bots
+      POSTGRES_DB: moa_bots
+    volumes:
+      - ../../migrations/init_database.sql:/docker-entrypoint-initdb.d/01-init_database.sql:ro
+      - ../../migrations/init_test_users.sql:/docker-entrypoint-initdb.d/02-init_test_users.sql:ro
+    healthcheck:
+      # 指定 TCP，初始化期間的暫時服務只聽 socket，不會被誤判為就緒
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'moa_bots']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  app:
+    <<: *app
+    command: sh -c "node scripts/run-migrations.js && exec node scripts/production-server.js"
+    init: true
+    environment:
+      <<: *env
+      PORT: 5173
+      ORIGIN: http://${BOTS_HOST}:${BOTS_PORT}
+    ports:
+      - '${BOTS_HOST}:${BOTS_PORT}:5173'
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:5173/api/health']
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  bots:
+    <<: *app
+    command: node scripts/dev-bots/player.js
+    init: true
+    environment:
+      <<: *env
+      APP_URL: http://app:5173
+      BOTS_PLAYERS: ${BOTS_PLAYERS}
+      BOTS_ATTACK_ME: ${BOTS_ATTACK_ME}
+    healthcheck:
+      disable: true
+    depends_on:
+      app:
+        condition: service_healthy

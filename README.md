@@ -51,6 +51,7 @@ npm run db:migrate
 npm run dev                 # http://localhost:5173
 ```
 
+- 想一個人測試整場遊戲，執行 `npm run bots`，見[陪玩](docs/DEVELOPMENT-TOOLS.md#陪玩自動玩家)。
 - Google 登入與寄信是選用功能，分別見 [Google OAuth 設定](docs/GOOGLE-OAUTH-SETUP.md)與[郵件隊列](docs/EMAIL-QUEUE-GUIDE.md)。
 - 環境變數的完整清單在 [`.env.example`](.env.example)。
 
