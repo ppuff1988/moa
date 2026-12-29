@@ -156,7 +156,7 @@ export const GET: RequestHandler = async ({ request, params }) => {
 					votingResult,
 					actions: parsedActions,
 					isCompleted: round.completedAt !== null,
-					isAttacked: isAttacked // 新增：是否在此回合被攻擊
+					isAttacked: isAttacked // 新增：是否在此輪被攻擊
 				};
 			})
 		);

@@ -19,9 +19,7 @@ it.each([375, 1280])('長暱稱不會讓玩家卡超出畫面（%ipx）', async 
 		currentUserId: 1,
 		isHost: true,
 		gameStatus: 'waiting',
-		roomName: '123456',
-		onKickPlayer: vi.fn(),
-		onToggleReady: vi.fn()
+		onKickPlayer: vi.fn()
 	});
 
 	const grid = container.querySelector('[data-testid="players-grid"]')!.getBoundingClientRect();

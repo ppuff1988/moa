@@ -488,6 +488,54 @@ export function useRoomLobby(roomName: string) {
 		}
 	}
 
+	/** 選角階段：鎖定自己的角色與顏色 */
+	async function lockSelection(roleId: number, color: string) {
+		await changeSelection('lock-role', (m) => m.playerCard.lockFailed, { roleId, color });
+	}
+
+	async function unlockSelection() {
+		await changeSelection('unlock-role', (m) => m.playerCard.unlockFailed);
+	}
+
+	async function changeSelection(
+		endpoint: 'lock-role' | 'unlock-role',
+		failed: (m: Messages) => string,
+		selection?: { roleId: number; color: string }
+	) {
+		try {
+			const response = await fetch(`/api/room/${encodeURIComponent(roomName)}/${endpoint}`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				credentials: 'include',
+				body: selection ? JSON.stringify(selection) : undefined
+			});
+			const data = await response.json();
+			if (isDisposed) return;
+			if (!response.ok) {
+				addNotification(data.message || failed, 'error');
+				// 顏色剛被別人選走時，立即更新名單
+				await fetchRoomState();
+				return;
+			}
+			const user = get(currentUser);
+			players.update(($players) =>
+				$players.map((player) =>
+					player.userId === user?.id
+						? {
+								...player,
+								isReady: Boolean(selection),
+								roleId: selection?.roleId ?? null,
+								color: selection?.color ?? null
+							}
+						: player
+				)
+			);
+		} catch (error) {
+			console.error('更新角色選擇失敗:', error);
+			addNotification(failed, 'error');
+		}
+	}
+
 	// Kick player
 	async function kickPlayer(targetUserId: number) {
 		try {
@@ -562,6 +610,8 @@ export function useRoomLobby(roomName: string) {
 		startSelection,
 		startGame,
 		setReady,
+		lockSelection,
+		unlockSelection,
 		kickPlayer
 	};
 }

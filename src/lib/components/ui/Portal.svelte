@@ -37,6 +37,10 @@
 	}
 </script>
 
-<div bind:this={portalContent} style="display: {isOpen ? 'block' : 'none'};">
+<div
+	bind:this={portalContent}
+	data-scroll-lock={isOpen ? '' : undefined}
+	style="display: {isOpen ? 'block' : 'none'};"
+>
 	<slot />
 </div>

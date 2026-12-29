@@ -38,6 +38,7 @@
 		background: #24221e;
 		color: #f5f1e8;
 		overflow-y: auto;
+		overscroll-behavior: contain;
 	}
 	dialog::backdrop {
 		background: #000a;

@@ -20,7 +20,7 @@ export const POST: RequestHandler = async ({ request, params }) => {
 	if (!round || typeof round !== 'number') {
 		return json(
 			{
-				error: '缺少回合數或回合數格式錯誤'
+				error: '缺少輪次或輪次格式錯誤'
 			},
 			{ status: 400 }
 		);
@@ -56,7 +56,7 @@ export const POST: RequestHandler = async ({ request, params }) => {
 			message: result.isGameFinished
 				? '遊戲結束！'
 				: result.nextRound
-					? `第 ${result.nextRound.round} 回合已自動開始`
+					? `第 ${result.nextRound.round} 輪已自動開始`
 					: '投票階段已完成'
 		});
 	} catch (error) {

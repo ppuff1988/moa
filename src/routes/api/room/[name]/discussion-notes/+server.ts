@@ -9,7 +9,7 @@ export const GET: RequestHandler = async ({ request, params, url, setHeaders }) 
 	const result = await verifyPlayerInRoom(request, params.name);
 	if ('error' in result) return result.error;
 	const round = parseRound(url.searchParams.get('round'));
-	if (round === undefined) return json({ message: '請指定回合' }, { status: 400 });
+	if (round === undefined) return json({ message: '請指定輪次' }, { status: 400 });
 	return json({ notes: await getNotes(result.game.id, result.player.id, round) });
 };
 export const PATCH: RequestHandler = async ({ request, params, setHeaders }) => {

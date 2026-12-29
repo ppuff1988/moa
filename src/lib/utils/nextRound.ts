@@ -22,7 +22,7 @@ export async function synchronizeNextRound({
 	const roundStatusLoaded = await fetchRoundStatus();
 
 	if (!artifactsLoaded || !playersLoaded || !roundStatusLoaded) {
-		throw new Error('下一回合資料同步失敗');
+		throw new Error('下一輪資料同步失敗');
 	}
 }
 

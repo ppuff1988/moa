@@ -52,7 +52,8 @@
 		gap: 0.375rem;
 		flex: 0 0 auto;
 		min-width: 44px;
-		min-height: 44px;
+		/* 外框可由外層縮小，與旁邊的按鈕等高；可點範圍仍維持 44px */
+		height: var(--switcher-height, 44px);
 		padding: 0 0.625rem;
 		border: 1px solid rgba(255, 255, 255, 0.25);
 		border-radius: calc(var(--radius) * 0.75);
@@ -78,9 +79,10 @@
 	/* 透明的選單覆蓋整顆按鈕；字級至少 16px，避免 iOS 聚焦時放大頁面 */
 	select {
 		position: absolute;
-		inset: 0;
+		inset: 50% 0 auto;
 		width: 100%;
-		height: 100%;
+		height: 44px;
+		transform: translateY(-50%);
 		margin: 0;
 		padding: 0;
 		border: 0;

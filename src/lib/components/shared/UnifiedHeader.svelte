@@ -2,7 +2,6 @@
 	import HeaderActions from '$lib/components/shared/HeaderActions.svelte';
 	import { useI18n } from '$lib/i18n';
 	import type { Messages } from '$lib/i18n/messages/zh-TW';
-	import type { Player } from '$lib/types/game';
 
 	const t = useI18n();
 
@@ -21,21 +20,12 @@
 	// Lobby 頁面屬性
 	export let playerCount: number = 0;
 	export let maxPlayers: number = 8;
-	export let minPlayers: number = 6;
-	export let isHost: boolean = false;
 	export let autoAssignRolesAndColors: boolean = false;
 	export let onlineVotingEnabled: boolean = false;
-	export let allPlayersReady: boolean = false;
-	export let players: Player[] = [];
-	export let onStartSelection: (() => void) | undefined = undefined;
-	export let onStartGame: (() => void) | undefined = undefined;
 
 	// 決定顯示模式
 	$: isGameMode = currentPlayerRole !== null || currentUserNickname !== undefined;
 	$: isLobbyMode = !isGameMode;
-
-	// Lobby 模式的計算
-	$: readyCount = players.filter((p) => p.isReady).length;
 
 	const colorNames: Record<string, string> = {
 		'#EF4444': '紅',
@@ -57,7 +47,7 @@
 	$: teammateColorName = formatColorName($t, null, teammateInfo?.colorCode);
 </script>
 
-<div class="unified-header">
+<div class="unified-header" class:lobby={isLobbyMode}>
 	<div class="room-info" data-testid="room-info">
 		<div class="info-row">
 			<!-- 返回首頁按鈕 -->
@@ -144,57 +134,28 @@
 				</div>
 			{:else if isLobbyMode}
 				<!-- Lobby 模式：顯示玩家數量和狀態 -->
-				<div class="info-section">
-					<span class="label">{$t.roomHeader.playerCount}</span>
-					<span class="value player-count">{playerCount}/{maxPlayers}</span>
+				<div class="lobby-info">
+					<div class="info-section">
+						<span class="label">{$t.roomHeader.playerCount}</span>
+						<span class="value player-count">{playerCount}/{maxPlayers}</span>
+					</div>
+
+					{#if autoAssignRolesAndColors}
+						<div class="mode-badge" title={$t.roomHeader.autoAssignTitle}>
+							{$t.roomHeader.autoAssign}
+						</div>
+					{/if}
+					{#if onlineVotingEnabled}
+						<div class="mode-badge voting-mode-badge" title={$t.roomHeader.onlineVotingTitle}>
+							{$t.roomHeader.onlineVoting}
+						</div>
+					{/if}
 				</div>
-
-				{#if autoAssignRolesAndColors}
-					<div class="mode-badge" title={$t.roomHeader.autoAssignTitle}>
-						{$t.roomHeader.autoAssign}
-					</div>
-				{/if}
-				{#if onlineVotingEnabled}
-					<div class="mode-badge voting-mode-badge" title={$t.roomHeader.onlineVotingTitle}>
-						{$t.roomHeader.onlineVoting}
-					</div>
-				{/if}
-
-				{#if gameStatus === 'waiting'}
-					<div class="info-section status-section">
-						<span class="label">{$t.roomHeader.status}</span>
-						{#if playerCount < minPlayers}
-							<span class="value status-waiting"
-								>{$t.roomHeader.playersNeeded(minPlayers - playerCount)}</span
-							>
-						{:else}
-							<span class="value status-ready">{$t.roomHeader.canStart}</span>
-						{/if}
-					</div>
-				{:else if gameStatus === 'selecting'}
-					<div class="info-section status-section">
-						<span class="label">{$t.roomHeader.roleSelection}</span>
-						<span class="value status-selecting"
-							>{$t.roomHeader.selectedCount(readyCount, playerCount)}</span
-						>
-					</div>
-				{/if}
 			{/if}
 		</div>
 	</div>
 
-	<HeaderActions
-		{roomName}
-		{gameStatus}
-		{playerCount}
-		{minPlayers}
-		{isHost}
-		{autoAssignRolesAndColors}
-		{allPlayersReady}
-		{onStartSelection}
-		{onStartGame}
-		{onOpenHistory}
-	/>
+	<HeaderActions {roomName} {gameStatus} {onOpenHistory} />
 </div>
 
 <style>
@@ -414,45 +375,33 @@
 	}
 
 	/* Lobby 模式樣式 */
+	.lobby-info {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem 0.75rem;
+	}
+
 	.player-count {
-		color: #60a5fa;
-		font-weight: 700;
-	}
-
-	.status-section {
-		padding-left: 0.75rem;
-		border-left: 2px solid rgba(96, 165, 250, 0.3);
-	}
-
-	.status-waiting {
-		color: #fbbf24;
-	}
-
-	.status-ready {
-		color: #22c55e;
-		font-weight: 700;
-	}
-
-	.status-selecting {
-		color: #a855f7;
+		color: #dec18a;
 		font-weight: 700;
 	}
 
 	.mode-badge {
 		padding: 0.25rem 0.55rem;
-		border: 1px solid rgba(251, 191, 36, 0.45);
+		border: 1px solid rgba(198, 166, 100, 0.45);
 		border-radius: 999px;
-		background: rgba(251, 191, 36, 0.12);
-		color: #fbbf24;
+		background: rgba(198, 166, 100, 0.12);
+		color: #dec18a;
 		font-size: 0.75rem;
 		font-weight: 700;
 		white-space: nowrap;
 	}
 
 	.voting-mode-badge {
-		border-color: rgba(96, 165, 250, 0.5);
-		background: rgba(96, 165, 250, 0.14);
-		color: #93c5fd;
+		border-color: rgba(198, 166, 100, 0.5);
+		background: rgba(198, 166, 100, 0.14);
+		color: #dec18a;
 	}
 
 	@media (max-width: 1024px) {
@@ -485,6 +434,31 @@
 			padding: 0;
 		}
 
+		/* 大廳：離開房間與人數、模式同一列 */
+		.unified-header.lobby {
+			flex-direction: row;
+			align-items: flex-end;
+		}
+
+		.lobby .room-info {
+			width: auto;
+		}
+
+		.lobby .room-id-section {
+			border-bottom: none;
+			white-space: nowrap;
+		}
+
+		.lobby :global(.header-actions) {
+			flex: none;
+			width: auto;
+		}
+
+		.lobby .lobby-info {
+			gap: 0.375rem;
+			min-height: 44px;
+		}
+
 		/* 返回按鈕在移動版變小 */
 		.back-home-btn {
 			width: 36px;
@@ -503,14 +477,14 @@
 		/* 房間號碼區塊在移動版調整 padding，為按鈕留空間 */
 		.room-id-section {
 			padding-right: 3.25rem; /* 修正：與左邊 padding-left 一致，保持左右對稱 */
-			padding-bottom: 0.5rem; /* 從 0.75rem 縮小到 0.5rem */
+			padding-bottom: 0.375rem;
 			padding-left: 3.25rem;
 			padding-top: 0.25rem;
 			border-right: none;
 			border-bottom: 1px solid rgba(255, 255, 255, 0.2);
 			width: 100%;
 			box-sizing: border-box;
-			margin-bottom: 0.5rem; /* 從 0.75rem 縮小到 0.5rem */
+			margin-bottom: 0.125rem;
 			min-height: 2.5rem;
 			display: flex;
 			align-items: center;
@@ -520,35 +494,28 @@
 			font-size: 1.375rem;
 		}
 
-		.info-section {
-			width: 100%;
-			padding: 0.3rem 0; /* 從 0.5rem 縮小到 0.3rem */
-		}
-
-		.status-section {
-			padding-left: 0;
-			padding-top: 0.4rem; /* 從 0.625rem 縮小到 0.4rem */
-			padding-bottom: 0.1rem; /* 從 0.125rem 縮小到 0.1rem */
-			border-left: none;
-			border-top: 1px solid rgba(239, 68, 68, 0.3);
-			width: 100%;
-			box-sizing: border-box;
-			margin-top: 0.3rem; /* 從 0.5rem 縮小到 0.3rem */
-		}
-
-		.status-section {
-			border-top-color: rgba(96, 165, 250, 0.3);
-		}
-
 		.identity-cluster {
 			display: grid;
-			grid-template-columns: 1fr;
+			/* 有隊友時兩人並排，沒有隊友時自己佔滿整列 */
+			grid-auto-flow: column;
+			grid-auto-columns: minmax(0, 1fr);
 			width: 100%;
 			gap: 0.375rem;
 		}
 
+		/* 英文角色名稱較長，並排會放不下 */
+		.identity-cluster:lang(en) {
+			grid-auto-flow: row;
+		}
+
 		.identity-card {
-			width: 100%;
+			gap: 0.375rem;
+			padding: 0.375rem;
+		}
+
+		.identity-details {
+			flex-wrap: wrap;
+			gap: 0.125rem 0.375rem;
 		}
 
 		.team-connector {

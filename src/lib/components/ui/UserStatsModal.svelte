@@ -69,8 +69,6 @@
 			if (portalTarget && document.body.contains(portalTarget)) {
 				document.body.removeChild(portalTarget);
 			}
-			// 清理時恢復滾動
-			document.body.style.overflow = '';
 		};
 	});
 
@@ -78,22 +76,9 @@
 		if (portalTarget && document.body.contains(portalTarget)) {
 			document.body.removeChild(portalTarget);
 		}
-		// 確保恢復滾動
-		if (typeof document !== 'undefined') {
-			document.body.style.overflow = '';
-		}
 	});
 
-	$: if (typeof document !== 'undefined') {
-		if (isOpen) {
-			loadStats();
-			// 防止背景滾動
-			document.body.style.overflow = 'hidden';
-		} else {
-			// 恢復背景滾動
-			document.body.style.overflow = '';
-		}
-	}
+	$: if (typeof document !== 'undefined' && isOpen) loadStats();
 
 	// Portal 功能：將 modal 容器添加到 portal target
 	$: if (portalTarget && modalContainer) {
@@ -125,7 +110,12 @@
 	{#if isOpen}
 		<!-- svelte-ignore a11y-click-events-have-key-events -->
 		<!-- svelte-ignore a11y-no-static-element-interactions -->
-		<div class="modal-backdrop" on:click={handleBackdropClick} on:touchmove={handleTouchMove}>
+		<div
+			class="modal-backdrop"
+			data-scroll-lock
+			on:click={handleBackdropClick}
+			on:touchmove={handleTouchMove}
+		>
 			<div class="modal-container" role="dialog" aria-modal="true" aria-labelledby="history-title">
 				<header class="modal-header">
 					<div>
@@ -201,20 +191,18 @@
 								</div>
 							</header>
 							<div class="camp-grid">
-								<article class="camp-item" data-faction-color="red">
+								<article class="camp-item" data-camp="good">
 									<span class="camp-emblem" aria-hidden="true">👼</span>
 									<div>
-										<small>{$t.finalResult.redSide}</small>
 										<h4>{$t.common.camps.good}</h4>
 									</div>
 									<strong
 										>{stats.xuYuanWins}<span>{$t.userStats.winUnit(stats.xuYuanWins)}</span></strong
 									>
 								</article>
-								<article class="camp-item" data-faction-color="black">
+								<article class="camp-item" data-camp="bad">
 									<span class="camp-emblem" aria-hidden="true">😈</span>
 									<div>
-										<small>{$t.finalResult.blackSide}</small>
 										<h4>{$t.common.camps.bad}</h4>
 									</div>
 									<strong
@@ -272,7 +260,7 @@
 										<li
 											class="game-item"
 											class:win={game.result === '勝利'}
-											data-faction={game.camp === '許愿陣營' ? 'red' : 'black'}
+											data-faction={game.camp === '許愿陣營' ? 'good' : 'bad'}
 										>
 											<span class="result-badge" class:victory={game.result === '勝利'}
 												>{$t.names.gameResult(game.result)}</span
@@ -335,19 +323,15 @@
 		--history-line: rgba(214, 188, 118, 0.18);
 		--faction-red: #a9433b;
 		--faction-red-light: #dc887f;
-		--faction-black: #0c0c0b;
-		--faction-silver: #aaa39a;
 		display: flex;
 		flex-direction: column;
 		width: min(100%, 58rem);
 		max-height: min(90dvh, 58rem);
 		overflow: hidden;
 		color: var(--history-text);
-		background:
-			radial-gradient(circle at 12% 0%, rgba(162, 100, 54, 0.15), transparent 30%),
-			linear-gradient(155deg, #292722 0%, #181714 100%);
-		border: 1px solid rgba(214, 188, 118, 0.3);
-		border-radius: 1rem 1rem 0.45rem 0.45rem;
+		background: var(--panel-bg);
+		border: 1px solid var(--panel-border);
+		border-radius: 16px;
 		box-shadow:
 			0 2rem 6rem rgba(7, 5, 3, 0.62),
 			inset 0 1px 0 rgba(255, 248, 232, 0.07);
@@ -668,19 +652,14 @@
 		border-radius: 0.3rem 0.3rem 0.75rem 0.75rem;
 	}
 
-	.camp-item[data-faction-color='red'] {
-		background:
-			radial-gradient(circle at 0% 0%, rgba(169, 67, 59, 0.2), transparent 42%),
-			rgba(255, 248, 232, 0.045);
-		border-top-color: var(--faction-red);
+	.camp-item[data-camp='good'] {
+		background: #ffffff0b;
+		border-top-color: var(--camp-good-bg);
 	}
 
-	.camp-item[data-faction-color='black'] {
-		background:
-			radial-gradient(circle at 0% 0%, rgba(170, 163, 154, 0.11), transparent 42%),
-			rgba(7, 7, 6, 0.44);
-		border-top-color: var(--faction-black);
-		box-shadow: inset 0 1px 0 rgba(170, 163, 154, 0.19);
+	.camp-item[data-camp='bad'] {
+		background: #ffffff0b;
+		border-top-color: var(--camp-bad-bg);
 	}
 
 	.camp-emblem {
@@ -689,27 +668,12 @@
 		width: 2.6rem;
 		height: 2.6rem;
 		font-size: 1.2rem;
-		background: var(--faction-red);
-		border: 1px solid rgba(226, 154, 145, 0.45);
+		background: var(--camp-good-bg);
 		border-radius: 0.28rem;
-		box-shadow: inset 0 0 0 0.3rem rgba(52, 10, 8, 0.14);
 	}
 
-	.camp-item[data-faction-color='black'] .camp-emblem {
-		background: var(--faction-black);
-		border-color: rgba(170, 163, 154, 0.42);
-		box-shadow: inset 0 0 0 0.3rem rgba(255, 255, 255, 0.025);
-	}
-
-	.camp-item small {
-		color: var(--faction-red-light);
-		font-size: 0.64rem;
-		font-weight: 700;
-		letter-spacing: 0.1em;
-	}
-
-	.camp-item[data-faction-color='black'] small {
-		color: var(--faction-silver);
+	.camp-item[data-camp='bad'] .camp-emblem {
+		background: var(--camp-bad-bg);
 	}
 	.camp-item h4 {
 		margin: 0.15rem 0 0;
@@ -887,15 +851,14 @@
 		height: 0.45rem;
 		margin-right: 0.4rem;
 		vertical-align: 0.02rem;
-		background: var(--faction-red);
+		background: var(--camp-good-bg);
 		border: 1px solid rgba(255, 255, 255, 0.3);
 		border-radius: 0.1rem;
 		content: '';
 	}
 
-	.game-item[data-faction='black'] .game-camp::before {
-		background: var(--faction-black);
-		border-color: rgba(170, 163, 154, 0.5);
+	.game-item[data-faction='bad'] .game-camp::before {
+		background: var(--camp-bad-bg);
 	}
 
 	.game-date {

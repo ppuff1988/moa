@@ -55,7 +55,7 @@ export const POST: RequestHandler = async ({ request, params }) => {
 				.for('update');
 
 			if (!currentRound || currentRound.phase !== 'voting') {
-				throw new VotingSubmissionError('找不到當前投票回合', 409);
+				throw new VotingSubmissionError('找不到目前的投票輪次', 409);
 			}
 
 			const artifacts = await tx
@@ -64,7 +64,7 @@ export const POST: RequestHandler = async ({ request, params }) => {
 				.where(and(eq(gameArtifacts.gameId, game.id), eq(gameArtifacts.round, currentRound.round)));
 
 			if (artifacts.length < 2) {
-				throw new VotingSubmissionError('當前回合獸首資料不完整');
+				throw new VotingSubmissionError('本輪獸首資料不完整');
 			}
 
 			const votedArtifacts = artifacts.map((artifact) => {

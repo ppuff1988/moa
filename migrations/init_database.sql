@@ -256,6 +256,9 @@ CREATE TABLE IF NOT EXISTS game_discussion_notes (
     claimed_attacked boolean NOT NULL DEFAULT false,
     alignment text NOT NULL DEFAULT 'unknown'
         CONSTRAINT discussion_notes_alignment_check CHECK (alignment IN ('good', 'unknown', 'bad')),
+    role_guess text
+        CONSTRAINT discussion_notes_role_guess_check
+        CHECK (role_guess IN ('許愿', '方震', '老朝奉', '藥不然')),
     memo text NOT NULL DEFAULT '' CHECK (length(memo) <= 500),
     version integer NOT NULL DEFAULT 1 CHECK (version > 0),
     updated_at timestamp NOT NULL DEFAULT now()

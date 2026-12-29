@@ -98,5 +98,6 @@
 		font-size: 0.9375rem;
 		line-height: 1.6;
 		overflow-wrap: anywhere;
+		text-wrap: pretty;
 	}
 </style>

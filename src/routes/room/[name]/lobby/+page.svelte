@@ -7,10 +7,12 @@
 	import ConfirmModal from '$lib/components/ui/ConfirmModal.svelte';
 	import LoadingSpinner from '$lib/components/ui/LoadingSpinner.svelte';
 	import RoomHeader from '$lib/components/room/RoomHeader.svelte';
+	import LobbyNextStep from '$lib/components/room/LobbyNextStep.svelte';
+	import RoleColorPicker from '$lib/components/room/RoleColorPicker.svelte';
 	import SeatingSetup from '$lib/components/room/SeatingSetup.svelte';
 	import PlayersGrid from '$lib/components/player/PlayersGrid.svelte';
-	import NotificationManager from '$lib/components/notification/NotificationManager.svelte';
-	import { addNotification, currentGameStatus } from '$lib/stores/notifications';
+	import type { LobbyStep } from '$lib/utils/lobby-step';
+	import { addNotification } from '$lib/stores/notifications';
 
 	const t = useI18n();
 
@@ -54,21 +56,82 @@
 		isHost,
 		gameStatus,
 		autoAssignRolesAndColors,
-		onlineVotingEnabled,
-		allPlayersReady
+		onlineVotingEnabled
 	} = roomLobby;
 
-	// 計算底部裝飾文字
-	$: footerText =
-		$players.length < minPlayers
-			? $t.lobby.waitingForPlayers
-			: $autoAssignRolesAndColors && !$allPlayersReady
-				? $t.lobby.waitingForReady
-				: $t.lobby.waitingForHost;
+	$: me = $players.find((player) => player.userId === $currentUser?.id);
 
-	// 同步遊戲狀態到通知系統
-	$: if ($gameStatus) {
-		currentGameStatus.set($gameStatus);
+	// 選角：鎖定前的選擇只存在這個畫面
+	let roles: Array<{ id: number; name: string }> = [];
+	let rolesFailed = false;
+	let rolesRequest = 0;
+	let selectedRole: number | null = null;
+	let selectedColor: string | null = null;
+	let isSubmitting = false;
+
+	/** 可選角色依人數而定，人數改變時重新取得 */
+	async function loadRoles(playerCount: number) {
+		const request = ++rolesRequest;
+		rolesFailed = false;
+		try {
+			const response = await fetch(`/api/roles?playerCount=${playerCount}`);
+			if (!response.ok) throw new Error(`HTTP ${response.status}`);
+			const data = await response.json();
+			if (request === rolesRequest) roles = data.roles;
+		} catch (error) {
+			console.error('獲取角色列表失敗:', error);
+			if (request === rolesRequest) rolesFailed = true;
+		}
+	}
+
+	$: isSelecting = $gameStatus === 'selecting';
+	$: playerCount = $players.length;
+	$: if (isSelecting && playerCount > 0) void loadRoles(playerCount);
+	$: takenColors = Object.fromEntries(
+		$players
+			.filter((player) => player.isReady && player.color && player.userId !== $currentUser?.id)
+			.map((player) => [player.color, player.nickname])
+	);
+	// 已鎖定時以伺服器為準；未鎖定時保留選擇，但移除已不能選的
+	$: if (me?.isReady) {
+		selectedRole = me.roleId ?? selectedRole;
+		selectedColor = me.color ?? selectedColor;
+	} else {
+		if (selectedColor && takenColors[selectedColor]) selectedColor = null;
+		if (selectedRole && roles.length > 0 && !roles.some((role) => role.id === selectedRole)) {
+			selectedRole = null;
+		}
+	}
+
+	async function submit(request: () => Promise<unknown>) {
+		if (isSubmitting) return;
+		isSubmitting = true;
+		await request();
+		isSubmitting = false;
+	}
+
+	let seatingElement: HTMLElement;
+
+	function handleAction(action: NonNullable<LobbyStep['action']>) {
+		if (action === 'seats') {
+			seatingElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+		} else if (action === 'lock') {
+			const role = selectedRole;
+			const color = selectedColor;
+			if (role && color) void submit(() => roomLobby.lockSelection(role, color));
+		} else if (action === 'ready') {
+			void submit(() => roomLobby.setReady(true));
+		} else {
+			withConfirmedSeats(() =>
+				submit(action === 'select' ? roomLobby.startSelection : roomLobby.startGame)
+			);
+		}
+	}
+
+	function handleUndo(target: NonNullable<LobbyStep['canUndo']>) {
+		void submit(() =>
+			target === 'lock' ? roomLobby.unlockSelection() : roomLobby.setReady(false)
+		);
 	}
 
 	// 監聽遊戲狀態變化，當遊戲已經開始或完成時導向遊戲頁面
@@ -108,14 +171,8 @@
 			gameStatus={$gameStatus}
 			playerCount={$players.length}
 			{maxPlayers}
-			{minPlayers}
-			isHost={$isHost}
 			autoAssignRolesAndColors={$autoAssignRolesAndColors}
 			onlineVotingEnabled={$onlineVotingEnabled}
-			allPlayersReady={$allPlayersReady}
-			players={$players}
-			onStartSelection={() => withConfirmedSeats(roomLobby.startSelection)}
-			onStartGame={() => withConfirmedSeats(roomLobby.startGame)}
 		/>
 
 		{#if $onlineVotingEnabled}
@@ -125,31 +182,58 @@
 			</div>
 		{/if}
 
+		{#if isSelecting}
+			<RoleColorPicker
+				{roles}
+				loadFailed={rolesFailed}
+				roleId={selectedRole}
+				color={selectedColor}
+				{takenColors}
+				locked={Boolean(me?.isReady)}
+				onrole={(roleId) => (selectedRole = roleId)}
+				oncolor={(color) => (selectedColor = color)}
+				onretry={() => loadRoles(playerCount)}
+			/>
+		{/if}
+
 		<PlayersGrid
 			players={$players}
 			currentUserId={$currentUser?.id}
 			isHost={$isHost}
 			gameStatus={$gameStatus}
 			autoAssignRolesAndColors={$autoAssignRolesAndColors}
-			{roomName}
 			onKickPlayer={requestKick}
-			onToggleReady={roomLobby.setReady}
 		/>
 
-		<SeatingSetup
-			{roomName}
-			currentUserId={$currentUser?.id}
-			isHost={$isHost}
-			onready={(ready) => (seatingReady = ready)}
-		/>
-
-		<div class="footer-wrapper">
-			<p class="footer-text">{footerText}</p>
+		<div bind:this={seatingElement}>
+			<SeatingSetup
+				{roomName}
+				currentUserId={$currentUser?.id}
+				isHost={$isHost}
+				onready={(ready) => (seatingReady = ready)}
+			/>
 		</div>
+
+		<LobbyNextStep
+			state={{
+				gameStatus: $gameStatus,
+				autoAssign: $autoAssignRolesAndColors,
+				isHost: $isHost,
+				isReady: Boolean(me?.isReady),
+				playerCount: $players.length,
+				readyCount: $players.filter((player) => player.isReady).length,
+				minPlayers,
+				seatingReady,
+				hasSelection: Boolean(selectedRole && selectedColor)
+			}}
+			busy={isSubmitting}
+			onaction={handleAction}
+			onundo={handleUndo}
+		/>
 	</div>
 
-	<NotificationManager />
 	<ConfirmModal
+		danger
 		isOpen={kickTarget !== null}
 		title={$t.playerCard.kick}
 		message={kickTarget ? $t.lobby.kickConfirm(kickTarget.nickname) : ''}
@@ -174,12 +258,6 @@
 		width: 100%;
 	}
 
-	.footer-wrapper {
-		display: flex;
-		justify-content: center;
-		width: 100%;
-	}
-
 	.online-voting-notice {
 		display: flex;
 		align-items: center;
@@ -200,32 +278,6 @@
 
 	.online-voting-notice span {
 		color: hsl(var(--muted-foreground));
-	}
-
-	.footer-text {
-		margin-top: 2rem;
-		color: hsl(var(--muted-foreground));
-		font-size: 1.1rem;
-		font-style: italic;
-		opacity: 0.8;
-		display: flex;
-		align-items: center;
-		gap: 1rem;
-		width: 100%;
-		max-width: 600px;
-	}
-
-	.footer-text::before,
-	.footer-text::after {
-		content: '';
-		flex: 1;
-		height: 1px;
-		background: linear-gradient(
-			to right,
-			transparent,
-			hsl(var(--muted-foreground) / 0.3),
-			transparent
-		);
 	}
 
 	@media (max-width: 768px) {

@@ -32,7 +32,7 @@
 		box-sizing: border-box;
 		width: 100%;
 		max-width: 34rem;
-		margin: -1.5rem auto 3rem;
+		margin: 0 auto 2rem;
 		padding: 0.875rem 0.375rem 0.25rem 1.125rem;
 		border: 1px solid hsl(var(--secondary) / 0.4);
 		border-radius: 0.5rem;
@@ -62,6 +62,7 @@
 		color: hsl(var(--foreground));
 		font-size: 0.9375rem;
 		line-height: 1.6;
+		text-wrap: balance;
 	}
 
 	a {

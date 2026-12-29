@@ -65,6 +65,31 @@ html {
 	height: 100%;
 	overflow-x: hidden;
 	overflow-y: auto;
+
+	/* 獸首鑑定結果與玩家說法：全站同一組顏色 */
+	--claim-genuine: #a8dbb8;
+	--claim-genuine-bg: #75b88830;
+	--claim-fake: #f0b1a3;
+	--claim-fake-bg: #e18e7730;
+	--claim-unable: #e4cf9e;
+	--claim-unable-bg: #c6a66430;
+
+	/* 陣營：綠色為許愿陣營，紅色為老朝奉陣營 */
+	--camp-good-bg: #345440;
+	--camp-good: #e0f1e3;
+	--camp-bad-bg: #803c35;
+	--camp-bad: #fff0eb;
+
+	/* 彈出視窗與按鈕 */
+	--panel-bg: #24221e;
+	--panel-border: #79633c;
+	--gold-button: linear-gradient(135deg, #d4af37 0%, #f4e5b1 50%, #d4af37 100%);
+}
+
+/* 彈出視窗開啟時固定後面的頁面；非原生 dialog 的視窗在最外層加上 data-scroll-lock */
+html:has(dialog[open]),
+html:has([data-scroll-lock]) {
+	overflow: hidden;
 }
 
 body {
@@ -73,6 +98,7 @@ body {
 	width: 100%;
 	min-height: 100%;
 	overflow-x: hidden;
+	overflow-x: clip; /* hidden 會形成捲動容器，讓裡面的 position: sticky 失效 */
 	background-color: hsl(var(--background));
 	color: hsl(var(--foreground));
 }
@@ -81,6 +107,7 @@ body {
 	min-height: 100vh;
 	width: 100%;
 	overflow-x: hidden;
+	overflow-x: clip;
 }
 
 /* 卡片樣式 */
@@ -182,4 +209,61 @@ a:hover {
 
 ::-webkit-scrollbar-thumb:hover {
 	background: hsl(var(--primary));
+}
+
+/* 共用按鈕：主要動作、取消、無法復原的動作 */
+.btn-gold,
+.btn-quiet,
+.btn-danger {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.625rem;
+	min-height: 48px;
+	padding: 0.625rem 1.5rem;
+	border: 1px solid transparent;
+	border-radius: 0.875rem;
+	font-size: 1rem;
+	font-weight: 700;
+	line-height: 1.3;
+	cursor: pointer;
+	transition: filter 0.2s ease;
+}
+
+.btn-gold {
+	background: var(--gold-button);
+	color: #1a1a1a;
+}
+
+.btn-quiet {
+	border-color: var(--panel-border);
+	background: #ffffff0f;
+	color: #f5f1e8;
+}
+
+.btn-danger {
+	background: #a52422;
+	color: #fff;
+}
+
+.btn-gold:hover:not(:disabled),
+.btn-quiet:hover:not(:disabled),
+.btn-danger:hover:not(:disabled) {
+	filter: brightness(1.1);
+}
+
+.btn-gold:focus-visible,
+.btn-quiet:focus-visible,
+.btn-danger:focus-visible {
+	outline: 2px solid #f4e5b1;
+	outline-offset: 2px;
+}
+
+.btn-gold:disabled,
+.btn-quiet:disabled,
+.btn-danger:disabled {
+	border-color: transparent;
+	background: #3a3630;
+	color: #a9a294;
+	cursor: not-allowed;
 }

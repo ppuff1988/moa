@@ -234,6 +234,12 @@ test('8 人遊戲完成三輪、鑑人並向所有玩家顯示最終結果', asy
 				.locator('.player-heading')
 				.filter({ hasText: participants[1].nickname })
 				.click();
+			const suspect = notebookPage
+				.getByRole('group', { name: `${participants[1].nickname}的陣營判斷` })
+				.getByRole('button', { name: '偏壞人', exact: true });
+			// 第一輪的判斷自動沿用到後續回合
+			if (round === 1) await suspect.click();
+			await expect(suspect).toHaveAttribute('aria-pressed', 'true');
 			await notebookPage.getByLabel('備註（選填）').fill(`第 ${round} 輪的私人推理`);
 			if (round === 1) {
 				// 備註尚未送出時切換語言：草稿與展開的玩家保留，之後仍會正常儲存
@@ -279,9 +285,10 @@ test('8 人遊戲完成三輪、鑑人並向所有玩家顯示最終結果', asy
 				});
 			}
 			if (round > 1) {
-				await notebookPage.getByLabel('筆記回合').selectOption('1');
+				await notebookPage.getByLabel('筆記輪次').selectOption('1');
 				await expect(notebookPage.getByLabel('備註（選填）')).toHaveValue('第 1 輪的私人推理');
-				await notebookPage.getByLabel('筆記回合').selectOption(String(round));
+				await expect(notebookPage.getByLabel('備註（選填）')).toBeDisabled();
+				await notebookPage.getByLabel('筆記輪次').selectOption(String(round));
 				await expect(notebookPage.getByLabel('備註（選填）')).toHaveValue(
 					`第 ${round} 輪的私人推理`
 				);
@@ -305,8 +312,8 @@ test('8 人遊戲完成三輪、鑑人並向所有玩家顯示最終結果', asy
 				.filter({ hasText: participants[1].nickname })
 				.click();
 			await expect(notebookPage.getByLabel('備註（選填）')).toHaveValue(`第 ${round} 輪的私人推理`);
-			if (round > 1) await notebookPage.getByLabel('筆記回合').selectOption('1');
-			await notebookPage.getByRole('button', { name: /私人筆記/ }).click();
+			if (round > 1) await notebookPage.getByLabel('筆記輪次').selectOption('1');
+			await notebookPage.getByRole('button', { name: /收起筆記/ }).click();
 			await expect(allocation).toHaveValue('3');
 			const fakeArtifact = artifactPayload.artifacts.find(
 				(artifact) => truthByArtifactId.get(artifact.id) === false
@@ -462,7 +469,7 @@ test('8 人遊戲完成三輪、鑑人並向所有玩家顯示最終結果', asy
 			await expect(page.locator('.winner-title')).toContainText(finalResult.winner);
 			await expect(page.locator('.round-card')).toHaveCount(3);
 			await expect(page.locator('.artifact-item')).toHaveCount(6);
-			await expect(page.getByText('鑑人階段結果')).toBeVisible();
+			await expect(page.locator('.identification-item')).toHaveCount(3);
 		}
 	} finally {
 		if (roomName) {

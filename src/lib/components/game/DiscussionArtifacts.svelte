@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { useI18n } from '$lib/i18n';
 	import type { DiscussionData } from '$lib/types/discussion';
+	import ClaimBadge from './ClaimBadge.svelte';
 	import { zodiacImage } from '$lib/utils/discussion';
 
 	const t = useI18n();
@@ -9,8 +10,7 @@
 
 <section class="round-artifacts" aria-label={$t.discussion.roundArtifactsLabel}>
 	<header>
-		<h3>{$t.discussion.roundArtifacts}</h3>
-		<span>{$t.discussion.myIdentification}</span>
+		<h3>{$t.discussion.roundArtifactsLabel}</h3>
 	</header>
 	<ul>
 		{#each artifacts as artifact (artifact.id)}
@@ -26,11 +26,8 @@
 						></span
 					>
 				</div>
-				<span
-					class="result"
-					class:genuine={claim === 'genuine'}
-					class:fake={claim === 'fake'}
-					class:unable={claim === 'unable'}>{result}</span
+				<span class="result"
+					>{#if claim}<ClaimBadge {claim} />{:else}{result}{/if}</span
 				>
 			</li>
 		{/each}
@@ -57,10 +54,6 @@
 		margin: 0;
 		font-size: 0.875rem;
 		font-weight: 600;
-	}
-	header > span {
-		color: #c8c1b4;
-		font-size: 0.75rem;
 	}
 	ul {
 		display: grid;
@@ -94,22 +87,36 @@
 	.result {
 		font-size: 0.75rem;
 		line-height: 1.5;
-		color: #c8c1b4;
+		color: #c8c1b499;
 		white-space: nowrap;
-		padding: 1px 4px;
-		border-radius: 4px;
 	}
-	.genuine {
-		color: #a8dbb8;
-		background: #75b88820;
-	}
-	.fake {
-		color: #f0b1a3;
-		background: #e18e7720;
-	}
-	.unable {
-		color: #e4cf9e;
-		background: #c6a66420;
+	/* 手機：圖片在左，名稱與鑑定結果上下排列，整塊只佔一行 */
+	@media (max-width: 1023px) {
+		.round-artifacts {
+			padding: 8px;
+		}
+		header {
+			margin-bottom: 4px;
+		}
+		li {
+			grid-template-columns: 30px minmax(0, 1fr);
+			justify-items: start;
+			gap: 0 6px;
+		}
+		.animal {
+			display: contents;
+		}
+		img {
+			grid-row: 1 / span 2;
+		}
+		/* 英文結果較長，改回圖片在上 */
+		li:lang(en) {
+			grid-template-columns: minmax(0, 1fr);
+			justify-items: center;
+		}
+		.animal:lang(en) {
+			display: flex;
+		}
 	}
 	@media (min-width: 1024px) {
 		.round-artifacts {
@@ -145,7 +152,6 @@
 			border-radius: 8px;
 		}
 		.result {
-			padding: 3px 4px;
 			font-size: 0.8125rem;
 		}
 	}

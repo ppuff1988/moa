@@ -36,6 +36,11 @@
 			throw new Error('尚未載入');
 		})
 	);
+	// 投票時即使正在回看先前回合，也要顯示本輪自己的鑑定結果
+	let currentResults = $state<DiscussionData | null>(null);
+	const votingReference = $derived(
+		phase === 'voting' && !visible && currentResults?.round === currentRound ? currentResults : null
+	);
 	const shown = $derived(phase === 'discussion' || visible);
 	const effectiveSort = $derived(
 		data?.players.some((p) => p.speakingPosition !== null) ? sort : 'action'
@@ -50,12 +55,18 @@
 				)
 			: []
 	);
+	// 只看目前顯示的回合；已鎖定回合的草稿無法再送出，不應一直影響本輪
+	const visibleEntries = $derived(
+		Object.entries($notes)
+			.filter(([key]) => key.startsWith(`${data?.round}:`))
+			.map(([, entry]) => entry)
+	);
 	const status = $derived(
-		Object.values($notes).some((e) => e.status === 'conflict')
+		visibleEntries.some((e) => e.status === 'conflict')
 			? $t.discussion.conflict
-			: Object.values($notes).some((e) => e.status === 'error')
+			: visibleEntries.some((e) => e.status === 'error')
 				? $t.discussion.notSynced
-				: Object.values($notes).some((e) => e.status === 'saving')
+				: visibleEntries.some((e) => e.status === 'saving')
 					? $t.discussion.saving
 					: $t.discussion.saved
 	);
@@ -93,6 +104,7 @@
 					)
 				);
 			data = next;
+			if (next.round === currentRound) currentResults = next;
 			selectedRound = next.round;
 		} catch (error) {
 			if (sequence === requestId && !destroyed)
@@ -126,6 +138,12 @@
 		++requestId;
 		notes.destroy();
 	});
+	// 只有一個回合時沒有東西可選，不佔用畫面
+	const hasRoundChoice = $derived(
+		!!data &&
+			data.availableRounds.length > 0 &&
+			(data.availableRounds.length > 1 || !data.availableRounds.includes(selectedRound))
+	);
 </script>
 
 <section class="discussion" aria-label={$t.discussion.label}>
@@ -138,6 +156,23 @@
 				onclick={() => (visible = !visible)}
 				>{visible ? $t.discussion.hideNotes : $t.discussion.showNotes}</button
 			>{/if}
+		{#if shown && data && hasRoundChoice}
+			<label class="round-select"
+				><span class="visually-hidden">{$t.discussion.noteRound}</span>
+				<select
+					bind:value={selectedRound}
+					disabled={loading}
+					onchange={(event) => load(Number(event.currentTarget.value))}
+				>
+					{#if !data.availableRounds.includes(selectedRound)}<option value={selectedRound}
+							>{$t.discussion.round(selectedRound)}</option
+						>{/if}
+					{#each data.availableRounds as round (round)}<option value={round}
+							>{$t.discussion.round(round)}</option
+						>{/each}
+				</select></label
+			>
+		{/if}
 		<button type="button" class="seat-link" disabled={!data} onclick={() => (seatOpen = true)}
 			>{$t.discussion.viewSeats}</button
 		>
@@ -148,26 +183,20 @@
 				onclick={() => load(selectedRound || currentRound)}>{$t.discussion.retry}</button
 			>
 		</div>{/if}
+	{#if votingReference}
+		<div class="voting-reference">
+			<DiscussionArtifacts
+				artifacts={votingReference.artifacts}
+				myClaims={votingReference.myClaims}
+			/>
+		</div>
+	{/if}
 	<div hidden={!shown}>
 		{#if data}
-			{#if data.availableRounds.length}
-				<label class="round-select"
-					>{$t.discussion.noteRound}
-					<select
-						bind:value={selectedRound}
-						disabled={loading}
-						onchange={(event) => load(Number(event.currentTarget.value))}
-					>
-						{#if !data.availableRounds.includes(selectedRound)}<option value={selectedRound}
-								>{$t.discussion.roundInAction(selectedRound)}</option
-							>{/if}
-						{#each data.availableRounds as round (round)}<option value={round}
-								>{$t.discussion.round(round)}</option
-							>{/each}
-					</select></label
-				>
-			{/if}
-			<div class="discussion-layout">
+			<div
+				class="discussion-layout"
+				class:reference-repeated={!data.notesAvailable || view === 'artifacts'}
+			>
 				<aside class="reference" aria-label={$t.discussion.referenceLabel}>
 					<DiscussionArtifacts artifacts={data.artifacts} myClaims={data.myClaims} />
 				</aside>
@@ -187,32 +216,42 @@
 								onclick={() => (view = 'artifacts')}>{$t.discussion.byArtifact}</button
 							>
 						</div>
-						<div class="privacy">
-							<span>{$t.discussion.privacy}</span><span role="status">{status}</span>
-						</div>
-						{#if !data.editable}<p class="hint">{$t.discussion.readOnly}</p>{/if}
-						{#if view === 'players'}
-							<div class="sort">
-								<span>{$t.discussion.sort}</span><button
-									type="button"
-									disabled={!data.players.some((p) => p.speakingPosition !== null)}
-									class:chosen={effectiveSort === 'speaking'}
-									aria-pressed={effectiveSort === 'speaking'}
-									onclick={() => (sort = 'speaking')}>{$t.discussion.bySpeaking}</button
-								>
-								<button
-									type="button"
-									class:chosen={effectiveSort === 'action'}
-									aria-pressed={effectiveSort === 'action'}
-									onclick={() => (sort = 'action')}>{$t.discussion.byAction}</button
-								>
+						<div class="list-tools">
+							{#if view === 'players'}
+								<div class="sort" role="group" aria-label={$t.discussion.sort}>
+									<button
+										type="button"
+										disabled={!data.players.some((p) => p.speakingPosition !== null)}
+										class:chosen={effectiveSort === 'speaking'}
+										aria-pressed={effectiveSort === 'speaking'}
+										onclick={() => (sort = 'speaking')}>{$t.discussion.bySpeaking}</button
+									>
+									<button
+										type="button"
+										class:chosen={effectiveSort === 'action'}
+										aria-pressed={effectiveSort === 'action'}
+										onclick={() => (sort = 'action')}>{$t.discussion.byAction}</button
+									>
+								</div>
+							{/if}
+							<div class="privacy">
+								<span>{$t.discussion.privacy}</span><span role="status">{status}</span>
 							</div>
+						</div>
+						{#if !data.editable}<p class="hint">
+								{phase !== 'finished' && data.round < currentRound
+									? $t.discussion.roundLocked(data.round)
+									: $t.discussion.readOnly}
+							</p>{/if}
+						{#if view === 'players'}
 							{#if !data.seatOrder}<p class="hint">{$t.discussion.noSeats}</p>{/if}
 							<DiscussionNotes
 								{data}
 								players={sortedPlayers}
 								entries={$notes}
 								bind:expanded
+								orderBy={effectiveSort}
+								judging={effectiveSort === 'action' && !!data.seatOrder}
 								onedit={(id, change, debounce) => {
 									if (data?.editable) notes.edit(data.round, id, change, debounce);
 								}}
@@ -245,7 +284,13 @@
 		justify-content: space-between;
 		gap: 12px;
 		align-items: center;
+		flex-wrap: wrap;
 		margin-bottom: 12px;
+	}
+	/* 文字不斷行；放不下時由回合選單整個移到下一行 */
+	.topline > * {
+		flex-shrink: 0;
+		white-space: nowrap;
 	}
 	h2 {
 		font-size: 1.3rem;
@@ -271,11 +316,22 @@
 		background: transparent;
 	}
 	.round-select {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		margin-bottom: 12px;
-		color: #c8c1b4;
+		min-width: 0;
+		margin-right: auto;
+	}
+	.round-select select {
+		max-width: 100%;
+	}
+	.visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+	.voting-reference {
+		margin-top: 8px;
 	}
 	.discussion-layout,
 	.reference {
@@ -287,6 +343,35 @@
 	.notebook {
 		min-width: 0;
 	}
+	@media (max-width: 768px) {
+		.discussion {
+			margin-bottom: 0.5rem;
+		}
+		.topline {
+			gap: 8px;
+			margin-bottom: 0;
+		}
+		.discussion-layout {
+			gap: 8px;
+			margin-top: 8px;
+		}
+	}
+	@media (max-width: 360px) {
+		.round-select {
+			order: 1;
+		}
+	}
+	@media (max-width: 480px) {
+		.round-select:lang(en) {
+			order: 1;
+		}
+	}
+	/* 對照表與行動中的獸首卡已有相同資訊，手機上不重複顯示 */
+	@media (max-width: 1023px) {
+		.reference-repeated .reference {
+			display: none;
+		}
+	}
 	@media (min-width: 1024px) {
 		.discussion-layout {
 			grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
@@ -296,15 +381,11 @@
 			position: sticky;
 			top: 20px;
 		}
-		.round-select {
-			justify-content: flex-end;
-			gap: 12px;
-		}
 	}
 	.view-tabs {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
-		margin: 0 0 12px;
+		margin: 0 0 8px;
 	}
 	.view-tabs button {
 		border-radius: 0;
@@ -320,28 +401,48 @@
 		color: #1c1b19;
 		font-weight: 600;
 	}
+	.list-tools {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		margin-bottom: 8px;
+	}
 	.privacy {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
-		justify-content: space-between;
+		justify-content: flex-end;
+		gap: 2px 12px;
+		min-width: 0;
+		margin-left: auto;
 		color: #c8c1b4;
-		font-size: 0.8rem;
-		margin-bottom: 12px;
+		font-size: 0.75rem;
+		text-align: right;
 	}
 	.privacy [role='status'] {
 		color: #dec18a;
 	}
+	/* 英文按鈕較長，隱私說明移到下一行 */
+	.list-tools:lang(en) {
+		flex-wrap: wrap;
+		gap: 8px 12px;
+	}
 	.sort {
 		display: flex;
-		gap: 8px;
-		align-items: center;
-		margin-bottom: 12px;
+		flex-shrink: 0;
 		font-size: 0.875rem;
 	}
+	.sort button:first-child {
+		border-radius: 8px 0 0 8px;
+	}
+	.sort button:last-child {
+		border-left: 0;
+		border-radius: 0 8px 8px 0;
+	}
 	.chosen {
-		border-color: #dec18a;
+		background: #3b3427;
 		color: #dec18a;
+		font-weight: 600;
 	}
 	.hint {
 		color: #c8c1b4;

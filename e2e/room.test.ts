@@ -16,6 +16,7 @@ import {
 	createRoomWithPlayers,
 	startRoleSelection,
 	selectAndLockRole,
+	getAvailableRoles,
 	clickHomeIcon,
 	confirmLeaveGame,
 	getPlayerCount,
@@ -403,99 +404,18 @@ test.describe('房間功能', () => {
 
 				// 驗證所有玩家進入角色選擇階段
 				for (let i = 0; i < users.length; i++) {
-					await expect(pages[i].locator('select.selection-dropdown').first()).toBeVisible({
+					await expect(pages[i].getByRole('group', { name: '角色選擇' })).toBeVisible({
 						timeout: 10000
 					});
 				}
 
 				// 追蹤已選擇的角色和顏色，避免重複
-				const selectedRoles: string[] = [];
-				const selectedColors: string[] = [];
 
-				// 所有玩家依序選擇角色和顏色，然後按下「鎖定」按鈕
+				// 所有玩家依序選擇不同的角色和顏色並鎖定
+				const colors = ['紅色', '橙色', '黃色', '綠色', '藍色', '紫色', '黑色', '白色'];
+				const roles = await getAvailableRoles(pages[0]);
 				for (let i = 0; i < users.length; i++) {
-					// 等待角色選擇界面完全載入
-					await pages[i].waitForTimeout(1000);
-
-					// 選擇角色（使用下拉選單）
-					const roleSelect = pages[i].locator('select.selection-dropdown').first();
-					await roleSelect.waitFor({ state: 'visible', timeout: 5000 });
-
-					// 獲取所有角色選項
-					const roleOptions = await roleSelect.locator('option').allTextContents();
-
-					// 找到一個尚未被選擇的角色
-					const availableRole = roleOptions.find(
-						(role) =>
-							role && role !== '請選擇角色' && role.trim() !== '' && !selectedRoles.includes(role)
-					);
-
-					if (availableRole) {
-						await roleSelect.selectOption({ label: availableRole });
-						selectedRoles.push(availableRole);
-						console.log(`玩家 ${i + 1} 選擇角色: ${availableRole}`);
-					} else {
-						// 如果找不到未選擇的角色，選擇第一個非空選項（後備方案）
-						const firstRole = roleOptions.find(
-							(role) => role && role !== '請選擇角色' && role.trim() !== ''
-						);
-						if (firstRole) {
-							await roleSelect.selectOption({ label: firstRole });
-							selectedRoles.push(firstRole);
-						} else {
-							await roleSelect.selectOption({ index: 1 });
-						}
-					}
-
-					// 等待一下確保選擇已註冊
-					await pages[i].waitForTimeout(500);
-
-					// 選擇顏色（使用下拉選單）- 確保每個玩家選擇不同的顏色
-					const colorSelect = pages[i]
-						.locator('select.color-dropdown, select.selection-dropdown')
-						.nth(1);
-					if (await colorSelect.isVisible()) {
-						// 獲取可用顏色選項
-						const colorOptions = await colorSelect.locator('option').allTextContents();
-
-						// 找到一個尚未被選擇的顏色
-						const availableColor = colorOptions.find(
-							(color) =>
-								color &&
-								color !== '請選擇顏色' &&
-								color !== '自訂顏色' &&
-								color.trim() !== '' &&
-								!selectedColors.includes(color)
-						);
-
-						if (availableColor) {
-							await colorSelect.selectOption({ label: availableColor });
-							selectedColors.push(availableColor);
-						} else {
-							const firstColor = colorOptions.find(
-								(color) =>
-									color && color !== '請選擇顏色' && color !== '自訂顏色' && color.trim() !== ''
-							);
-							if (firstColor) {
-								await colorSelect.selectOption({ label: firstColor });
-								selectedColors.push(firstColor);
-							} else {
-								await colorSelect.selectOption({ index: 1 });
-							}
-						}
-					}
-
-					// 等待一下確保選擇已註冊
-					await pages[i].waitForTimeout(500);
-
-					// 點擊「鎖定」按鈕
-					const lockButton = pages[i].locator('button.confirm-btn:has-text("鎖定")');
-					if (await lockButton.isVisible()) {
-						await lockButton.click();
-					}
-
-					// 等待鎖定完成
-					await pages[i].waitForTimeout(1000);
+					await selectAndLockRole(pages[i], roles[i], colors[i]);
 				}
 
 				// 等待所有玩家鎖定完成
@@ -643,21 +563,16 @@ test.describe('房間功能', () => {
 
 				// 等待所有玩家看到選角介面
 				for (let i = 0; i < playerCount; i++) {
-					await pages[i].waitForSelector(
-						'select.selection-dropdown, select:has(option:has-text("請選擇角色"))',
-						{
-							timeout: 10000
-						}
-					);
+					await pages[i].getByRole('group', { name: '角色選擇' }).waitFor({ timeout: 10000 });
 				}
 				console.log('✅ 所有玩家已進入選角介面');
 
 				// 玩家1-4鎖定角色（部分玩家鎖定）
 				const rolesToLock = [
-					{ player: 0, role: '許愿', color: 'red' },
-					{ player: 2, role: '黃煙煙', color: 'blue' },
-					{ player: 3, role: '方震', color: 'green' },
-					{ player: 4, role: '木戶加奈', color: 'yellow' }
+					{ player: 0, role: '許愿', color: '紅色' },
+					{ player: 2, role: '黃煙煙', color: '藍色' },
+					{ player: 3, role: '方震', color: '綠色' },
+					{ player: 4, role: '木戶加奈', color: '黃色' }
 				];
 
 				for (const { player, role, color } of rolesToLock) {

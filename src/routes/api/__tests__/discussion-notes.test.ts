@@ -99,6 +99,10 @@ describe('discussion and private notes API', () => {
 		expect(data.players[0]).toMatchObject({ actionPosition: 1, speakingPosition: 1 });
 		expect(data.artifacts).toEqual([{ id: artifactId, animal: '鼠' }]);
 		expect(JSON.stringify(data)).not.toMatch(/roleId|isGenuine|attackedRounds/);
+		// 只回傳本人的陣營：角色 1 是許愿、角色 5 是老朝奉
+		expect(data.ownerCamp).toBe('good');
+		expect((await (await call('discussion?round=1', 4)).json()).ownerCamp).toBe('bad');
+		expect(JSON.stringify(data.players)).not.toContain('amp');
 		expect((await call('discussion?round=2')).status).toBe(404);
 	});
 	it('isolates notes from the subject and host, survives rereading, and disables caching', async () => {
@@ -133,14 +137,6 @@ describe('discussion and private notes API', () => {
 		const stale = await update('good', 1);
 		expect(stale.status).toBe(409);
 		expect((await stale.json()).note.alignment).toBe('bad');
-		await db
-			.insert(gameRounds)
-			.values({ gameId, round: 2, phase: 'discussion', actionOrder: [...ids].reverse() });
-		expect((await (await call('discussion-notes?round=2', 1)).json()).notes).toEqual([]);
-		expect((await call('discussion-notes', 1, { ...patch('第二輪'), round: 2 })).status).toBe(200);
-		expect((await (await call('discussion-notes?round=2', 1)).json()).notes[0].alignment).toBe(
-			'unknown'
-		);
 		const cleared = await update('unknown', 2);
 		expect(cleared.status).toBe(200);
 		expect((await cleared.json()).note).toMatchObject({
@@ -148,6 +144,89 @@ describe('discussion and private notes API', () => {
 			memo: '保留備註',
 			version: 3
 		});
+	});
+	it('判斷沿用到後續回合，說法與備註不沿用，先前回合鎖定', async () => {
+		const save = (round: number, version: number, change: object, subject = ids[2], actor = 1) =>
+			call('discussion-notes', actor, {
+				round,
+				subjectPlayerId: subject,
+				expectedVersion: version,
+				change
+			});
+		const notes = async (round: number, actor = 1) =>
+			(await (await call(`discussion-notes?round=${round}`, actor)).json()).notes;
+		const startRound = (round: number) =>
+			db
+				.insert(gameRounds)
+				.values({ gameId, round, phase: 'discussion', actionOrder: [...ids].reverse() });
+		const alignment = (value: string) => ({ field: 'alignment', value });
+
+		expect((await save(1, 0, { field: 'memo', value: '第一輪' })).status).toBe(200);
+		expect((await save(1, 1, { field: 'artifact', artifactId, value: 'fake' })).status).toBe(200);
+		expect((await save(1, 2, alignment('bad'))).status).toBe(200);
+		expect((await save(1, 0, alignment('good'), ids[3])).status).toBe(200);
+		expect((await (await call('discussion?round=1', 1)).json()).editable).toBe(true);
+
+		await startRound(2);
+		const inherited = await notes(2);
+		expect(inherited).toHaveLength(2);
+		expect(inherited).toContainEqual({
+			subjectPlayerId: ids[2],
+			artifactClaims: {},
+			claimedAttacked: false,
+			alignment: 'bad',
+			roleGuess: null,
+			memo: '',
+			version: 0
+		});
+		// 只有本人看得到
+		for (const actor of [0, 2]) expect(await notes(2, actor)).toEqual([]);
+
+		// 先前回合鎖定，內容不變
+		const locked = await save(1, 3, alignment('good'));
+		expect(locked.status).toBe(409);
+		expect((await locked.json()).message).toContain('已結束');
+		expect((await (await call('discussion?round=1', 1)).json()).editable).toBe(false);
+		expect((await (await call('discussion?round=2', 1)).json()).editable).toBe(true);
+
+		// 本輪先寫備註仍保留沿用的判斷；改判只影響本輪之後
+		const memo = await save(2, 0, { field: 'memo', value: '第二輪' });
+		expect((await memo.json()).note).toMatchObject({
+			alignment: 'bad',
+			memo: '第二輪',
+			version: 1
+		});
+		expect((await save(2, 1, alignment('unknown'))).status).toBe(200);
+		await startRound(3);
+		const third = await notes(3);
+		// 明確改回未判斷後不再沿用更早的判斷；第二輪沒動過的玩家沿用第一輪
+		expect(third).toEqual([
+			expect.objectContaining({ subjectPlayerId: ids[3], alignment: 'good', version: 0 })
+		]);
+		const first = await notes(1);
+		expect(
+			first.find((n: { subjectPlayerId: number }) => n.subjectPlayerId === ids[2])
+		).toMatchObject({ alignment: 'bad', memo: '第一輪', version: 3 });
+	});
+	it('猜測的角色只有本人看得到、沿用到下一輪，且只接受會被找的角色', async () => {
+		const guess = (value: unknown, round = 1, version = 0) =>
+			call('discussion-notes', 1, {
+				...patch('', version),
+				round,
+				change: { field: 'roleGuess', value }
+			});
+		for (const value of ['鄭國渠', '姬云浮', '路人']) expect((await guess(value)).status).toBe(400);
+		const saved = await guess('老朝奉');
+		expect(saved.status).toBe(200);
+		expect((await saved.json()).note).toMatchObject({ roleGuess: '老朝奉', alignment: 'bad' });
+		expect((await (await call('discussion-notes?round=1', 0)).json()).notes).toEqual([]);
+		expect(await (await call('discussion', 0)).text()).not.toContain('roleGuess');
+		await db
+			.insert(gameRounds)
+			.values({ gameId, round: 2, phase: 'discussion', actionOrder: [...ids].reverse() });
+		expect((await (await call('discussion-notes?round=2', 1)).json()).notes).toEqual([
+			expect.objectContaining({ roleGuess: '老朝奉', alignment: 'bad', version: 0 })
+		]);
 	});
 	it('rejects invalid alignment and prevents marking after leaving or game end', async () => {
 		const body = { ...patch(''), change: { field: 'alignment', value: 'bad' } };

@@ -81,7 +81,7 @@
 </script>
 
 {#if isOpen}
-	<div class="modal-backdrop" on:click={handleBackdropClick} role="presentation">
+	<div class="modal-backdrop" data-scroll-lock on:click={handleBackdropClick} role="presentation">
 		<div class="modal-content">
 			<div class="modal-header">
 				<h2>{$t.editProfile.title}</h2>
@@ -125,10 +125,10 @@
 				{/if}
 
 				<div class="modal-footer">
-					<button type="button" class="btn btn-secondary" on:click={close} disabled={isSubmitting}>
+					<button type="button" class="btn-quiet" on:click={close} disabled={isSubmitting}>
 						{$t.common.cancel}
 					</button>
-					<button type="submit" class="btn btn-primary" disabled={isSubmitting}>
+					<button type="submit" class="btn-gold" disabled={isSubmitting}>
 						{isSubmitting ? $t.editProfile.saving : $t.editProfile.save}
 					</button>
 				</div>
@@ -154,9 +154,10 @@
 	}
 
 	.modal-content {
-		background: hsl(var(--background));
-		border-radius: calc(var(--radius) * 2);
-		box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+		background: var(--panel-bg);
+		border: 1px solid var(--panel-border);
+		border-radius: 16px;
+		box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
 		max-width: 500px;
 		width: 100%;
 		max-height: 90vh;
@@ -198,8 +199,8 @@
 		color: hsl(var(--foreground) / 0.5);
 		cursor: pointer;
 		padding: 0;
-		width: 2rem;
-		height: 2rem;
+		width: 44px;
+		height: 44px;
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -276,10 +277,10 @@
 
 	.error-message {
 		padding: 0.75rem 1rem;
-		background: #fef2f2;
-		border: 1px solid #fecaca;
+		background: var(--claim-fake-bg);
+		border: 1px solid var(--claim-fake);
 		border-radius: var(--radius);
-		color: #dc2626;
+		color: var(--claim-fake);
 		font-size: 0.9rem;
 		margin-bottom: 1rem;
 	}
@@ -293,45 +294,9 @@
 		margin: 0 -1.5rem -1.5rem;
 	}
 
-	.btn {
-		padding: 0.75rem 1.5rem;
-		border: none;
-		border-radius: var(--radius);
-		font-weight: 500;
-		font-size: 1rem;
-		cursor: pointer;
-		transition: all 0.2s;
-	}
-
-	.btn:disabled {
-		opacity: 0.6;
-		cursor: not-allowed;
-	}
-
-	.btn-secondary {
-		background: hsl(var(--foreground) / 0.1);
-		color: hsl(var(--foreground));
-	}
-
-	.btn-secondary:hover:not(:disabled) {
-		background: hsl(var(--foreground) / 0.15);
-	}
-
-	.btn-primary {
-		background: hsl(var(--primary));
-		color: white;
-	}
-
-	.btn-primary:hover:not(:disabled) {
-		background: hsl(var(--primary) / 0.9);
-		transform: translateY(-1px);
-		box-shadow: 0 4px 12px hsl(var(--primary) / 0.3);
-	}
-
 	@media (max-width: 640px) {
 		.modal-content {
 			max-width: 100%;
-			border-radius: calc(var(--radius) * 1.5);
 		}
 
 		.modal-header,
@@ -342,11 +307,6 @@
 
 		.modal-header h2 {
 			font-size: 1.25rem;
-		}
-
-		.btn {
-			padding: 0.625rem 1.25rem;
-			font-size: 0.9rem;
 		}
 	}
 </style>

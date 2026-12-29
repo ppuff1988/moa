@@ -30,7 +30,7 @@ export const GET: RequestHandler = async ({ request, params }) => {
 		if (game.status === 'waiting' || game.status === 'selecting') {
 			return json(
 				{
-					message: '遊戲尚未開始回合'
+					message: '遊戲尚未開始任何一輪'
 				},
 				{ status: 404 }
 			);
@@ -64,7 +64,7 @@ export const GET: RequestHandler = async ({ request, params }) => {
 	} catch (error) {
 		return json(
 			{
-				error: error instanceof Error ? error.message : '獲取回合狀態時發生錯誤'
+				error: error instanceof Error ? error.message : '獲取本輪狀態時發生錯誤'
 			},
 			{ status: 500 }
 		);

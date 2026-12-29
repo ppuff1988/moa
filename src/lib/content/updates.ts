@@ -15,6 +15,36 @@ export interface UpdateEntry {
  */
 export const updates: readonly [UpdateEntry, ...UpdateEntry[]] = [
 	{
+		version: '1.8.0',
+		date: '2026-12-30',
+		items: {
+			'zh-TW': [
+				'手機畫面更清楚，主要按鈕不用再往下找',
+				'私人筆記可以猜每位玩家的角色，好壞人的判斷會自動帶到下一輪，也能用一張表對照所有人的說法',
+				'投票時會直接顯示你這一輪的鑑定結果',
+				'行動歷史與結算重新設計，可以看到每一分怎麼來的',
+				'偷襲與鑑定玩家改為先選人再確認，避免按錯',
+				'把房間網址傳給朋友，登入後就能直接輸入密碼加入'
+			],
+			'zh-CN': [
+				'手机画面更清楚，主要按钮不用再往下找',
+				'私人笔记可以猜每位玩家的角色，好坏人的判断会自动带到下一轮，也能用一张表对照所有人的说法',
+				'投票时会直接显示你这一轮的鉴定结果',
+				'行动历史与结算重新设计，可以看到每一分怎么来的',
+				'偷袭与鉴定玩家改为先选人再确认，避免按错',
+				'把房间网址发给朋友，登录后就能直接输入密码加入'
+			],
+			en: [
+				'Clearer phone screens, with the main button always in reach',
+				"Private notes now let you guess each player's role, carry your good or bad reads into the next round, and compare everyone's claims in one table",
+				'Your own appraisals for the round are shown while you vote',
+				'Redesigned action history and results, showing where every point came from',
+				'Ambushing or checking a player now asks you to pick first and then confirm, so you avoid mistaps',
+				'Share the room link with friends: after logging in, they only need to enter the password to join'
+			]
+		}
+	},
+	{
 		version: '1.7.1',
 		date: '2026-12-29',
 		items: {

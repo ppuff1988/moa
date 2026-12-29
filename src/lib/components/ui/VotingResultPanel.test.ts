@@ -64,7 +64,7 @@ describe('VotingResultPanel', () => {
 		expect(body).toContain('紅色');
 	});
 
-	it('shows gold and silver medals beside the top two ranked artifacts', () => {
+	it('標示前兩名，第一名的真偽不公開', () => {
 		const { body } = render(VotingResultPanel, {
 			props: {
 				roomName: '404263',
@@ -92,9 +92,24 @@ describe('VotingResultPanel', () => {
 			} as never
 		});
 
-		expect(body).toContain('aria-label="第一名金牌"');
-		expect(body).toContain('🥇');
-		expect(body).toContain('aria-label="第二名銀牌"');
-		expect(body).toContain('🥈');
+		const text = body.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+		expect(text).toMatch(/龍 第一名 真偽未公開/);
+		expect(text).toMatch(/蛇 第二名 真 /);
+	});
+
+	it('沒有線上投票明細時仍列出前兩名', () => {
+		const { body } = render(VotingResultPanel, {
+			props: {
+				roomName: '404263',
+				votingResult: {
+					round: 2,
+					firstPlace: { id: 1, animal: '龍', votes: 5, rank: 1 },
+					secondPlace: { id: 2, animal: '蛇', votes: 4, rank: 2, isGenuine: false }
+				}
+			} as never
+		});
+		expect(body.match(/class="detailed-result-card/g)).toHaveLength(2);
+		expect(body).not.toContain('voting-chip.png');
+		expect(body).not.toContain('本輪無籌碼');
 	});
 });

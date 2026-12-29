@@ -106,14 +106,6 @@
 		return votedBeasts.slice(0, 2).map((b) => b.id);
 	}
 
-	// 獲取排名徽章（僅在確認對話框中使用）
-	function getRankBadge(beastId: number): string {
-		const index = topTwoForConfirmation.indexOf(beastId);
-		if (index === 0) return '🥇'; // 第一名
-		if (index === 1) return '🥈'; // 第二名
-		return '';
-	}
-
 	// 顯示確認對話框
 	function showConfirmation() {
 		const totalVotes = Object.values(voteInputs).reduce((sum, votes) => sum + votes, 0);
@@ -313,7 +305,7 @@
 				</div>
 			</div>
 
-			<div class="submitted-colors" aria-label={$t.voting.submittedPlayers}>
+			<div class="submitted-colors" role="group" aria-label={$t.voting.submittedPlayers}>
 				<span class="submitted-label">{$t.voting.submissionStatus}</span>
 				{#if onlineState.submittedPlayers.length === 0}
 					<span class="no-submissions">{$t.voting.noneSubmitted}</span>
@@ -321,9 +313,7 @@
 					{#each onlineState.submittedPlayers as submitted (submitted.playerId)}
 						<span class="submitted-chip">
 							<span class="chip-dot" style:background={submitted.colorCode ?? '#6B7280'}></span>
-							{$t.voting.playerSubmitted(
-								submitted.color ? $t.common.colorLabel(submitted.color) : $t.common.noColor
-							)}
+							{submitted.color ? $t.names.color(submitted.color) : $t.common.noColor}
 						</span>
 					{/each}
 				{/if}
@@ -357,7 +347,7 @@
 				{/if}
 				<button
 					type="button"
-					class="online-submit-btn"
+					class="btn-gold online-submit-btn"
 					disabled={!onlineCanSubmit}
 					on:click={openOnlineConfirmation}
 				>
@@ -382,7 +372,7 @@
 						<div class="vote-input-row">
 							<label for="vote-{beast.id}" class="vote-label">
 								<span class="vote-beast-name">
-									{$t.common.artifactName(beast.animal)}
+									{$t.names.animal(beast.animal)}
 								</span>
 							</label>
 							<input
@@ -397,7 +387,7 @@
 						</div>
 					{/each}
 				</div>
-				<button class="submit-votes-btn" on:click={showConfirmation}>
+				<button class="btn-gold submit-votes-btn" on:click={showConfirmation}>
 					<span>{$t.voting.submitResult}</span>
 					<span class="btn-arrow">→</span>
 				</button>
@@ -444,7 +434,7 @@
 				<div class="vote-summary">
 					{#each beastHeads.filter((beast) => (onlineVoteInputs[beast.id] ?? 0) > 0) as beast (beast.id)}
 						<div class="vote-summary-item">
-							<span class="summary-beast-name">{$t.common.artifactName(beast.animal)}</span>
+							<span class="summary-beast-name">{$t.names.animal(beast.animal)}</span>
 							<span class="summary-votes">{$t.common.chips(onlineVoteInputs[beast.id])}</span>
 						</div>
 					{/each}
@@ -454,10 +444,14 @@
 				</div>
 				<p class="modal-warning">{$t.voting.cannotUndo}</p>
 				<div class="modal-actions">
-					<button class="secondary-btn" on:click={() => (showOnlineConfirmDialog = false)}
+					<button class="btn-quiet secondary-btn" on:click={() => (showOnlineConfirmDialog = false)}
 						>{$t.common.cancel}</button
 					>
-					<button class="confirm-btn" on:click={submitOnlineVotes} disabled={isSubmittingOnline}>
+					<button
+						class="btn-gold confirm-btn"
+						on:click={submitOnlineVotes}
+						disabled={isSubmittingOnline}
+					>
 						{isSubmittingOnline ? $t.voting.submitting : $t.voting.confirmAndLock}
 					</button>
 				</div>
@@ -491,19 +485,24 @@
 							class:is-top-two={topTwoForConfirmation.includes(beast.id)}
 						>
 							<span class="summary-beast-name">
-								{#if getRankBadge(beast.id)}
-									<span class="rank-badge-large">{getRankBadge(beast.id)}</span>
+								{$t.names.animal(beast.animal)}
+								{#if topTwoForConfirmation.includes(beast.id)}
+									<span class="rank-badge"
+										>{topTwoForConfirmation[0] === beast.id
+											? $t.history.firstPlace
+											: $t.history.secondPlace}</span
+									>
 								{/if}
-								{$t.common.artifactName(beast.animal)}
 							</span>
 							<span class="summary-votes">{$t.common.votes(voteInputs[beast.id])}</span>
 						</div>
 					{/each}
 				</div>
-				<p class="modal-warning">⚠️ {$t.voting.revealWarning}</p>
+				<p class="modal-warning">{$t.voting.revealWarning}</p>
 				<div class="modal-actions">
-					<button class="secondary-btn" on:click={cancelSubmit}>{$t.common.cancel}</button>
-					<button class="confirm-btn" on:click={confirmSubmit}>
+					<button class="btn-quiet secondary-btn" on:click={cancelSubmit}>{$t.common.cancel}</button
+					>
+					<button class="btn-gold confirm-btn" on:click={confirmSubmit}>
 						<span>{$t.voting.confirmSubmit}</span>
 						<span class="confirm-arrow">→</span>
 					</button>
@@ -685,64 +684,31 @@
 		background: rgba(255, 255, 255, 0.12);
 	}
 
+	/* 等待容器樣式 */
 	.submit-votes-btn {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 0.875rem;
-		padding: 1rem 2.5rem;
-		background: linear-gradient(135deg, #d4af37 0%, #f4e5b1 50%, #d4af37 100%);
-		color: #1a1a1a;
-		border: none;
-		border-radius: 0.875rem;
-		font-size: 1.0625rem;
-		font-weight: 700;
-		cursor: pointer;
-		transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-		box-shadow: 0 4px 16px rgba(212, 175, 55, 0.3);
-		position: relative;
-		overflow: hidden;
 		margin-top: 1rem;
 	}
 
-	.submit-votes-btn::before {
-		content: '';
-		position: absolute;
-		inset: 0;
-		background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
-		transform: translateX(-100%);
-		transition: transform 0.6s ease;
+	.rank-badge {
+		color: #dec18a;
+		font-size: 0.8125rem;
+		font-weight: 600;
 	}
 
-	.submit-votes-btn:hover:not(:disabled)::before {
-		transform: translateX(100%);
+	.modal-actions button {
+		flex: 1;
+		min-width: 0;
 	}
 
-	.submit-votes-btn:hover:not(:disabled) {
-		transform: translateY(-3px);
-		box-shadow: 0 8px 24px rgba(212, 175, 55, 0.5);
+	/* 手機上固定在畫面底部，四個獸首仍可捲動 */
+	@media (max-width: 768px) {
+		.online-submit-btn {
+			position: sticky;
+			bottom: max(0.5rem, env(safe-area-inset-bottom));
+			z-index: 5;
+		}
 	}
 
-	.submit-votes-btn:active:not(:disabled) {
-		transform: translateY(-1px);
-	}
-
-	.submit-votes-btn:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
-		background: linear-gradient(135deg, #6b7280 0%, #4b5563 100%);
-	}
-
-	.btn-arrow {
-		font-size: 1.25rem;
-		transition: transform 0.3s ease;
-	}
-
-	.submit-votes-btn:hover:not(:disabled) .btn-arrow {
-		transform: translateX(6px);
-	}
-
-	/* 等待容器樣式 */
 	.waiting-container {
 		display: flex;
 		justify-content: center;
@@ -883,10 +849,11 @@
 	}
 
 	.modal-container {
-		background: linear-gradient(135deg, #f5f0e8 0%, #ebe4d8 100%);
-		border: 3px solid #b8975a;
-		border-radius: 20px;
-		padding: 2.5rem;
+		background: var(--panel-bg);
+		border: 1px solid var(--panel-border);
+		border-radius: 16px;
+		padding: 1.5rem;
+		color: #f5f1e8;
 		max-width: 520px;
 		width: 90%;
 		max-height: 90vh;
@@ -914,7 +881,7 @@
 	}
 
 	.modal-description {
-		color: #5a5045;
+		color: #d8d1c4;
 		font-size: 1rem;
 		margin: 0 0 1.25rem 0;
 		text-align: center;
@@ -929,8 +896,8 @@
 	}
 
 	.vote-summary {
-		background: rgba(255, 255, 255, 0.6);
-		border: 2px solid rgba(184, 151, 90, 0.3);
+		background: #ffffff06;
+		border: 1px solid #79633c66;
 		border-radius: 12px;
 		padding: 1rem;
 		display: flex;
@@ -955,9 +922,9 @@
 		justify-content: space-between;
 		align-items: center;
 		padding: 1rem 1.25rem;
-		background: rgba(255, 255, 255, 0.5);
-		border-radius: 10px;
-		border: 2px solid rgba(184, 151, 90, 0.2);
+		background: #ffffff06;
+		border-radius: 8px;
+		border: 1px solid #79633c66;
 		transition: all 0.2s ease;
 		gap: 0.5rem;
 		min-width: 0;
@@ -970,24 +937,13 @@
 		}
 	}
 
-	.vote-summary-item:hover {
-		background: rgba(255, 255, 255, 0.7);
-		border-color: rgba(184, 151, 90, 0.4);
-	}
-
 	.vote-summary-item.is-top-two {
-		background: linear-gradient(135deg, rgba(212, 175, 55, 0.25) 0%, rgba(184, 151, 90, 0.2) 100%);
-		border: 2px solid rgba(212, 175, 55, 0.6);
-		box-shadow: 0 2px 8px rgba(212, 175, 55, 0.2);
-	}
-
-	.vote-summary-item.is-top-two:hover {
-		background: linear-gradient(135deg, rgba(212, 175, 55, 0.35) 0%, rgba(184, 151, 90, 0.3) 100%);
-		border-color: rgba(212, 175, 55, 0.8);
+		background: #c6a66414;
+		border-color: #c6a664;
 	}
 
 	.summary-beast-name {
-		color: #3a3226;
+		color: #f5f1e8;
 		font-weight: 700;
 		font-size: 1.125rem;
 		display: flex;
@@ -1007,20 +963,8 @@
 		}
 	}
 
-	.rank-badge-large {
-		font-size: 1.75rem;
-		filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2));
-		flex-shrink: 0;
-	}
-
-	@media (max-width: 480px) {
-		.rank-badge-large {
-			font-size: 1.5rem;
-		}
-	}
-
 	.summary-votes {
-		color: #5a5045;
+		color: #d8d1c4;
 		font-weight: 700;
 		font-size: 1.25rem;
 		flex-shrink: 0;
@@ -1033,12 +977,11 @@
 	}
 
 	.modal-warning {
-		color: #c9892e;
+		color: #dec18a;
 		font-size: 0.9375rem;
 		text-align: center;
 		margin: 1.25rem 0 0 0;
 		font-weight: 600;
-		text-shadow: 0 1px 2px rgba(255, 255, 255, 0.5);
 	}
 
 	@media (max-width: 480px) {
@@ -1061,102 +1004,6 @@
 			flex-direction: row;
 			gap: 0.75rem;
 			margin-top: 1.25rem;
-		}
-	}
-
-	.secondary-btn {
-		padding: 0.875rem 1.75rem;
-		border: 2px solid #8b7355;
-		border-radius: calc(var(--radius));
-		background: rgba(255, 255, 255, 0.7);
-		color: #5a5045;
-		font-weight: 700;
-		cursor: pointer;
-		transition: all 0.2s ease;
-		font-size: 1.0625rem;
-		box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
-		flex: 1;
-		min-width: 0;
-	}
-
-	@media (max-width: 480px) {
-		.secondary-btn {
-			padding: 0.75rem 1rem;
-			font-size: 1rem;
-		}
-	}
-
-	.secondary-btn:hover {
-		background: rgba(255, 255, 255, 0.9);
-		border-color: #6d5a44;
-		transform: translateY(-1px);
-		box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
-	}
-
-	.confirm-btn {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 0.875rem;
-		padding: 0.875rem 1.75rem;
-		background: linear-gradient(135deg, #d4af37 0%, #f4e5b1 50%, #d4af37 100%);
-		color: #1a1a1a;
-		border: none;
-		border-radius: calc(var(--radius));
-		font-size: 1.0625rem;
-		font-weight: 700;
-		cursor: pointer;
-		transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-		box-shadow: 0 4px 12px rgba(212, 175, 55, 0.4);
-		position: relative;
-		overflow: hidden;
-		flex: 1;
-		min-width: 0;
-	}
-
-	.confirm-btn::before {
-		content: '';
-		position: absolute;
-		inset: 0;
-		background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
-		transform: translateX(-100%);
-		transition: transform 0.6s ease;
-	}
-
-	.confirm-btn:hover::before {
-		transform: translateX(100%);
-	}
-
-	.confirm-btn:hover:not(:disabled) {
-		transform: translateY(-2px);
-		box-shadow: 0 6px 16px rgba(212, 175, 55, 0.5);
-	}
-
-	.confirm-btn:active:not(:disabled) {
-		transform: translateY(0);
-	}
-
-	.confirm-btn:disabled {
-		opacity: 0.6;
-		cursor: not-allowed;
-		background: #c4b5a0;
-		color: #8b8073;
-		box-shadow: none;
-	}
-
-	.confirm-arrow {
-		font-size: 1.25rem;
-		transition: transform 0.3s ease;
-	}
-
-	.confirm-btn:hover:not(:disabled) .confirm-arrow {
-		transform: translateX(6px);
-	}
-
-	@media (max-width: 480px) {
-		.confirm-btn {
-			padding: 0.75rem 1rem;
-			font-size: 1rem;
 		}
 	}
 
@@ -1257,7 +1104,7 @@
 		display: flex;
 		align-items: center;
 		flex-wrap: wrap;
-		gap: 0.5rem;
+		gap: 0.25rem 0.5rem;
 		min-height: 2rem;
 	}
 
@@ -1276,10 +1123,7 @@
 	.submitted-chip {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.375rem;
-		padding: 0.25rem 0.5rem;
-		border: 1px solid rgba(197, 185, 170, 0.24);
-		border-radius: 999px;
+		gap: 0.25rem;
 	}
 
 	.chip-dot {
@@ -1288,35 +1132,6 @@
 		border: 1px solid rgba(255, 255, 255, 0.7);
 		border-radius: 50%;
 		box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
-	}
-
-	.online-submit-btn:focus-visible {
-		outline: 3px solid hsl(var(--ring) / 0.55);
-		outline-offset: 2px;
-	}
-
-	.online-submit-btn {
-		min-height: 3rem;
-		padding: 0.75rem 1rem;
-		border: 1px solid hsl(var(--secondary));
-		border-radius: var(--radius);
-		background: hsl(var(--secondary));
-		color: hsl(var(--secondary-foreground));
-		font-size: 1rem;
-		font-weight: 700;
-		cursor: pointer;
-		transition:
-			opacity 180ms ease,
-			filter 180ms ease;
-	}
-
-	.online-submit-btn:hover:not(:disabled) {
-		filter: brightness(1.08);
-	}
-
-	.online-submit-btn:disabled {
-		opacity: 0.42;
-		cursor: not-allowed;
 	}
 
 	.ballot-locked,
@@ -1349,7 +1164,7 @@
 
 	.online-confirm-dialog h4 {
 		margin: 0 0 1rem;
-		color: #2d2419;
+		color: #f5f1e8;
 		font-size: 1.25rem;
 	}
 
@@ -1358,31 +1173,37 @@
 		padding: 0.75rem;
 		border-radius: var(--radius);
 		background: rgba(109, 90, 68, 0.08);
-		color: #5a4935;
+		color: #d8d1c4;
 		line-height: 1.5;
 	}
 
 	@media (max-width: 640px) {
 		.online-voting-panel {
+			gap: 0.5rem;
 			padding: 0;
 		}
 
-		.chip-wallet {
-			gap: 0.375rem;
+		.online-voting-heading h4 {
+			font-size: 1.125rem;
+		}
+
+		.submission-progress {
+			padding: 0.25rem 0.625rem;
 		}
 
 		.wallet-stat {
-			padding: 0.625rem;
+			flex-direction: row;
+			align-items: baseline;
+			justify-content: space-between;
+			padding: 0.5rem;
+		}
+
+		.submitted-colors {
+			min-height: 0;
 		}
 
 		.wallet-stat strong {
 			font-size: 1.25rem;
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.online-submit-btn {
-			transition: none;
 		}
 	}
 </style>

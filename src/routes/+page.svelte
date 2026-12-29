@@ -115,14 +115,13 @@
 </script>
 
 {#if showRoomForm}
-	<div class="room-form-overlay">
-		<RoomForm mode={roomFormMode} {initialRoomName} onCancel={closeRoomForm} />
-	</div>
+	<RoomForm mode={roomFormMode} {initialRoomName} onCancel={closeRoomForm} />
 {/if}
 
 {#if user}
 	<!-- 已登入用戶界面 -->
 	<ConfirmModal
+		danger
 		isOpen={$showLeaveConfirmModal}
 		title={$t.leaveRoom.confirmTitle}
 		message={$t.leaveRoom.confirmMessage}
@@ -229,8 +228,8 @@
 
 	.buttons-section {
 		display: flex;
-		gap: 4rem;
-		margin-bottom: 6rem;
+		gap: 3rem;
+		margin-bottom: 2.5rem;
 		align-items: flex-start;
 	}
 
@@ -260,25 +259,6 @@
 		);
 	}
 
-	.room-form-overlay {
-		position: fixed;
-		top: 0;
-		left: 0;
-		width: 100vw;
-		height: 100vh;
-		height: 100dvh;
-		background: rgba(0, 0, 0, 0.8);
-		backdrop-filter: blur(5px);
-		display: flex;
-		justify-content: center;
-		align-items: flex-start;
-		padding: 1rem 0;
-		box-sizing: border-box;
-		overflow-y: auto;
-		/* 高於語言切換與使用者選單 */
-		z-index: 200;
-	}
-
 	@media (max-width: 768px) {
 		.language-slot {
 			top: 1rem;
@@ -289,7 +269,7 @@
 		}
 		.buttons-section {
 			flex-direction: column;
-			gap: 3rem;
+			gap: 1.5rem;
 			align-items: center;
 		}
 	}

@@ -48,7 +48,7 @@ main ──●────●────●──── 累積修改 ───�
 
 以下說明與實際 workflow 檔案對應：
 
-- `CI Test`：PR 的 lint、型別、單元、API、部署與 Playwright smoke 測試。完整 8 人三回合 E2E 不在每次 CI 執行。
+- `CI Test`：PR 的 lint、型別、單元、API、部署與 Playwright smoke 測試。完整 8 人三輪 E2E 不在每次 CI 執行。
 - `AI Review`：`CI Test` 全部成功後執行，為目前 PR SHA 回報必過項目 `ai-review`。規則見下方「AI Review 規則」。
 - `Auto Merge`：替 repository owner 開的 PR 開啟 GitHub 內建的自動合併，實際合併由 GitHub 在條件都符合後執行。
 - `Release`：手動執行。決定版本並建立標籤 → 建置映像 → 核准後部署 → 建立 GitHub Release，步驟見[發布流程](#發布流程)。

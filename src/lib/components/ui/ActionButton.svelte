@@ -26,7 +26,7 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 2rem;
+		gap: 0.75rem;
 	}
 
 	.button-container.compact {
@@ -69,6 +69,7 @@
 	}
 
 	.action-btn.compact {
+		min-height: 44px;
 		padding: 0.625rem 1.25rem;
 		font-size: 0.875rem;
 		min-width: auto;
@@ -87,7 +88,7 @@
 	}
 
 	:global(.create-btn) {
-		background: linear-gradient(135deg, #c6a664, #d4b875);
+		background: var(--gold-button);
 		color: hsl(var(--card-foreground));
 		border: 2px solid rgba(198, 166, 100, 0.5);
 	}
@@ -133,7 +134,7 @@
 	}
 
 	:global(.primary-btn) {
-		background: linear-gradient(135deg, #c6a664, #d4b875);
+		background: var(--gold-button);
 		color: hsl(var(--card-foreground));
 		border: 2px solid rgba(198, 166, 100, 0.5);
 	}
@@ -179,17 +180,19 @@
 	}
 
 	.button-subtitle {
-		color: hsl(var(--muted-foreground));
+		color: #c8c1b4;
 		font-size: 1rem;
 		margin: 0;
 		max-width: 280px;
-		line-height: 1.6;
+		line-height: 1.5;
 		text-align: center;
+		text-wrap: balance;
 	}
 
 	@media (max-width: 768px) {
 		.action-btn {
-			min-width: 250px;
+			min-width: min(20rem, 100vw - 3rem);
+			padding-block: 1rem;
 			font-size: 1.2rem;
 		}
 
@@ -199,8 +202,8 @@
 		}
 
 		.button-subtitle {
-			font-size: 0.9rem;
-			max-width: 250px;
+			font-size: 0.9375rem;
+			max-width: 20rem;
 		}
 	}
 </style>

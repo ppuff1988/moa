@@ -9,19 +9,25 @@
 	export let message = '';
 	export let confirmText: string | undefined = undefined;
 	export let cancelText: string | undefined = undefined;
+	/** 無法復原或會離開目前流程的動作，確認按鈕改用紅色 */
+	export let danger = false;
 	export let isProcessing = false;
 	export let onConfirm: () => void = () => {};
 	export let onCancel: () => void = () => {};
 </script>
 
 <Modal {isOpen} title={title ?? $t.common.confirm} onClose={onCancel}>
-	<div class="modal-body">
+	<div>
 		<p class="modal-message">{message}</p>
 		<div class="modal-actions">
-			<button class="btn btn-cancel" on:click={onCancel} disabled={isProcessing}>
+			<button class="btn-quiet btn-cancel" on:click={onCancel} disabled={isProcessing}>
 				{cancelText ?? $t.common.cancel}
 			</button>
-			<button class="btn btn-confirm" on:click={onConfirm} disabled={isProcessing}>
+			<button
+				class="{danger ? 'btn-danger' : 'btn-gold'} btn-confirm"
+				on:click={onConfirm}
+				disabled={isProcessing}
+			>
 				{#if isProcessing}
 					{$t.common.processing}
 				{:else}
@@ -33,53 +39,17 @@
 </Modal>
 
 <style>
-	.modal-body {
-		padding: 1rem;
-	}
-
 	.modal-message {
-		margin-bottom: 1.5rem;
+		margin: 0 0 1.25rem;
 		font-size: 1rem;
-		line-height: 1.5;
+		line-height: 1.6;
+		text-wrap: pretty;
 		overflow-wrap: anywhere;
-		color: #333;
 	}
 
 	.modal-actions {
-		display: flex;
-		gap: 1rem;
-		justify-content: flex-end;
-	}
-
-	.btn {
-		padding: 0.5rem 1.5rem;
-		border: none;
-		border-radius: 4px;
-		font-size: 1rem;
-		cursor: pointer;
-		transition: all 0.2s;
-	}
-
-	.btn:disabled {
-		opacity: 0.6;
-		cursor: not-allowed;
-	}
-
-	.btn-cancel {
-		background: #6c757d;
-		color: white;
-	}
-
-	.btn-cancel:hover:not(:disabled) {
-		background: #5a6268;
-	}
-
-	.btn-confirm {
-		background: #007bff;
-		color: white;
-	}
-
-	.btn-confirm:hover:not(:disabled) {
-		background: #0056b3;
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.75rem;
 	}
 </style>

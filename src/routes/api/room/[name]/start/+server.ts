@@ -11,7 +11,6 @@ import { db } from '$lib/server/db';
 import { gamePlayers, gameRounds, roles } from '$lib/server/db/schema';
 import { getNextRoundStarter } from '$lib/server/game-turn-order';
 import { eq, and } from 'drizzle-orm';
-import { chineseNumeral } from '$lib/utils/round';
 import { getSocketIO } from '$lib/server/socket';
 
 export const POST: RequestHandler = async (event) => {
@@ -223,7 +222,7 @@ export const POST: RequestHandler = async (event) => {
 					if (requestedRound < 2 || requestedRound > 3) {
 						return {
 							outcome: 'error' as const,
-							response: json({ message: '無效的回合數字（只能是 2 或 3）' }, { status: 400 })
+							response: json({ message: '無效的輪次（只能是 2 或 3）' }, { status: 400 })
 						};
 					}
 					nextRoundNumber = requestedRound;
@@ -240,7 +239,7 @@ export const POST: RequestHandler = async (event) => {
 					if (nextRoundNumber > 3) {
 						return {
 							outcome: 'error' as const,
-							response: json({ message: '遊戲已完成所有回合' }, { status: 400 })
+							response: json({ message: '遊戲已完成全部三輪' }, { status: 400 })
 						};
 					}
 				}
@@ -256,7 +255,7 @@ export const POST: RequestHandler = async (event) => {
 				if (!previousRound) {
 					return {
 						outcome: 'error' as const,
-						response: json({ message: `找不到第 ${previousRoundNumber} 回合` }, { status: 404 })
+						response: json({ message: `找不到第 ${previousRoundNumber} 輪` }, { status: 404 })
 					};
 				}
 
@@ -264,7 +263,7 @@ export const POST: RequestHandler = async (event) => {
 					return {
 						outcome: 'error' as const,
 						response: json(
-							{ message: `第 ${previousRoundNumber} 回合尚未完成投票結果公布` },
+							{ message: `第 ${previousRoundNumber} 輪尚未完成投票結果公布` },
 							{ status: 409 }
 						)
 					};
@@ -280,7 +279,7 @@ export const POST: RequestHandler = async (event) => {
 				if (existingRound) {
 					return {
 						outcome: 'error' as const,
-						response: json({ message: `第 ${nextRoundNumber} 回合已經存在` }, { status: 400 })
+						response: json({ message: `第 ${nextRoundNumber} 輪已經存在` }, { status: 400 })
 					};
 				}
 
@@ -288,7 +287,7 @@ export const POST: RequestHandler = async (event) => {
 				if (lastPlayerId === null) {
 					return {
 						outcome: 'error' as const,
-						response: json({ message: '上一回合沒有有效的行動順序' }, { status: 400 })
+						response: json({ message: '上一輪沒有有效的行動順序' }, { status: 400 })
 					};
 				}
 
@@ -334,7 +333,7 @@ export const POST: RequestHandler = async (event) => {
 				roundId: newRound.id,
 				round: nextRoundNumber,
 				firstPlayerId: lastPlayerId,
-				message: `第${chineseNumeral(nextRoundNumber)}回合已開始`
+				message: `第 ${nextRoundNumber} 輪已開始`
 			});
 		}
 

@@ -14,7 +14,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { GAME_STATUSES } from '../../types/game';
-import type { ArtifactClaim, PlayerAlignment } from '$lib/types/discussion';
+import type { ArtifactClaim, PlayerAlignment, RoleGuess } from '$lib/types/discussion';
 
 export const user = pgTable('users', {
 	id: serial('id').primaryKey(),
@@ -264,6 +264,7 @@ export const gameDiscussionNotes = pgTable(
 			.default({}),
 		claimedAttacked: boolean('claimed_attacked').notNull().default(false),
 		alignment: text('alignment').$type<PlayerAlignment>().notNull().default('unknown'),
+		roleGuess: text('role_guess').$type<RoleGuess>(),
 		memo: text('memo').notNull().default(''),
 		version: integer('version').notNull().default(1),
 		updatedAt: timestamp('updated_at').notNull().defaultNow()
@@ -279,6 +280,10 @@ export const gameDiscussionNotes = pgTable(
 		validAlignment: check(
 			'discussion_notes_alignment_check',
 			sql`${table.alignment} IN ('good', 'unknown', 'bad')`
+		),
+		validRoleGuess: check(
+			'discussion_notes_role_guess_check',
+			sql`${table.roleGuess} IN ('許愿', '方震', '老朝奉', '藥不然')`
 		)
 	})
 );

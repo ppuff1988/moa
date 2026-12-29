@@ -2,6 +2,7 @@
 	import { browser } from '$app/environment';
 	import { page } from '$app/state';
 	import GTM from '$lib/components/GTM.svelte';
+	import NotificationManager from '$lib/components/notification/NotificationManager.svelte';
 	import PWAPrompt from '$lib/components/PWAPrompt.svelte';
 	import { SITE_NAME, SITE_URL, SOCIAL_IMAGE, websiteSchema } from '$lib/content/site';
 	import { getMessages, provideLocale } from '$lib/i18n';
@@ -89,6 +90,8 @@
 	{@render children?.()}
 </div>
 
+<NotificationManager />
+
 {#if browser}
 	<PWAPrompt />
 {/if}
@@ -110,6 +113,7 @@
 		min-height: 100vh;
 		box-sizing: border-box;
 		overflow-x: hidden;
+		overflow-x: clip;
 		position: relative;
 	}
 
@@ -119,6 +123,7 @@
 		min-height: 100vh;
 		width: 100%;
 		overflow-x: hidden;
+		overflow-x: clip;
 	}
 
 	.background-blur {

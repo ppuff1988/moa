@@ -1,6 +1,7 @@
 import { render } from 'vitest-browser-svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { page } from '@vitest/browser/context';
 import ActionSequence from './ActionSequence.svelte';
 
 describe('ActionSequence round history details', () => {
@@ -98,9 +99,27 @@ describe('ActionSequence round history details', () => {
 									}
 								]
 							},
-							actions: [],
+							actions: [
+								{
+									id: 1,
+									ordering: 1,
+									type: 'identify_artifact',
+									data: { artifactName: '龍首', result: false }
+								}
+							],
 							isCompleted: true,
 							isAttacked: false
+						},
+						{
+							roundNumber: 2,
+							phase: 'action',
+							myOrderIndex: null,
+							totalPlayers: 0,
+							playerOrder: [],
+							votingResult: null,
+							actions: [],
+							isCompleted: false,
+							isAttacked: true
 						}
 					]
 				}),
@@ -111,43 +130,37 @@ describe('ActionSequence round history details', () => {
 
 		const screen = render(ActionSequence, { roomName: 'room / one', isOpen: true });
 
-		await expect.element(screen.getByRole('heading', { name: '回合歷史' })).toBeVisible();
-		await expect.element(screen.getByText('5 票 · 真偽未公開')).toBeVisible();
-		await expect.element(screen.getByText('4 票 · 贗品')).toBeVisible();
-		const completedRound = document.querySelector<HTMLElement>('.round-card.round-completed');
-		expect(completedRound).not.toBeNull();
-		expect(getComputedStyle(completedRound!).opacity).toBe('1');
+		await expect.element(screen.getByRole('heading', { name: '行動歷史' })).toBeVisible();
+		// 從最新一輪開始；還沒輪到自己時，不透露這一輪已被攻擊
+		const secondRound = screen.getByRole('button', { name: '第 2 輪', exact: true });
+		await expect.element(secondRound).toHaveAttribute('aria-pressed', 'true');
+		await expect.element(screen.getByText('這一輪還沒輪到你行動。')).toBeVisible();
+		await expect.element(screen.getByText('投票結束後才會公布。')).toBeVisible();
+		await expect.element(screen.getByText(/被攻擊/)).not.toBeInTheDocument();
 
-		const orderDisclosure = document.querySelector<HTMLDetailsElement>('.player-order-disclosure');
-		const chipDisclosure = document.querySelector<HTMLDetailsElement>('.chip-breakdown-disclosure');
-		expect(orderDisclosure?.open).toBe(false);
-		expect(chipDisclosure?.open).toBe(false);
-		await expect.element(screen.getByText('藥不然')).not.toBeVisible();
-
-		await screen.getByText('玩家行動順序').click();
-		await screen.getByText('四獸首票數與籌碼明細').click();
-		await expect.element(screen.getByText('藥不然')).toBeVisible();
-		await expect.element(screen.getByRole('img', { name: '老朝奉的紅色籌碼 2 枚' })).toBeVisible();
-
-		await vi.waitFor(() => {
-			expect(
-				Array.from(
-					document.querySelectorAll('.ordered-player-name'),
-					(element) => element.textContent
-				)
-			).toEqual(['許愿', '方震', '藥不然']);
-			expect(document.querySelectorAll('.history-artifact')).toHaveLength(4);
-		});
-
-		const playerRows = Array.from(document.querySelectorAll<HTMLElement>('.player-order-list li'));
-		playerRows.forEach((row) => {
-			row.style.width = '600px';
-		});
-		const dotOffsets = playerRows.map((row) => {
-			const dot = row.querySelector<HTMLElement>('.player-color-dot');
-			return (dot?.getBoundingClientRect().left ?? 0) - row.getBoundingClientRect().left;
-		});
-		expect(Math.max(...dotOffsets) - Math.min(...dotOffsets)).toBeLessThan(1);
+		await screen.getByRole('button', { name: '第 1 輪', exact: true }).click();
+		const rows = () =>
+			Array.from(document.querySelectorAll('dialog li'), (row) =>
+				row.textContent!.replace(/\s+/g, ' ').trim()
+			);
+		await vi.waitFor(() =>
+			expect(rows()).toEqual([
+				'鑑定 龍 偽',
+				'龍 第一名 真偽未公開 老朝奉 ×2 5 票',
+				'老朝奉 ×2',
+				'蛇 第二名 偽 4 票',
+				'馬 未入選 2 票',
+				'羊 未入選 1 票',
+				'1 許愿（你）',
+				'2 方震',
+				'3 藥不然'
+			])
+		);
+		for (const width of [320, 375, 390, 430]) {
+			await page.viewport(width, 844);
+			const dialog = document.querySelector('dialog')!;
+			expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth);
+		}
 
 		expect(fetchMock).toHaveBeenCalledWith('/api/room/room%20%2F%20one/action-history', {
 			credentials: 'include'

@@ -96,6 +96,6 @@ it('選取玩家後要再按確認才送出，且可以改選', async () => {
 it('被攻擊時只換說明文字，操作方式不變', async () => {
 	const { container } = render(SkillPhase, { ...attackProps(), isAttacked: true });
 
-	expect(container.querySelector('.skill-desc')?.textContent).toContain('本回合技能會失敗');
+	expect(container.querySelector('.skill-desc')?.textContent).toContain('本輪技能會失敗');
 	await expect.element(page.getByRole('button', { name: '陳大文先生' })).toBeEnabled();
 });

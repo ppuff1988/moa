@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { useI18n } from '$lib/i18n';
 	import VotingChip from '$lib/components/ui/VotingChip.svelte';
+	import ClaimBadge from '$lib/components/game/ClaimBadge.svelte';
+	import { zodiacImage } from '$lib/utils/discussion';
 
 	const t = useI18n();
 
@@ -95,38 +97,6 @@
 		isCollapsed = !isCollapsed;
 	}
 
-	// Map zodiac animal names to image numbers (1-12)
-	function getZodiacImageNumber(animal: string): number {
-		const zodiacMap: Record<string, number> = {
-			鼠: 1,
-			牛: 2,
-			虎: 3,
-			兔: 4,
-			龍: 5,
-			蛇: 6,
-			馬: 7,
-			羊: 8,
-			猴: 9,
-			雞: 10,
-			狗: 11,
-			豬: 12
-		};
-		return zodiacMap[animal] || 1;
-	}
-
-	// Get the zodiac image path
-	function getZodiacImagePath(animal: string): string {
-		const imageNumber = getZodiacImageNumber(animal);
-		return `/zodiac/zodiac_${imageNumber.toString().padStart(2, '0')}.png`;
-	}
-
-	// 獲取皇冠圖標
-	function getCrownIcon(voteRank: number | null | undefined): string {
-		if (voteRank === 1) return '👑'; // 第一名
-		if (voteRank === 2) return '🥈'; // 第二名
-		return '';
-	}
-
 	function handleBeastClick(beastId: number) {
 		if (isMyTurn && onBeastClick) {
 			onBeastClick(beastId);
@@ -165,7 +135,7 @@
 >
 	<div class="section-header">
 		<div class="spacer"></div>
-		<h3 class="section-title">{$t.common.roundTitle(currentRound)}</h3>
+		<h3 class="section-title">{$t.common.round(currentRound)}</h3>
 		<button
 			class="toggle-button"
 			onclick={toggleCollapse}
@@ -194,23 +164,25 @@
 					tabindex={votingControls ? undefined : isInteractive(beast.id) ? 0 : -1}
 				>
 					<div class="beast-card-inner">
-						{#if showVotingResults && beast.voteRank}
-							<div class="crown-badge">{getCrownIcon(beast.voteRank)}</div>
+						{#if showVotingResults && (beast.voteRank === 1 || beast.voteRank === 2)}
+							<div class="rank-badge">
+								{beast.voteRank === 1 ? $t.history.firstPlace : $t.history.secondPlace}
+							</div>
 						{/if}
 						<div class="beast-icon">
 							<img
-								src={getZodiacImagePath(beast.animal)}
+								src={zodiacImage(beast.animal)}
 								alt={$t.names.animal(beast.animal)}
 								class="zodiac-image"
 							/>
 						</div>
 						<div class="beast-name">{$t.names.animal(beast.animal)}</div>
 						{#if shouldShowGenuine(beast)}
-							<div class="beast-status" class:is-real={beast.identifiedIsGenuine}>
-								{beast.identifiedIsGenuine ? $t.common.genuine : $t.common.fake}
+							<div class="beast-status">
+								<ClaimBadge claim={beast.identifiedIsGenuine ? 'genuine' : 'fake'} />
 							</div>
 						{:else if failedIdentifications.includes(beast.id)}
-							<div class="beast-status failed">{$t.artifacts.unable}</div>
+							<div class="beast-status"><ClaimBadge claim="unable" /></div>
 						{:else}
 							<div class="beast-status unknown">{$t.artifacts.notIdentified}</div>
 						{/if}
@@ -264,7 +236,6 @@
 			<div class="identify-hint-section">
 				{#if hasIdentifySkill}
 					<div class="identify-hint-content">
-						<div class="hint-icon">🔍</div>
 						<p class="hint-text">
 							{isAttacked ? $t.blockedAction.identify : $t.artifacts.tapToIdentify}
 						</p>
@@ -275,14 +246,12 @@
 							</div>
 						{:else}
 							<div class="completed-badge">
-								<span>✓</span>
 								<span>{$t.artifacts.allUsed}</span>
 							</div>
 						{/if}
 					</div>
 				{:else}
 					<div class="no-skill-hint">
-						<div class="no-skill-icon">⊘</div>
 						<p class="no-skill-text">{$t.artifacts.roleCannotIdentify}</p>
 					</div>
 				{/if}
@@ -397,7 +366,7 @@
 	}
 
 	.beast-card.revealed {
-		border-color: rgba(100, 200, 255, 0.5);
+		border-color: #a9a294;
 	}
 
 	.beast-card.locked {
@@ -430,25 +399,6 @@
 		gap: 0.5rem;
 	}
 
-	.crown-badge {
-		position: absolute;
-		top: 0.5rem;
-		left: 0.5rem;
-		font-size: 2rem;
-		animation: crown-pulse 2s ease-in-out infinite;
-		filter: drop-shadow(0 2px 8px rgba(212, 175, 55, 0.6));
-	}
-
-	@keyframes crown-pulse {
-		0%,
-		100% {
-			transform: scale(1) rotate(-5deg);
-		}
-		50% {
-			transform: scale(1.1) rotate(5deg);
-		}
-	}
-
 	.beast-icon {
 		display: flex;
 		justify-content: center;
@@ -472,30 +422,25 @@
 	}
 
 	.beast-status {
-		padding: 0.25rem 0.75rem;
-		border-radius: 8px;
+		--claim-size: 0.875rem;
 		font-size: 0.875rem;
-		font-weight: 600;
-	}
-
-	.beast-status.is-real {
-		background: rgba(34, 197, 94, 0.3);
-		color: #22c55e;
 	}
 
 	.beast-status.unknown {
-		background: rgba(148, 163, 184, 0.3);
-		color: #94a3b8;
+		color: #a9a294;
 	}
 
-	.beast-status:not(.is-real):not(.unknown):not(.failed) {
-		background: rgba(239, 68, 68, 0.3);
-		color: #ef4444;
-	}
-
-	.beast-status.failed {
-		background: rgba(251, 191, 36, 0.3);
-		color: #f59e0b;
+	.rank-badge {
+		position: absolute;
+		top: 0.25rem;
+		left: 0.25rem;
+		z-index: 1;
+		padding: 1px 6px;
+		border-radius: 6px;
+		background: #c6a664;
+		color: #1c1b19;
+		font-size: 0.6875rem;
+		font-weight: 700;
 	}
 
 	.lock-indicator {
@@ -602,23 +547,6 @@
 		border-radius: 8px;
 	}
 
-	.hint-icon {
-		font-size: 2rem;
-		animation: hint-pulse 2s ease-in-out infinite;
-	}
-
-	@keyframes hint-pulse {
-		0%,
-		100% {
-			transform: scale(1);
-			opacity: 1;
-		}
-		50% {
-			transform: scale(1.1);
-			opacity: 0.8;
-		}
-	}
-
 	.hint-text {
 		color: hsl(var(--foreground));
 		text-align: center;
@@ -632,19 +560,19 @@
 		align-items: center;
 		gap: 0.75rem;
 		padding: 0.5rem 1.25rem;
-		background: rgba(34, 197, 94, 0.15);
-		border: 1px solid rgba(34, 197, 94, 0.3);
+		background: rgba(198, 166, 100, 0.15);
+		border: 1px solid rgba(198, 166, 100, 0.3);
 		border-radius: 8px;
 	}
 
 	.badge-label {
-		color: #22c55e;
+		color: #dec18a;
 		font-size: 0.875rem;
 		font-weight: 500;
 	}
 
 	.badge-count {
-		color: #22c55e;
+		color: #dec18a;
 		font-size: 1.125rem;
 		font-weight: 700;
 	}
@@ -673,12 +601,6 @@
 		border-radius: 8px;
 	}
 
-	.no-skill-icon {
-		font-size: 2rem;
-		color: hsl(var(--muted-foreground));
-		opacity: 0.5;
-	}
-
 	.no-skill-text {
 		color: hsl(var(--muted-foreground));
 		font-size: 0.875rem;
@@ -696,27 +618,92 @@
 	@media (max-width: 768px) {
 		.beast-heads-grid {
 			grid-template-columns: repeat(2, 1fr);
-			gap: 0.75rem;
+			gap: 0.5rem;
+			margin-top: 0.5rem;
 		}
 
-		.beast-card {
-			padding: 1rem;
+		.beast-heads-section,
+		.beast-heads-section.voting-mode {
+			padding: 0.5rem;
 		}
 
+		/* 左圖右字，四個獸首與下方操作才能同時留在畫面內 */
+		.beast-card,
 		.beast-card.voting {
-			padding-inline: 0.625rem;
+			min-width: 0;
+			padding: 0.5rem;
+		}
+
+		.beast-card-inner {
+			display: grid;
+			grid-template-columns: 3.25rem minmax(0, 1fr);
+			align-content: center;
+			align-items: center;
+			justify-items: start;
+			gap: 0.25rem 0.5rem;
+			height: 100%;
 		}
 
 		.beast-icon {
-			font-size: 2rem;
+			grid-row: 1 / span 3;
+			height: 3.75rem;
+			margin-bottom: 0;
+		}
+
+		.beast-card.voting .beast-icon {
+			grid-row: 1 / span 2;
 		}
 
 		.beast-name {
-			font-size: 0.9rem;
+			font-size: 1rem;
+			line-height: 1.25;
 		}
 
-		.crown-badge {
-			font-size: 1.5rem;
+		.vote-count {
+			padding: 0.125rem 0.5rem;
+			font-size: 0.8125rem;
+		}
+
+		.lock-indicator {
+			top: 0.25rem;
+			right: 0.25rem;
+			font-size: 1.125rem;
+		}
+
+		.card-voting-controls {
+			grid-column: 1 / -1;
+			margin-top: 0.125rem;
+			padding-top: 0.25rem;
+		}
+
+		.voting-chip-preview {
+			margin-bottom: 0.25rem;
+			zoom: 0.7;
+		}
+
+		.identify-hint-section {
+			margin-top: 0.5rem;
+			padding-top: 0.5rem;
+		}
+
+		.identify-hint-content,
+		.no-skill-hint {
+			flex-direction: row;
+			justify-content: center;
+			gap: 0.5rem;
+			padding: 0.5rem 0.625rem;
+		}
+
+		.hint-text {
+			font-size: 0.875rem;
+			text-align: left;
+		}
+
+		.remaining-badge,
+		.completed-badge {
+			flex-shrink: 0;
+			gap: 0.375rem;
+			padding: 0.25rem 0.625rem;
 		}
 
 		.chip-stepper {
