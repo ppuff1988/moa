@@ -7,6 +7,11 @@ const config = {
 	// for more information about preprocessors
 	preprocess: vitePreprocess(),
 
+	compilerOptions: {
+		// 既有元件仍使用 Svelte 4 語法，修改時才逐步改寫；其他警告照常顯示
+		warningFilter: (warning) => !warning.code.endsWith('_deprecated')
+	},
+
 	kit: {
 		// adapter-auto only supports some environments, see https://svelte.dev/docs/kit/adapter-auto for a list.
 		// If your environment is not supported, or you settled on a specific environment, switch out the adapter.

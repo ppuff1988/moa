@@ -17,12 +17,10 @@ type PlayerInRoomResult =
 type HostPermissionResult = { error: Response } | { user: User; game: Game };
 
 type PlayerInGameResult =
-	| { error: Response }
-	| { user: User; game: Game; player: GamePlayer; currentRound: GameRound };
+	{ error: Response } | { user: User; game: Game; player: GamePlayer; currentRound: GameRound };
 
 type PlayerInRoomWithStatusResult =
-	| { error: Response }
-	| { user: User; game: Game; player: GamePlayer };
+	{ error: Response } | { user: User; game: Game; player: GamePlayer };
 
 type HostInRoomWithStatusResult = { error: Response } | { user: User; game: Game };
 

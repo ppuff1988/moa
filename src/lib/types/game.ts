@@ -96,12 +96,7 @@ export interface IdentifiedPlayerResult {
 export type GamePhase = 'identification' | 'skill' | 'assign-next';
 
 export type RoundPhase =
-	| 'action'
-	| 'discussion'
-	| 'voting'
-	| 'result'
-	| 'identification'
-	| 'finished';
+	'action' | 'discussion' | 'voting' | 'result' | 'identification' | 'finished';
 
 export interface PerformedAction {
 	type: string;
