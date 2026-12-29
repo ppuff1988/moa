@@ -1113,10 +1113,10 @@ export const zhCN: Messages = {
 		backToRegister: '返回注册页面'
 	},
 	pwa: {
-		offlineReadyTitle: '离线模式已就绪',
-		offlineReadyDescription: '应用现在可以离线使用',
-		updateAvailableTitle: '新版本可用',
-		updateAvailableDescription: '点击更新以使用最新版本',
-		update: '更新'
+		updateAvailableTitle: '有新版本',
+		updateAvailableDescription: '更新只需几秒，不会影响账号与战绩。',
+		later: '稍后',
+		updating: '更新中…',
+		update: '立即更新'
 	}
 };

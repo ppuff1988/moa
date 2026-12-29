@@ -343,6 +343,12 @@ try {
 	console.warn('   應用將在沒有 Socket.IO 的情況下運行');
 }
 
+// 更新檢查檔不可被 CDN 快取，否則發版後要等快取過期才會提示更新
+app.use('/sw.js', (_req, res, next) => {
+	res.setHeader('Cache-Control', 'no-cache');
+	next();
+});
+
 // 使用 SvelteKit handler
 app.use(handler);
 

@@ -1201,10 +1201,10 @@ export const en: Messages = {
 		backToRegister: 'Back to sign-up'
 	},
 	pwa: {
-		offlineReadyTitle: 'Ready to work offline',
-		offlineReadyDescription: 'The app can now be used offline',
 		updateAvailableTitle: 'Update available',
-		updateAvailableDescription: 'Update now to use the latest version',
+		updateAvailableDescription: 'It takes a few seconds. Your account and records stay the same.',
+		later: 'Later',
+		updating: 'Updating…',
 		update: 'Update'
 	}
 };

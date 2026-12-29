@@ -1065,11 +1065,11 @@ export const zhTW = {
 		backToRegister: '返回註冊頁面'
 	},
 	pwa: {
-		offlineReadyTitle: '離線模式已就緒',
-		offlineReadyDescription: '應用程式現在可以離線使用',
-		updateAvailableTitle: '新版本可用',
-		updateAvailableDescription: '點擊更新以使用最新版本',
-		update: '更新'
+		updateAvailableTitle: '有新版本',
+		updateAvailableDescription: '更新只需幾秒，不會影響帳號與戰績。',
+		later: '稍後',
+		updating: '更新中…',
+		update: '立即更新'
 	}
 };
 
