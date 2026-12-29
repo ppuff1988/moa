@@ -64,7 +64,7 @@ transporter.verify(function (error) {
 
 		transporter
 			.sendMail({
-				from: `"${process.env.SMTP_FROM_NAME || '古董局中局'}" <${process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER}>`,
+				from: `"${process.env.SMTP_FROM_NAME || '古董鑑真局｜古董局中局'}" <${process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER}>`,
 				to: testEmail,
 				subject: '✅ SMTP 測試成功 - MOA',
 				html: `

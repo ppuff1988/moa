@@ -344,7 +344,7 @@ SMTP_SECURE=false
 SMTP_USER=your-email@gmail.com
 SMTP_PASSWORD=your-app-password
 SMTP_FROM_EMAIL=your-email@gmail.com
-SMTP_FROM_NAME=古董局中局
+SMTP_FROM_NAME=古董鑑真局｜古董局中局
 ```
 
 ### 隊列配置

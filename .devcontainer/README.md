@@ -144,7 +144,7 @@ SMTP_SECURE=false
 SMTP_USER=your-email@example.com
 SMTP_PASSWORD=your-password
 SMTP_FROM_EMAIL=noreply@example.com
-SMTP_FROM_NAME=古董局中局
+SMTP_FROM_NAME=古董鑑真局｜古董局中局
 
 # Google OAuth (如需測試 Google 登入)
 GOOGLE_CLIENT_ID=your-client-id

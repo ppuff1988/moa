@@ -19,11 +19,11 @@ test.describe('SEO metadata', () => {
 		await expect(page.locator('meta[property="og:site_name"]')).toHaveCount(1);
 		await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute(
 			'content',
-			'古董局中局'
+			'古董鑑真局'
 		);
 		await expect(page.locator('meta[name="application-name"]')).toHaveAttribute(
 			'content',
-			'古董局中局'
+			'古董鑑真局'
 		);
 		await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `${SITE_URL}/`);
 		await expect(page.locator('meta[property="og:url"]')).toHaveAttribute(
@@ -45,7 +45,7 @@ test.describe('SEO metadata', () => {
 			.find((schema) => schema['@type'] === 'WebSite');
 		expect(website).toMatchObject({
 			'@type': 'WebSite',
-			name: '古董局中局',
+			name: '古董鑑真局',
 			alternateName: ['MOA 古董局中局', '古董局中局非官方APP', 'MOA'],
 			url: `${SITE_URL}/`
 		});
