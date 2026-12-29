@@ -15,7 +15,7 @@ e2e/
 ├── auth.test.ts        # 身份驗證測試（註冊、登入、登出）
 ├── navigation.test.ts  # 導航測試（路由、頁面跳轉、權限控制）
 ├── room.test.ts        # 房間測試（創建、加入、玩家互動）
-├── game-flow.test.ts   # 8 人角色技能 UI 長流程
+├── full-game-ui.test.ts # 8 人全程操作畫面：所有技能、線上投票、斷線返回與結算
 ├── game-completion.test.ts # 8 人三輪、鑑人與最終結果驗收
 └── README.md           # 本檔案
 ```
@@ -38,7 +38,7 @@ e2e/
 - `auth.test.ts` - 只測試認證相關功能
 - `navigation.test.ts` - 只測試導航和路由
 - `room.test.ts` - 只測試房間功能
-- `game-flow.test.ts` - 只測試遊戲流程
+- `full-game-ui.test.ts` - 只測試完整遊戲流程
 
 ### 3. **可維護性**
 
@@ -60,11 +60,21 @@ npm run test:e2e
 npm run test:e2e:smoke
 ```
 
-PR CI 只執行 10 個 smoke tests，單一案例上限 30 秒、整套上限 120 秒。測試帳號使用每次執行唯一的名稱，避免與 API tests 或其他 smoke run 衝突；trace、screenshot 與 video 只在失敗時保留。
+PR CI 只執行 smoke tests，單一案例上限 30 秒、整套上限 120 秒。測試帳號使用每次執行唯一的名稱，避免與 API tests 或其他 smoke run 衝突；trace、screenshot 與 video 只在失敗時保留。
 
-完整 8 人 `game-flow.test.ts` 的單次時間預算為 20 分鐘，僅供本機或排程長流程測試使用，不會在每次 PR 執行。
+完整 8 人遊戲不會在每次 PR 執行，請依下方說明在本機執行。
+
+### 執行 8 人全程操作畫面的完整遊戲
+
+```bash
+npm run test:e2e:full-game
+```
+
+8 個手機畫面同時開著，從登入到結算都用點的，約 3 分鐘。行動順序固定，因此會核對每個技能的實際影響、每輪籌碼與票數、斷線返回後的同步，以及所有人看到的結果是否一致。任何一步沒有生效就會失敗。發版前或修改遊戲流程、技能、投票時執行。
 
 ### 執行 8 人完整結束流程
+
+這個測試大部分直接呼叫 API，約 20 秒，用來快速檢查三輪流程與私人筆記。
 
 ```bash
 npm run test:e2e:game-completion

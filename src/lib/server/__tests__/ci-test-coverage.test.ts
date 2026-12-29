@@ -53,17 +53,17 @@ describe('CI test coverage', () => {
 		expect(workflow).toContain('run: npx vitest --config vitest.config.ts --project client --run');
 	});
 
-	it('PR CI 只執行短 smoke E2E，不執行 8 人完整 game-flow', () => {
+	it('PR CI 只執行短 smoke E2E，不執行 8 人完整遊戲', () => {
 		const smokeScript = packageJson.scripts['test:e2e:smoke'];
 		expect(smokeScript).toBeTypeOf('string');
 		if (!smokeScript) return;
 
 		expect(smokeScript).toContain('PLAYWRIGHT_SMOKE=true');
 		expect(smokeScript).toContain('playwright test smoke/');
-		expect(smokeScript).not.toContain('game-flow');
+		expect(smokeScript).not.toContain('full-game');
 		expect(workflow).toContain('run: npm run test:e2e:smoke');
 		expect(workflow).toContain('playwright install --with-deps chromium');
-		expect(workflow).not.toContain('playwright test game-flow');
+		expect(workflow).not.toContain('test:e2e:full-game');
 	});
 
 	it('production 測試伺服器使用與 Playwright 相同的 HTTP origin', () => {

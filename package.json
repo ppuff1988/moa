@@ -29,6 +29,7 @@
 		"test": "npm run test:api && npm run test:e2e",
 		"test:e2e": "playwright test",
 		"test:e2e:game-completion": "playwright test game-completion.test.ts",
+		"test:e2e:full-game": "playwright test full-game-ui.test.ts",
 		"test:e2e:smoke": "cross-env PLAYWRIGHT_SMOKE=true playwright test smoke/",
 		"db:start": "docker compose up",
 		"db:migrate": "node scripts/run-migrations.js",
