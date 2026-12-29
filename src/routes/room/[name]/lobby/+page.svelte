@@ -4,6 +4,7 @@
 	import { onMount, onDestroy } from 'svelte';
 	import { useRoomLobby } from '$lib/composables/useRoomLobby';
 	import { useI18n } from '$lib/i18n';
+	import ConfirmModal from '$lib/components/ui/ConfirmModal.svelte';
 	import LoadingSpinner from '$lib/components/ui/LoadingSpinner.svelte';
 	import RoomHeader from '$lib/components/room/RoomHeader.svelte';
 	import SeatingSetup from '$lib/components/room/SeatingSetup.svelte';
@@ -22,6 +23,23 @@
 			return;
 		}
 		action();
+	}
+
+	/** 等待房主確認移出的玩家 */
+	let kickTarget: { userId: number; nickname: string } | null = null;
+	let isKicking = false;
+
+	function requestKick(userId: number) {
+		const player = $players.find((candidate) => candidate.userId === userId);
+		if (player) kickTarget = { userId, nickname: player.nickname };
+	}
+
+	async function confirmKick() {
+		if (!kickTarget || isKicking) return;
+		isKicking = true;
+		await roomLobby.kickPlayer(kickTarget.userId);
+		isKicking = false;
+		kickTarget = null;
 	}
 
 	// 從 URL 獲取房間名稱
@@ -114,7 +132,7 @@
 			gameStatus={$gameStatus}
 			autoAssignRolesAndColors={$autoAssignRolesAndColors}
 			{roomName}
-			onKickPlayer={roomLobby.kickPlayer}
+			onKickPlayer={requestKick}
 			onToggleReady={roomLobby.setReady}
 		/>
 
@@ -131,6 +149,16 @@
 	</div>
 
 	<NotificationManager />
+	<ConfirmModal
+		isOpen={kickTarget !== null}
+		title={$t.playerCard.kick}
+		message={kickTarget ? $t.lobby.kickConfirm(kickTarget.nickname) : ''}
+		confirmText={$t.lobby.kickConfirmButton}
+		cancelText={$t.common.cancel}
+		isProcessing={isKicking}
+		onConfirm={confirmKick}
+		onCancel={() => (kickTarget = null)}
+	/>
 {/if}
 
 <style>

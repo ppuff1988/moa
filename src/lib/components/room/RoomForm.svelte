@@ -8,8 +8,10 @@
 
 	export let mode: 'create' | 'join' = 'create';
 	export let onCancel: () => void;
+	/** 從分享的房間連結進來時，預先填好的房號 */
+	export let initialRoomName = '';
 
-	let roomName = '';
+	let roomName = initialRoomName;
 	let roomPassword = '';
 	let autoAssignRolesAndColors = false;
 	let onlineVotingEnabled = false;

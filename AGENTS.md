@@ -6,7 +6,7 @@
 
 ## 專案與閱讀入口
 
-MOA 是「古董局中局」非官方桌遊輔助網站，支援實體與線上遊玩。對外名稱使用「古董局中局」。
+MOA 是「古董局中局」非官方桌遊輔助網站，支援實體與線上遊玩。對外名稱使用「古董局中局」；搜尋結果的網站名稱用「古董鑑真局」，寄件人名稱用「古董鑑真局｜古董局中局」。
 
 - 環境與安裝：[README.md](README.md)。實際 Node.js／npm 版本要求以 [package.json](package.json) 的 `engines`、`packageManager` 為準。
 - 遊戲規則：[docs/RULE.md](docs/RULE.md)。修改玩法前先核對規則及對應測試。

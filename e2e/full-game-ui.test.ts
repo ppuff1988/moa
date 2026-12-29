@@ -306,8 +306,9 @@ async function playFullGame(browser: Browser, testInfo: TestInfo, scenario: Scen
 				await expect(page.locator('.skill-phase .player-btn-inline.identified')).toHaveCount(
 					truthByRound.length
 				);
+				await playerButton(page, '.skill-phase', target.nickname).click();
 				const response = await submit(page, '/identify-player', () =>
-					playerButton(page, '.skill-phase', target.nickname).click()
+					page.getByRole('button', { name: '確認鑑定' }).click()
 				);
 				if (attacked) {
 					expect(response.status(), '被攻擊的方震應無法鑑定玩家').toBe(403);
@@ -324,8 +325,9 @@ async function playFullGame(browser: Browser, testInfo: TestInfo, scenario: Scen
 				expect(response.status(), await response.text()).toBe(200);
 				state.swapped = true;
 			} else if (role === '藥不然') {
+				await playerButton(page, '.skill-phase', byRole(victim).nickname).click();
 				const response = await submit(page, '/attack-player', () =>
-					playerButton(page, '.skill-phase', byRole(victim).nickname).click()
+					page.getByRole('button', { name: '確認偷襲' }).click()
 				);
 				expect(response.status(), await response.text()).toBe(200);
 				await expectToast(page, `成功攻擊 ${byRole(victim).nickname}`);
@@ -359,12 +361,16 @@ async function playFullGame(browser: Browser, testInfo: TestInfo, scenario: Scen
 			const { page, role } = player;
 			await expectTurn(player);
 
-			const blockedNotice = page.getByText('你被藥不然攻擊了！');
+			// 被攻擊時只換說明文字，不跳出視窗，避免現場被旁人看出來
+			const blockedNotice = page.getByText(/本回合(鑑定|技能)會失敗/).first();
 			if (attackedIn(role, state.round)) {
 				await expect(blockedNotice).toBeVisible();
-				await page.getByRole('button', { name: '我知道了' }).click();
+				await page.screenshot({
+					path: testInfo.outputPath(`round-${state.round}-attacked-${role}.png`)
+				});
+			} else {
+				await expect(blockedNotice).toBeHidden();
 			}
-			await expect(blockedNotice).toBeHidden();
 
 			const targets: Record<Role, string[]> = {
 				老朝奉: [animals[0]],

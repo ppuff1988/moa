@@ -136,6 +136,8 @@
 	}
 
 	.player-name {
+		min-width: 0;
+		overflow-wrap: anywhere;
 		font-weight: 600;
 		font-size: 1rem;
 		color: hsl(var(--foreground));

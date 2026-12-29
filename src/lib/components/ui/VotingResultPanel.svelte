@@ -45,6 +45,10 @@
 		return `/zodiac/zodiac_${imageNumber.toString().padStart(2, '0')}.png`;
 	};
 
+	// 依名次排列，手機第一眼就看到前兩名；其餘依票數
+	$: rankedArtifacts = [...(votingResult?.artifacts ?? [])].sort(
+		(a, b) => (a.rank ?? 99) - (b.rank ?? 99) || b.votes - a.votes
+	);
 	$: topTwo = votingResult ? [votingResult.firstPlace, votingResult.secondPlace] : [];
 
 	const startNextRound = async () => {
@@ -75,10 +79,25 @@
 	};
 </script>
 
+{#if !isOpen}
+	<div class="reopen-bar">
+		<button type="button" class="toggle-result-btn" on:click={() => (isOpen = true)}>
+			{$t.voteResult.expand}
+		</button>
+	</div>
+{/if}
+
 <Portal {isOpen}>
 	<div class="modal-backdrop">
 		<div class="modal-dialog">
 			<div class="voting-result-panel">
+				<button
+					type="button"
+					class="toggle-result-btn collapse-btn"
+					on:click={() => (isOpen = false)}
+				>
+					{$t.voteResult.collapse}
+				</button>
 				<div class="result-header">
 					<h4 class="result-title">{$t.voteResult.title}</h4>
 					<p class="result-description">{$t.voteResult.description}</p>
@@ -87,7 +106,7 @@
 					{#if votingResult && topTwo.length === 2}
 						{#if votingResult.artifacts?.length}
 							<div class="detailed-results" aria-label={$t.voteResult.resultsLabel}>
-								{#each votingResult.artifacts as beast (beast.id)}
+								{#each rankedArtifacts as beast (beast.id)}
 									<article
 										class="detailed-result-card"
 										class:top-one={beast.rank === 1}
@@ -289,6 +308,40 @@
 		box-shadow:
 			0 20px 60px rgba(212, 175, 55, 0.4),
 			0 0 40px rgba(212, 175, 55, 0.2);
+	}
+
+	.toggle-result-btn {
+		min-height: 44px;
+		padding: 0.5rem 1.25rem;
+		border: 1px solid rgba(212, 175, 55, 0.7);
+		border-radius: 0.75rem;
+		background: #2d1810;
+		color: #f4e5b1;
+		font-size: 0.9375rem;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.toggle-result-btn:focus-visible {
+		outline: 2px solid #f4e5b1;
+		outline-offset: 2px;
+	}
+
+	/* 結果較長時，捲動中仍可收起 */
+	.collapse-btn {
+		position: sticky;
+		top: 0.5rem;
+		z-index: 2;
+		align-self: flex-end;
+	}
+
+	.reopen-bar {
+		position: sticky;
+		bottom: calc(1rem + env(safe-area-inset-bottom));
+		z-index: 10;
+		display: flex;
+		justify-content: center;
+		margin-top: 1rem;
 	}
 
 	.result-header {

@@ -11,6 +11,7 @@ import {
 } from '$lib/server/rate-limit';
 import { verifyPassword } from '$lib/server/password';
 import { findUserByEmail, normalizeEmail } from '$lib/server/user-email';
+import { getReturnPath } from '$lib/utils/returnPath';
 import type { Actions, ServerLoadEvent } from '@sveltejs/kit';
 import { fail, redirect } from '@sveltejs/kit';
 
@@ -19,13 +20,15 @@ import { fail, redirect } from '@sveltejs/kit';
  * 場景：已登入用戶直接訪問 /auth/login（例如手動輸入網址或書籤）
  * 流程：GET /auth/login → hooks 設定 locals.user → load 檢測 → redirect 302 / → 瀏覽器跳轉
  */
-export const load = async ({ locals }: ServerLoadEvent) => {
-	// 如果用戶已經登入，重定向到首頁
+export const load = async ({ locals, url }: ServerLoadEvent) => {
+	const returnPath = getReturnPath(url.searchParams.get('redirectTo'));
+
+	// 如果用戶已經登入，回到原本的房間或首頁
 	if (locals.user) {
-		throw redirect(302, '/');
+		throw redirect(302, returnPath);
 	}
 
-	return {};
+	return { returnPath };
 };
 
 /**
@@ -106,6 +109,6 @@ export const actions: Actions = {
 		}
 
 		// Cookie 設定與 redirect 在同一個 response → 無 race condition
-		throw redirect(303, '/');
+		throw redirect(303, getReturnPath(url.searchParams.get('redirectTo')));
 	}
 };

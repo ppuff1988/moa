@@ -17,6 +17,8 @@ test('更新公告在首頁顯示到玩家關閉或看過完整內容為止', as
 	await page.reload();
 	await expect(page.getByRole('button', { name: /創建房間/ })).toBeVisible();
 	await expect(notice).toBeHidden();
+	// 關閉提示後，公告區仍固定顯示
+	await expect(page.getByRole('region', { name: '公告區' })).toBeVisible();
 
 	await page.context().clearCookies({ name: 'moa_seen_update' });
 	await page.reload();

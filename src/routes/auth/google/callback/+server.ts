@@ -1,6 +1,7 @@
 import type { User } from '$lib/server/db/schema';
 import { signInWithGoogle, type GoogleUser } from '$lib/server/google-account';
 import { google, lucia } from '$lib/server/lucia';
+import { getReturnPath } from '$lib/utils/returnPath';
 import { json, redirect } from '@sveltejs/kit';
 import { OAuth2RequestError } from 'arctic';
 import type { RequestHandler } from './$types';
@@ -10,6 +11,13 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 	const state = url.searchParams.get('state');
 	const storedState = cookies.get('google_oauth_state');
 	const storedCodeVerifier = cookies.get('google_oauth_code_verifier');
+	const returnPath = getReturnPath(cookies.get('login_return_path'));
+	cookies.delete('login_return_path', {
+		path: '/',
+		secure: true,
+		httpOnly: true,
+		sameSite: 'none'
+	});
 
 	// 驗證 state 和 code
 	if (!code || !state || !storedState || state !== storedState || !storedCodeVerifier) {
@@ -93,9 +101,9 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 			});
 		}
 
-		// 瀏覽器正常登入流程：Lucia session 已建立，直接重定向到首頁
+		// 瀏覽器正常登入流程：Lucia session 已建立，回到原本的房間或首頁
 		if (loggedInUser) {
-			throw redirect(302, '/');
+			throw redirect(302, returnPath);
 		}
 
 		// 如果沒有用戶信息，重定向到錯誤頁面

@@ -328,7 +328,10 @@ export const zhCN: Messages = {
 		startGameFailed: '开始游戏失败',
 		updateReadyFailed: '更新准备状态失败',
 		kickSucceeded: '已踢出玩家',
-		kickFailed: '踢出玩家失败'
+		kickFailed: '踢出玩家失败',
+		kickConfirm: (nickname) =>
+			`确定要将“${nickname}”移出房间吗？对方要重新输入房号与密码才能回来。`,
+		kickConfirmButton: '移出房间'
 	},
 	seating: {
 		heading: '座位安排',
@@ -397,10 +400,8 @@ export const zhCN: Messages = {
 		description: (count: number) => `选择尚未行动的玩家 · 还有 ${count} 位玩家待指派`
 	},
 	blockedAction: {
-		title: '无法行动',
-		attacked: '你被药不然攻击了！',
-		description: '本回合你无法进行任何操作',
-		acknowledge: '我知道了'
+		identify: '本回合鉴定会失败，请照常点选兽首，再指派下一位',
+		skill: '本回合技能会失败，请照常操作，再指派下一位'
 	},
 	skill: {
 		completed: '已完成',
@@ -419,7 +420,10 @@ export const zhCN: Messages = {
 		confirmBlock: (artifact: string) => `确认封锁${artifact}`,
 		selectArtifactFirst: '请先选择兽首',
 		attack: '偷袭玩家',
-		attackDescription: '使目标玩家下回合无法行动',
+		attackDescription: '目标有一轮无法鉴定或使用技能：尚未行动者本轮生效，已行动者下一轮生效',
+		confirmIdentifyPlayer: '确认鉴定',
+		confirmAttack: '确认偷袭',
+		selectPlayerFirst: '请先选择玩家',
 		chooseAttackTarget: '选择偷袭目标',
 		swap: '交换真伪',
 		swapDescription: '交换两个兽首的真伪属性',
@@ -586,6 +590,8 @@ export const zhCN: Messages = {
 		votesLocked: '投票已锁定，无法修改'
 	},
 	voteResult: {
+		collapse: '收起结果',
+		expand: '查看投票结果',
 		title: '投票结果公布',
 		description: '本回合投票已完成',
 		resultsLabel: '四个兽首投票结果',
@@ -1099,6 +1105,8 @@ export const zhCN: Messages = {
 		closingLine: '为每一场相聚，留一席好局。'
 	},
 	updates: {
+		sectionTitle: '公告区',
+		viewAllAnnouncements: '查看全部公告',
 		pageTitle: '更新公告｜古董局中局',
 		pageDescription: '古董局中局非官方APP各版本新增的功能与修复的问题。',
 		title: '更新公告',

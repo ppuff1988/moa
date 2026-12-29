@@ -1,9 +1,10 @@
 import { redirect } from '@sveltejs/kit';
+import { getReturnPath } from '$lib/utils/returnPath';
 import { google } from '$lib/server/lucia';
 import { generateState, generateCodeVerifier } from 'arctic';
 import type { RequestHandler } from './$types';
 
-export const GET: RequestHandler = async ({ cookies }) => {
+export const GET: RequestHandler = async ({ cookies, url: requestUrl }) => {
 	const state = generateState();
 	const codeVerifier = generateCodeVerifier();
 
@@ -30,6 +31,15 @@ export const GET: RequestHandler = async ({ cookies }) => {
 		httpOnly: true,
 		maxAge: 60 * 10, // 10 分鐘
 		sameSite: 'none' // Safari 跨站請求需要 'none'
+	});
+
+	// 登入後要回到的房間；每次都覆寫，避免沿用上一次未完成的登入
+	cookies.set('login_return_path', getReturnPath(requestUrl.searchParams.get('redirectTo')), {
+		path: '/',
+		secure: true,
+		httpOnly: true,
+		maxAge: 60 * 10,
+		sameSite: 'none'
 	});
 
 	console.log('   ✓ OAuth cookies 已設定 (有效期: 10分鐘, Safari 兼容模式)');

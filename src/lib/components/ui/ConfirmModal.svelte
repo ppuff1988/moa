@@ -41,6 +41,7 @@
 		margin-bottom: 1.5rem;
 		font-size: 1rem;
 		line-height: 1.5;
+		overflow-wrap: anywhere;
 		color: #333;
 	}
 

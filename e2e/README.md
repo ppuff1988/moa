@@ -6,7 +6,7 @@
 
 ```
 e2e/
-├── smoke/              # PR CI 的短流程 smoke suite（10 tests）
+├── smoke/              # PR CI 的短流程 smoke suite（19 tests）
 │   ├── health.test.ts  # liveness 與 database readiness
 │   ├── auth.test.ts    # 登入、session refresh 與登出撤銷
 │   ├── room.test.ts    # 建房、加入、離開與 Socket 名單同步

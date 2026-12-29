@@ -474,7 +474,7 @@ export async function sendEmail(config: EmailConfig): Promise<boolean> {
 		const transport = getTransporter();
 
 		const info = await transport.sendMail({
-			from: `"${env.SMTP_FROM_NAME || '古董局中局'}" <${env.SMTP_FROM_EMAIL || env.SMTP_USER}>`,
+			from: `"${env.SMTP_FROM_NAME || '古董鑑真局｜古董局中局'}" <${env.SMTP_FROM_EMAIL || env.SMTP_USER}>`,
 			to: config.to,
 			subject: config.subject,
 			text: config.text || '',
