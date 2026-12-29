@@ -15,6 +15,24 @@ export interface UpdateEntry {
  */
 export const updates: readonly [UpdateEntry, ...UpdateEntry[]] = [
 	{
+		version: '1.7.1',
+		date: '2026-12-29',
+		items: {
+			'zh-TW': [
+				'加強帳號與房間的保護：密碼連續輸入錯誤太多次時，需要稍後再試',
+				'Email 尚未驗證的帳號改用 Google 登入後，原本的密碼會失效；想繼續使用密碼，請用「忘記密碼」重新設定'
+			],
+			'zh-CN': [
+				'加强账号与房间的保护：密码连续输入错误太多次时，需要稍后再试',
+				'邮箱尚未验证的账号改用 Google 登录后，原来的密码会失效；想继续使用密码，请用“忘记密码”重新设置'
+			],
+			en: [
+				'Stronger protection for accounts and rooms: after too many wrong passwords, you will need to wait before trying again',
+				'If your email is not verified and you sign in with Google, your old password stops working. To keep using a password, set a new one with "Forgot password"'
+			]
+		}
+	},
+	{
 		version: '1.6.1',
 		date: '2026-12-28',
 		items: {

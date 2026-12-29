@@ -183,7 +183,7 @@ if [ -f ".env" ]; then
     check_env "SMTP_HOST" "SMTP_HOST（選用）"
 else
     echo -e "${RED}✗${NC} .env 檔案: 不存在"
-    echo -e "  ${YELLOW}提示: 複製 .env.devcontainer.example 為 .env${NC}"
+    echo -e "  ${YELLOW}提示: 複製 .env.example 為 .env${NC}"
 fi
 echo ""
 
@@ -238,7 +238,7 @@ if [ ! -d "node_modules" ]; then
 fi
 
 if [ ! -f ".env" ]; then
-    echo -e "  ${YELLOW}2.${NC} 複製 ${GREEN}cp .env.devcontainer.example .env${NC}"
+    echo -e "  ${YELLOW}2.${NC} 複製 ${GREEN}cp .env.example .env${NC}"
 fi
 
 echo -e "  ${YELLOW}3.${NC} 啟動開發伺服器: ${GREEN}npm run dev${NC}"

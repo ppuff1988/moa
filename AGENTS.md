@@ -54,6 +54,7 @@ MOA 是「古董局中局」非官方桌遊輔助網站，支援實體與線上�
 - 遊戲狀態轉換與相依寫入放在既有 transaction 中，沿用相關流程的鎖順序；處理重複請求、同時開局、離房與提交競態。
 - 私人筆記保留版本衝突檢查，不能靜默覆蓋另一分頁的修改；舊儲存回應不能覆蓋較新的本地輸入。
 - 公共 API 與 Socket payload 使用欄位白名單，避免回傳完整資料列；只依既有規則公開角色及結果，不洩漏他人的鑑定、私人筆記或尚未公開的獸首真值。
+- 新增會驗證密碼或寄信的端點時，使用 `src/lib/server/rate-limit.ts` 限制次數；log 不可包含 Email、Session ID 或密碼。
 - 私人 API 使用 `Cache-Control: private, no-store`。新增端點時檢查 `vite.config.ts` 的 PWA runtime caching，私人端點須在通用 API 快取規則之前排除。
 - `.env*`、資料庫連線字串、JWT、OAuth 及郵件憑證不可寫入文件、測試截圖或 log。正式服務不得開放測試資料建立端點。
 

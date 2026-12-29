@@ -47,6 +47,13 @@ GitHub 的 `production` environment 只需要：
 | `DEPLOY_USER`                                    | Variable | `moa-deploy`                       |
 | `DEPLOY_URL`                                     | Variable | 網站網址，部署後從外部確認         |
 
+### 請求次數限制
+
+登入、註冊、寄送驗證信與重設密碼信，以及輸入房間密碼都有次數限制，超過時回傳 429。上限定義在 `src/lib/server/rate-limit.ts`，只在 `NODE_ENV=production` 生效。
+
+- 來源 IP 取自 Cloudflare 的 `cf-connecting-ip`，因此對外流量必須經過 Cloudflare，不可直接公開 app 的 port。
+- 次數存在 app 的記憶體，重新啟動後歸零；若改為執行多個 app，需要改用共用儲存。
+
 ## 主機設定（一次）
 
 需要 Docker Engine 與 Compose 外掛。
