@@ -124,9 +124,17 @@ async function waitInLobby({ room, api, seats, present, seatOf }) {
 	}
 }
 
-/** 真人先選，自動玩家再選剩下的角色與顏色 */
+/** 真人先選，自動玩家再選剩下的角色與顏色；真人改選後撞到的自動玩家會讓開 */
 async function chooseRole({ api, seats, present, seatOf, isBot }) {
 	if (seats.some((seat) => !isBot(seat) && !seat.is_ready)) return;
+	const human = seats.find((seat) => !isBot(seat));
+	const clashing = present.find(
+		(item) => seatOf(item).is_ready && seatOf(item).role_id === human?.role_id
+	);
+	if (clashing) {
+		await call(clashing, 'POST', `${api}/unlock-role`);
+		return;
+	}
 	const bot = present.find((item) => !seatOf(item).is_ready);
 	if (!bot) return;
 	const taken = seats.filter((seat) => seat.is_ready);
