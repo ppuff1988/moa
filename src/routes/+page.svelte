@@ -6,7 +6,6 @@
 	import HomeLanding from '$lib/components/home/HomeLanding.svelte';
 	import UpdateNotice from '$lib/components/home/UpdateNotice.svelte';
 	import RoomForm from '$lib/components/room/RoomForm.svelte';
-	import ActionButton from '$lib/components/ui/ActionButton.svelte';
 	import ConfirmModal from '$lib/components/ui/ConfirmModal.svelte';
 	import LanguageSwitcher from '$lib/components/ui/LanguageSwitcher.svelte';
 	import MainTitle from '$lib/components/ui/MainTitle.svelte';
@@ -173,31 +172,20 @@
 
 		<div class="buttons-section">
 			{#if isInRoom}
-				<ActionButton
-					variant="primary"
-					title={$t.home.backToRoom}
-					subtitle={$t.home.backToRoomHint}
-					onClick={backToRoom}
-				/>
-				<ActionButton
-					variant="destructive"
-					title={$t.leaveRoom.leave}
-					subtitle={$t.home.leaveRoomHint}
-					onClick={handleLeaveRoom}
-				/>
+				<button type="button" class="btn-gold" on:click={backToRoom}>{$t.home.backToRoom}</button>
+				<button type="button" class="btn-danger" on:click={handleLeaveRoom}
+					>{$t.leaveRoom.leave}</button
+				>
 			{:else}
-				<ActionButton
-					variant="create"
-					title={$t.home.createRoom}
-					subtitle={$t.home.createRoomHint}
-					onClick={createRoom}
-				/>
-				<ActionButton
-					variant="join"
-					title={$t.home.joinRoom}
-					subtitle={$t.home.joinRoomHint}
-					onClick={joinRoom}
-				/>
+				<button type="button" class="btn-gold" on:click={createRoom}>
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>{$t.home
+						.createRoom}
+				</button>
+				<button type="button" class="btn-quiet" on:click={joinRoom}>
+					<svg viewBox="0 0 24 24" aria-hidden="true"
+						><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3" /></svg
+					>{$t.home.joinRoom}
+				</button>
 			{/if}
 		</div>
 
@@ -261,10 +249,27 @@
 	}
 
 	.buttons-section {
-		display: flex;
-		gap: 3rem;
-		margin-bottom: 2.5rem;
-		align-items: flex-start;
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.75rem;
+		width: 100%;
+		max-width: 42rem;
+		margin-bottom: 2rem;
+	}
+	.buttons-section button {
+		gap: 0.375rem;
+		min-height: 52px;
+		padding-inline: 0.25rem;
+	}
+	.buttons-section svg {
+		flex: none;
+		width: 1.25rem;
+		height: 1.25rem;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
 	}
 
 	.footer-text {
@@ -300,11 +305,6 @@
 		}
 		.main-content {
 			padding: 4.5rem 1rem 2rem;
-		}
-		.buttons-section {
-			flex-direction: column;
-			gap: 1.5rem;
-			align-items: center;
 		}
 	}
 </style>

@@ -913,12 +913,8 @@ export const zhTW = {
 			'MOA 是《古董局中局》的免費非官方網頁桌遊輔助工具，支援 6–8 人使用手機、平板或電腦加入房間，協助鑑定、投票與遊戲流程。免下載，建議搭配實體桌遊使用。',
 		subtitle: '運用智慧與判斷，識破局中真偽',
 		backToRoom: '回到房間',
-		backToRoomHint: '繼續進行中的遊戲',
-		leaveRoomHint: '退出目前的房間',
 		createRoom: '創建房間',
-		createRoomHint: '擔任房主，邀朋友一起玩',
 		joinRoom: '加入房間',
-		joinRoomHint: '輸入朋友給的房號與密碼',
 		leaderboardLink: '玩家排行榜 · 八席名家',
 		footer: '傳承千年智慧，品鑑古董真偽',
 		reviewLastGame: '回看上一局'

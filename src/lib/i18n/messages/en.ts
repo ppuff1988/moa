@@ -1039,12 +1039,8 @@ export const en: Messages = {
 			'MOA is a free, unofficial web companion for the board game The Deception of Antiques. 6–8 players join a room on phone, tablet or computer for appraisals, voting and game flow. No download needed; best with the physical game.',
 		subtitle: 'Trust your judgment. Spot the fakes.',
 		backToRoom: 'Back to room',
-		backToRoomHint: 'Continue your game',
-		leaveRoomHint: 'Leave the current room',
 		createRoom: 'Create room',
-		createRoomHint: 'Host a game for your friends',
 		joinRoom: 'Join room',
-		joinRoomHint: 'Enter the room number and password',
 		leaderboardLink: 'Leaderboard · Role masters',
 		footer: 'Ancient wisdom, passed down. Genuine or fake?',
 		reviewLastGame: 'Review your last game'

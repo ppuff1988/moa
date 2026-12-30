@@ -1,6 +1,6 @@
 <script lang="ts">
 	export let onClick: () => void;
-	export let variant: 'create' | 'join' | 'primary' | 'destructive' = 'create';
+	export let variant: 'primary' | 'destructive' = 'primary';
 	export let title: string;
 	export let subtitle: string;
 	export let disabled: boolean = false;
@@ -85,52 +85,6 @@
 
 	.action-btn:disabled::before {
 		display: none;
-	}
-
-	:global(.create-btn) {
-		background: var(--gold-button);
-		color: hsl(var(--card-foreground));
-		border: 2px solid rgba(198, 166, 100, 0.5);
-	}
-
-	:global(.create-btn:hover:not(:disabled)) {
-		transform: translateY(-3px);
-		box-shadow:
-			0 12px 35px -5px rgba(0, 0, 0, 0.4),
-			0 0 20px rgba(212, 175, 55, 0.3);
-		border-color: rgba(212, 175, 55, 0.8);
-	}
-
-	:global(.create-btn:active:not(:disabled)) {
-		transform: translateY(-1px);
-	}
-
-	:global(.create-btn.compact:hover:not(:disabled)) {
-		transform: translateY(-2px);
-		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-	}
-
-	:global(.join-btn) {
-		background: linear-gradient(135deg, hsl(var(--primary)), #b91c1c);
-		color: hsl(var(--primary-foreground));
-		border: 2px solid rgba(220, 38, 38, 0.5);
-	}
-
-	:global(.join-btn:hover:not(:disabled)) {
-		transform: translateY(-3px);
-		box-shadow:
-			0 12px 35px -5px rgba(165, 36, 34, 0.4),
-			0 0 20px rgba(220, 38, 38, 0.3);
-		border-color: rgba(220, 38, 38, 0.8);
-	}
-
-	:global(.join-btn:active:not(:disabled)) {
-		transform: translateY(-1px);
-	}
-
-	:global(.join-btn.compact:hover:not(:disabled)) {
-		transform: translateY(-2px);
-		box-shadow: 0 4px 12px rgba(165, 36, 34, 0.3);
 	}
 
 	:global(.primary-btn) {

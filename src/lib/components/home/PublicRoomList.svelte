@@ -237,6 +237,7 @@
 	}
 	li .btn-quiet {
 		padding-inline: 1rem;
+		color: #dec18a;
 	}
 	.message {
 		display: grid;
