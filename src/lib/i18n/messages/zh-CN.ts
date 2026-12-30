@@ -809,7 +809,7 @@ export const zhCN: Messages = {
 		skipToContent: '跳至排行榜内容',
 		navLabel: '排行榜导航',
 		brandLabel: '古董局中局首页',
-		logoAlt: '古董局中局金色龙首 Logo',
+		logoAlt: '古董局中局羊首圆印 Logo',
 		brandTagline: '玩家荣誉 · 名家榜',
 		footer: '古董局中局 · 非官方桌游辅助工具',
 		terms: '用户条款',
@@ -971,7 +971,7 @@ export const zhCN: Messages = {
 		skipToContent: '跳至主要内容',
 		navLabel: '主要导航',
 		brandLabel: '古董局中局首页',
-		logoAlt: '古董局中局金色龙首 Logo',
+		logoAlt: '古董局中局羊首圆印 Logo',
 		tagline: '非官方桌游辅助工具',
 		menu: '菜单',
 		nav: {

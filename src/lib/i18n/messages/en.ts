@@ -893,7 +893,7 @@ export const en: Messages = {
 		skipToContent: 'Skip to the leaderboard',
 		navLabel: 'Leaderboard navigation',
 		brandLabel: 'MOA home',
-		logoAlt: 'MOA golden dragon head logo',
+		logoAlt: 'MOA round ram head seal logo',
 		brandTagline: 'Player honors',
 		footer: 'MOA · Unofficial The Deception of Antiques companion',
 		terms: 'Terms of Use',
@@ -1049,7 +1049,7 @@ export const en: Messages = {
 		skipToContent: 'Skip to main content',
 		navLabel: 'Main navigation',
 		brandLabel: 'MOA home',
-		logoAlt: 'MOA golden dragon head logo',
+		logoAlt: 'MOA round ram head seal logo',
 		tagline: 'Unofficial companion',
 		menu: 'Menu',
 		nav: {

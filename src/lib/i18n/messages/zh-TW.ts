@@ -761,7 +761,7 @@ export const zhTW = {
 		skipToContent: '跳至排行榜內容',
 		navLabel: '排行榜導覽',
 		brandLabel: '古董局中局首頁',
-		logoAlt: '古董局中局金色龍首 Logo',
+		logoAlt: '古董局中局羊首圓印 Logo',
 		brandTagline: '玩家榮譽 · 名家榜',
 		footer: '古董局中局 · 非官方桌遊輔助工具',
 		terms: '使用者條款',
@@ -923,7 +923,7 @@ export const zhTW = {
 		skipToContent: '跳至主要內容',
 		navLabel: '主要導覽',
 		brandLabel: '古董局中局首頁',
-		logoAlt: '古董局中局金色龍首 Logo',
+		logoAlt: '古董局中局羊首圓印 Logo',
 		tagline: '非官方桌遊輔助工具',
 		menu: '選單',
 		nav: {
