@@ -6,6 +6,7 @@ import { getUserFromJWT } from './auth';
 import { db } from './db';
 import { gamePlayers, games } from './db/schema';
 import { getGameState, updatePlayerOnlineStatus } from './game';
+import { OFFLINE_SINCE } from './player-presence';
 
 let io: SocketIOServer | null = null;
 
@@ -95,7 +96,7 @@ function hasRoomSocket(roomName: string, userId: number, socketId: string): bool
 async function resetActivePlayerPresence(): Promise<void> {
 	await db
 		.update(gamePlayers)
-		.set({ isOnline: false })
+		.set({ isOnline: false, offlineSince: OFFLINE_SINCE })
 		.where(
 			inArray(
 				gamePlayers.gameId,

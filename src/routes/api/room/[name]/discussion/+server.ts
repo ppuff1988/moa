@@ -1,7 +1,8 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { verifyPlayerInRoom } from '$lib/server/api-helpers';
-import { getDiscussion, parseRound, privateHeaders } from '$lib/server/game-discussion';
+import { getDiscussion, parseRound } from '$lib/server/game-discussion';
+import { privateHeaders } from '$lib/server/private-headers';
 
 export const GET: RequestHandler = async ({ request, params, url, setHeaders }) => {
 	setHeaders(privateHeaders);

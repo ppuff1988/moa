@@ -17,7 +17,6 @@ import { buildDiscussionOrder, isCompletePlayerOrder } from './game-turn-order';
 import { applyNoteChange, emptyNote } from '$lib/utils/discussion';
 import { ZODIAC_ORDER_MAP } from './constants';
 
-export const privateHeaders = { 'Cache-Control': 'private, no-store' };
 export function parseRound(value: string | null): number | undefined {
 	if (value === null) return undefined;
 	if (!/^[1-3]$/.test(value)) error(400, '輪次必須為 1 至 3');

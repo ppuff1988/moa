@@ -3,6 +3,7 @@
 	import { page } from '$app/stores';
 	import { useI18n } from '$lib/i18n';
 	import type { Messages } from '$lib/i18n/messages/zh-TW';
+	import { useRoomDiscord } from '$lib/composables/useRoomDiscord';
 	import { GameService } from '$lib/services/gameService';
 	import { createGameState } from '$lib/stores/gameState';
 	import { addNotification } from '$lib/stores/notifications';
@@ -19,6 +20,8 @@
 	import AssignPhase from '$lib/components/game/AssignPhase.svelte';
 	import AttackedNotice from '$lib/components/game/AttackedNotice.svelte';
 	import FinalResultPanel from '$lib/components/game/FinalResultPanel.svelte';
+	import EndGameControl from '$lib/components/game/EndGameControl.svelte';
+	import GameVoice from '$lib/components/game/GameVoice.svelte';
 	import GameHeader from '$lib/components/game/GameHeader.svelte';
 	import DiscussionPanel from '$lib/components/game/DiscussionPanel.svelte';
 	import IdentifyPlayerPhase from '$lib/components/game/IdentifyPlayerPhase.svelte';
@@ -87,6 +90,9 @@
 	let actionAreaElement: HTMLDivElement | null = $state(null);
 	let justUsedSkill = $state(false); // 防止使用技能後立即自動跳轉
 	let onlineVotingEnabled = $state(false);
+	let isPublic = $state(false);
+	let isVoiceOpen = $state(false);
+	let endGameControl: EndGameControl | null = $state(null);
 	let isSyncPending = $state(false);
 	let isResumingPausedGame = false;
 	const roundStatusRequests = createLatestRequestTracker();
@@ -100,6 +106,23 @@
 
 	// roomName 需要立即從 URL 參數初始化
 	let roomName = $state($page.params.name || '');
+
+	const discord = useRoomDiscord($page.params.name || '');
+	const { inviteUrl: discordInviteUrl, canEdit: canEditDiscord } = discord;
+	/** 私人房沒有連結時，只有房主看得到新增按鈕 */
+	const voice = $derived(
+		$discordInviteUrl || $canEditDiscord
+			? {
+					label: $discordInviteUrl ? $t.roomHeader.voice : $t.roomHeader.addVoice,
+					onOpen: () => (isVoiceOpen = true)
+				}
+			: undefined
+	);
+
+	// 換房主後重讀連結與更換權限
+	$effect(() => {
+		if ($isHost !== $canEditDiscord && socket) void discord.load();
+	});
 
 	// 監聽 page 變化並更新 roomName
 	$effect(() => {
@@ -311,6 +334,19 @@
 		}
 	}
 
+	let hasLeftEndedGame = false;
+
+	/** 這局被提前結束，所有人回首頁；事件、載入與同步都可能發現，只處理一次 */
+	function leaveEndedGame() {
+		if (hasLeftEndedGame || isDestroyed) return;
+		hasLeftEndedGame = true;
+		clearInterval(updateInterval);
+		discord.dispose();
+		// 公開局的說明顯示在首頁的列表
+		if (!isPublic) addNotification((m) => m.lobby.roomClosed, 'warning');
+		void goto(isPublic ? '/?ended=1' : '/', { replaceState: true, invalidateAll: true });
+	}
+
 	async function fetchRoundStatus(): Promise<boolean> {
 		const requestSequence = roundStatusRequests.start();
 		// 如果遊戲已結束，不再更新狀態；明細尚未取得時由輪詢重試
@@ -326,6 +362,11 @@
 			if (!data) {
 				console.warn('[fetchRoundStatus] API 返回空數據，跳過更新');
 				return false;
+			}
+
+			if (data.phase === 'terminated') {
+				leaveEndedGame();
+				return true;
 			}
 
 			// 換回合會清除公開結果，必須先於 votingResult 寫入。
@@ -1009,6 +1050,12 @@
 				const roomData = await roomResponse.json();
 				const currentGameStatus: GameStatus = roomData.game?.status || 'playing';
 				onlineVotingEnabled = Boolean(roomData.game?.onlineVotingEnabled);
+				isPublic = Boolean(roomData.game?.isPublic);
+
+				if (currentGameStatus === 'terminated') {
+					leaveEndedGame();
+					return;
+				}
 
 				// 如果遊戲狀態是 waiting 或 selecting，導向到 lobby 頁面
 				if (isLobbyStatus(currentGameStatus)) {
@@ -1048,11 +1095,14 @@
 					// Join the game room
 					console.log(`[socket] 加入房間: ${roomName}`);
 					socket.emit('join-room', roomName);
+					if (currentGameStatus === 'playing') discord.start(socket);
+					socket.on('game-force-ended', leaveEndedGame);
 
 					// connect 在首次連線與每次重連都會觸發。
 					socket.on('connect', async () => {
 						console.log('[socket] Socket 已連線');
 						socket!.emit('join-room', roomName);
+						void endGameControl?.refresh();
 						await fetchRoundStatus();
 
 						await fetchArtifacts();
@@ -1206,6 +1256,7 @@
 		if (updateInterval) {
 			clearInterval(updateInterval);
 		}
+		discord.dispose();
 		if (socket) {
 			disconnectSocket();
 		}
@@ -1258,8 +1309,13 @@
 			currentPlayerColorCode={currentPlayerIdentity?.colorCode}
 			{teammateInfo}
 			{gameStatus}
+			voice={gameStatus === 'playing' ? voice : undefined}
 			onOpenHistory={() => (isActionHistoryOpen = true)}
 		/>
+
+		{#if isPublic && gameStatus === 'playing'}
+			<EndGameControl bind:this={endGameControl} {roomName} onended={leaveEndedGame} />
+		{/if}
 
 		{#if currentUser}
 			<DiscussionPanel
@@ -1490,6 +1546,13 @@
 		</div>
 	</div>
 
+	<GameVoice
+		bind:open={isVoiceOpen}
+		inviteUrl={$discordInviteUrl}
+		canEdit={$canEditDiscord}
+		{isPublic}
+		onsave={discord.save}
+	/>
 	<ActionSequence {roomName} bind:isOpen={isActionHistoryOpen} />
 	<AttackedNotice
 		isOpen={isMyTurn &&

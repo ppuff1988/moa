@@ -13,14 +13,14 @@ import { kickRoomPlayer } from '$lib/server/game-room-kick';
 async function notifyKick(
 	game: { id: string; roomName: string },
 	kickedPlayer: { userId: number; nickname: string },
-	terminated: boolean
+	{ terminated, blocked }: { terminated: boolean; blocked: boolean }
 ) {
 	const io = getSocketIO();
 	if (!io) return;
 
 	try {
 		// 先通知被踢玩家（使用個人頻道），再讓其離開房間並清除所有連線追蹤
-		io.to(`user-${kickedPlayer.userId}`).emit('player-kicked', kickedPlayer);
+		io.to(`user-${kickedPlayer.userId}`).emit('player-kicked', { ...kickedPlayer, blocked });
 		await removePlayerSocketsFromRoom(game.roomName, kickedPlayer.userId);
 
 		if (terminated) {
@@ -42,6 +42,9 @@ async function notifyKick(
 	}
 }
 
+const isId = (value: unknown): value is number =>
+	typeof value === 'number' && Number.isInteger(value) && value > 0;
+
 export const POST: RequestHandler = async ({ request, params }) => {
 	const verifyResult = await verifyHostWithStatus(request, params.name!, ['waiting', 'selecting']);
 	if ('error' in verifyResult) {
@@ -51,7 +54,11 @@ export const POST: RequestHandler = async ({ request, params }) => {
 	const { user, game } = verifyResult;
 
 	// 安全地解析 JSON，處理可能的錯誤
-	let requestBody: { targetUserId?: unknown } | null;
+	let requestBody: {
+		targetUserId?: unknown;
+		targetPlayerId?: unknown;
+		blockRejoin?: unknown;
+	} | null;
 	try {
 		requestBody = await request.json();
 	} catch {
@@ -62,18 +69,32 @@ export const POST: RequestHandler = async ({ request, params }) => {
 	if (!targetUserId) {
 		return json({ message: '目標玩家ID是必需的' }, { status: 400 });
 	}
-	if (typeof targetUserId !== 'number' || !Number.isInteger(targetUserId) || targetUserId <= 0) {
+	const { targetPlayerId, blockRejoin = false } = requestBody!;
+	if (!isId(targetUserId) || (targetPlayerId !== undefined && !isId(targetPlayerId))) {
 		return json({ message: '無效的玩家ID' }, { status: 400 });
+	}
+	if (typeof blockRejoin !== 'boolean') {
+		return json({ message: '封鎖設定必須是布林值' }, { status: 400 });
 	}
 
 	const result = await enqueuePresenceTransition(game.roomName, targetUserId, () =>
-		kickRoomPlayer(game.id, user.id, targetUserId)
+		kickRoomPlayer({
+			gameId: game.id,
+			requesterId: user.id,
+			targetUserId,
+			targetPlayerId,
+			blockRejoin
+		})
 	);
 	if (!result.ok) {
 		return json({ message: result.message }, { status: result.status });
 	}
 
-	await notifyKick(game, { userId: targetUserId, nickname: result.nickname }, result.terminated);
+	await notifyKick(
+		game,
+		{ userId: targetUserId, nickname: result.nickname },
+		{ terminated: result.terminated, blocked: blockRejoin }
+	);
 
 	return json(
 		result.terminated

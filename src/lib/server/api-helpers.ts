@@ -5,6 +5,7 @@ import { db } from './db';
 import type { Game, GamePlayer, GameRound, Role, User } from './db/schema';
 import { gamePlayers, gameRounds, games, roles, user as userTable } from './db/schema';
 import { lucia } from './lucia';
+import type { GameStatus } from '$lib/types/game';
 
 // ==================== 類型定義 ====================
 
@@ -96,6 +97,10 @@ const ErrorResponses = {
 			{ status: 400 }
 		);
 	},
+	statusChanged: (status: GameStatus) =>
+		status === 'finished' || status === 'terminated'
+			? json({ success: false, code: 'GAME_ENDED', message: '遊戲已結束' }, { status: 409 })
+			: json({ success: false, message: '遊戲狀態已改變，請重新整理' }, { status: 409 }),
 	wrongHostStatus: (requiredStatus: string) => {
 		const statusMessages: Record<string, string> = {
 			waiting: '只能在等待階段執行此操作',
@@ -132,23 +137,38 @@ export async function requireAllPlayersPresent(
 }
 
 /**
+ * 鎖定房間並確認仍在預期的狀態；不符合時回傳錯誤。
+ * 避免房間提前結束後，已經送出的投票或結算又寫入並改變狀態。
+ */
+export async function lockGameInStatus(
+	gameId: string,
+	requiredStatus: GameStatus,
+	transaction: ActionTransaction
+): Promise<Response | null> {
+	const [game] = await transaction
+		.select({ status: games.status })
+		.from(games)
+		.where(eq(games.id, gameId))
+		.for('update');
+	if (!game) return ErrorResponses.roomNotFound();
+	return game.status === requiredStatus ? null : ErrorResponses.statusChanged(game.status);
+}
+
+/**
  * 將在線狀態檢查與會改變遊戲階段的操作放在同一個 transaction。
  * 交易內會鎖定仍在場的玩家列，讓斷線更新與階段更新能被明確排序。
  */
 export async function runAllPlayersOnlineTransaction<T>(
 	gameId: string,
+	requiredStatus: GameStatus,
 	action: (transaction: ActionTransaction) => Promise<T>
 ): Promise<{ data: T } | { error: Response }> {
 	return db.transaction(async (transaction) => {
 		// Keep the lock order consistent with action and identification transactions:
 		// game -> active players -> round. This prevents phase transitions that
 		// update the game row from deadlocking with a player action.
-		const [game] = await transaction
-			.select({ id: games.id })
-			.from(games)
-			.where(eq(games.id, gameId))
-			.for('update');
-		if (!game) return { error: ErrorResponses.roomNotFound() };
+		const statusResponse = await lockGameInStatus(gameId, requiredStatus, transaction);
+		if (statusResponse) return { error: statusResponse };
 
 		const pauseResponse = await requireAllPlayersPresent(gameId, transaction, true);
 		if (pauseResponse) return { error: pauseResponse };

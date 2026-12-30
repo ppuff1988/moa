@@ -218,7 +218,14 @@ export const zhTW = {
 		offlineVoting: '現場投票',
 		offlineVotingDescription: '大家在現場投完，由房主輸入票數。',
 		onlineVoting: '線上投票',
-		onlineVotingDescription: '每位玩家用自己的手機投票，全部送出才公布。'
+		onlineVotingDescription: '每位玩家用自己的手機投票，全部送出才公布。',
+		type: '房間類型',
+		privateRoom: '私人房',
+		privateRoomDescription: '用房號和密碼加入，不會出現在首頁。',
+		publicRoom: '公開房',
+		publicRoomDescription: '會出現在首頁並顯示你的暱稱，任何登入的玩家都能直接加入。',
+		publicRoomFixed: '公開房固定使用線上投票和隨機座位。',
+		publicRoomNoPassword: '公開房不用填'
 	},
 	roomHeader: {
 		room: '房間',
@@ -237,7 +244,63 @@ export const zhTW = {
 		onlineVotingTitle: '所有玩家將自行提交投票籌碼',
 		viewHistory: '查看行動歷史',
 		startGame: '開始遊戲',
-		selectRoles: '選擇角色'
+		selectRoles: '選擇角色',
+		publicRoom: '公開房',
+		voice: '語音',
+		addVoice: '加上語音'
+	},
+	discord: {
+		label: 'Discord 邀請連結',
+		labelOptional: 'Discord 邀請連結（選填）',
+		invalid: '請貼 Discord 邀請連結，例如 https://discord.gg/xxxx',
+		privacyHint: '只有房內玩家看得到。邀請預設 7 天過期，實際期限看 Discord 設定，可在房內更換。',
+		filledHint:
+			'已帶入上次的連結，只有房內玩家看得到。邀請預設 7 天過期，實際期限看 Discord 設定，可在房內更換。',
+		heading: 'Discord 語音',
+		ownership: '這是房主自己的 Discord，不是本站的。',
+		join: '加入 Discord 語音',
+		copy: '複製連結',
+		copied: '已複製連結',
+		copyFailed: '無法自動複製，請手動複製：',
+		change: '更換連結',
+		add: '加上 Discord 連結',
+		changeTitle: '更換 Discord 連結',
+		publicHint: '公開房必須保留一個邀請連結。儲存後將同步更新房內連結，下次建房也會自動帶入。',
+		privateHint: '私人房可隨時清除連結。儲存後將同步更新房內連結，下次建房也會自動帶入。',
+		revokeHint: '要停用舊連結，請到 Discord 的邀請設定刪除。',
+		save: '儲存連結',
+		saving: '儲存中...',
+		askHost: '若邀請已失效，請房主更換連結。'
+	},
+	publicRooms: {
+		heading: '公開房',
+		refreshRate: '每 5 秒更新',
+		host: '房主',
+		join: '加入',
+		joinRoom: (roomName: string) => `加入房間 ${roomName}`,
+		empty: '目前沒有公開房，開一間等人吧。',
+		loadFailed: '無法載入公開房，請稍後再試。',
+		reload: '重新載入',
+		joinFailed: (roomName: string, reason: string) => `${roomName} ${reason}，已更新列表。`,
+		gameEnded: '本局已結束，不計勝場。'
+	},
+	blockList: {
+		heading: '本房封鎖名單',
+		unblock: '解除封鎖',
+		unblockPlayer: (nickname: string) => `解除封鎖 ${nickname}`,
+		scope: '只影響這間房。解除後，玩家須自行重新加入。',
+		unblocked: (nickname: string) => `已解除對「${nickname}」的封鎖。`,
+		empty: '目前沒有封鎖任何玩家。',
+		canRejoin: '對方可在房間仍有空位且尚未選角或開局時重新加入。',
+		loadFailed: '讀取封鎖名單失敗',
+		unblockFailed: '解除封鎖失敗'
+	},
+	endGame: {
+		action: '結束這局',
+		confirmTitle: '確定結束這局？',
+		confirmMessage: '有玩家離房或離線已滿 3 分鐘。結束後所有人都無法返回本局，本局不計勝場。',
+		keepWaiting: '繼續等候',
+		failed: '結束這局失敗，請稍後再試'
 	},
 	leaveRoom: {
 		leave: '離開房間',
@@ -277,7 +340,16 @@ export const zhTW = {
 		kickFailed: '踢出玩家失敗',
 		kickConfirm: (nickname: string) =>
 			`確定要將「${nickname}」移出房間嗎？對方要重新輸入房號與密碼才能回來。`,
-		kickConfirmButton: '移出房間'
+		kickConfirmButton: '移出房間',
+		removedCanRejoin: '你被移出房間，可以再加入。',
+		removedAndBlocked: '你已被房主封鎖，無法加入這個房間。',
+		publicKickConfirm: (nickname: string) =>
+			`確定要將「${nickname}」移出房間嗎？房間還在等人且有空位時，對方可再加入。`,
+		blockConfirm: (nickname: string) =>
+			`確定要移出並封鎖「${nickname}」嗎？解除封鎖前，對方無法再加入這間房。`,
+		blockConfirmButton: '移出並封鎖',
+		blockToo: '同時封鎖此玩家',
+		blockScope: '僅限本房，房主可解除封鎖。移出玩家不會移除 Discord 成員。'
 	},
 	lobbyStep: {
 		needPlayers: (count: number) => `還需 ${count} 人才能開始`,
@@ -848,7 +920,8 @@ export const zhTW = {
 		joinRoom: '加入房間',
 		joinRoomHint: '輸入朋友給的房號與密碼',
 		leaderboardLink: '玩家排行榜 · 八席名家',
-		footer: '傳承千年智慧，品鑑古董真偽'
+		footer: '傳承千年智慧，品鑑古董真偽',
+		reviewLastGame: '回看上一局'
 	},
 	landing: {
 		skipToContent: '跳至主要內容',
@@ -961,6 +1034,11 @@ export const zhTW = {
 				question: '如何開局並邀請朋友加入房間？',
 				answer:
 					'先登入 MOA，由一位玩家建立房間，將房間名稱與密碼分享給朋友。其他玩家登入後選擇加入房間，輸入相同資訊；集合 6–8 人並完成房間內的準備流程後即可開始。'
+			},
+			'faq-public-rooms': {
+				question: '如何和其他玩家一起玩？',
+				answer:
+					'建立房間時選擇「公開房」並貼上你的 Discord 邀請連結，房間就會出現在首頁，任何登入的玩家都能直接加入，不需要密碼。MOA 不提供語音，請加入房主的 Discord 頻道討論。'
 			},
 			'faq-price': {
 				question: 'MOA 需要付費嗎？',

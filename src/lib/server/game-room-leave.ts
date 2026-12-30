@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { db } from './db';
-import { gamePlayers, games, user } from './db/schema';
+import { gamePlayers, games, user, type GamePlayer } from './db/schema';
 import {
 	isActiveMember,
 	lockRoom,
@@ -11,6 +11,14 @@ import {
 
 const ALL_LEFT_REASON = '所有玩家已離開房間，遊戲已終止';
 const INSUFFICIENT_PLAYERS_REASON = '由於人數不足，遊戲已強制結束';
+
+/** 由最早加入的成員接任房主；同時加入時依席位 ID。 */
+function pickNextHost(members: GamePlayer[]) {
+	return members.reduce((first, member) => {
+		const difference = (member.joinedAt?.getTime() ?? 0) - (first.joinedAt?.getTime() ?? 0);
+		return difference < 0 || (difference === 0 && member.id < first.id) ? member : first;
+	});
+}
 
 export async function leaveRoom(gameId: string, userId: number) {
 	return db.transaction(async (tx) => {
@@ -38,7 +46,7 @@ export async function leaveRoom(gameId: string, userId: number) {
 				};
 			}
 			if (game.hostId === userId) {
-				const newHost = remaining[0];
+				const newHost = pickNextHost(remaining);
 				const [hostUser] = await tx.select().from(user).where(eq(user.id, newHost.userId));
 				await tx.update(gamePlayers).set({ isHost: true }).where(eq(gamePlayers.id, newHost.id));
 				await tx.update(games).set({ hostId: newHost.userId }).where(eq(games.id, gameId));

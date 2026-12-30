@@ -15,6 +15,27 @@ export interface UpdateEntry {
  */
 export const updates: readonly [UpdateEntry, ...UpdateEntry[]] = [
 	{
+		version: '1.9.0',
+		date: '2026-12-30',
+		items: {
+			'zh-TW': [
+				'新增公開房：可以直接從首頁加入其他玩家開的房間，不需要密碼',
+				'房主可以附上 Discord 邀請連結，大家在房內一鍵加入語音',
+				'公開房的房主可以封鎖玩家；有人離開或離線滿 3 分鐘，也可以提前結束這局'
+			],
+			'zh-CN': [
+				'新增公开房：可以直接从首页加入其他玩家开的房间，不需要密码',
+				'房主可以附上 Discord 邀请链接，大家在房内一键加入语音',
+				'公开房的房主可以屏蔽玩家；有人离开或离线满 3 分钟，也可以提前结束这局'
+			],
+			en: [
+				'New public rooms: join games opened by other players from the home page, no password needed',
+				'Hosts can add a Discord invite link so everyone can join voice from the room',
+				'Public room hosts can block players, and can end a game early once someone has been gone for 3 minutes'
+			]
+		}
+	},
+	{
 		version: '1.8.0',
 		date: '2026-12-30',
 		items: {

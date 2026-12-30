@@ -48,13 +48,18 @@ test('登入 session 經重新整理仍有效，登出後立即失效', async ({
 	await page.reload();
 	await expect(page.getByRole('button', { name: '創建房間' })).toBeVisible();
 
-	await page.locator('.user-button').click();
+	// 重新整理後按鈕會先顯示，頁面啟動完成前點擊不會打開選單
+	const logoutButton = page.getByRole('button', { name: '登出', exact: true });
+	await expect(async () => {
+		await page.locator('.user-button').click();
+		await expect(logoutButton).toBeVisible({ timeout: 1000 });
+	}).toPass({ timeout: 10000 });
 	const [logoutResponse] = await Promise.all([
 		page.waitForResponse(
 			(response) =>
 				response.url().endsWith('/api/auth/logout') && response.request().method() === 'POST'
 		),
-		page.getByRole('button', { name: '登出', exact: true }).click()
+		logoutButton.click()
 	]);
 	expect(logoutResponse.status()).toBe(200);
 	await expect(page).toHaveURL(/\/auth\/login\?t=\d+/);

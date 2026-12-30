@@ -19,6 +19,7 @@
 <Modal {isOpen} title={title ?? $t.common.confirm} onClose={onCancel}>
 	<div>
 		<p class="modal-message">{message}</p>
+		<slot />
 		<div class="modal-actions">
 			<button class="btn-quiet btn-cancel" on:click={onCancel} disabled={isProcessing}>
 				{cancelText ?? $t.common.cancel}

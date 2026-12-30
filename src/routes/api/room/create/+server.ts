@@ -2,6 +2,9 @@ import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { createRoom, generateUniqueRoomName } from '$lib/server/game';
 import { verifyAuthToken } from '$lib/server/api-helpers';
+import { consumeRateLimit, rateLimitedResponse, releaseRateLimit } from '$lib/server/rate-limit';
+import { roomErrorResponse, RoomError, toRoomErrorResponse } from '$lib/server/room-error';
+import { parseRoomSettings, type RoomSettings } from '$lib/server/room-settings';
 
 export const POST: RequestHandler = async ({ request }) => {
 	const authResult = await verifyAuthToken(request);
@@ -10,57 +13,37 @@ export const POST: RequestHandler = async ({ request }) => {
 	}
 	const { user } = authResult;
 
-	let requestBody;
+	let requestBody: unknown;
 	try {
 		requestBody = await request.json();
 	} catch {
 		return json({ message: '無效的 JSON 格式' }, { status: 400 });
 	}
 
-	const {
-		password,
-		autoAssignRolesAndColors = false,
-		onlineVotingEnabled = false,
-		seatingMode = 'random'
-	} = requestBody;
-	if (!['random', 'manual'].includes(seatingMode)) {
-		return json({ message: '座位模式必須為隨機或依現場座位' }, { status: 400 });
+	let settings: RoomSettings;
+	try {
+		settings = parseRoomSettings(requestBody);
+	} catch (error) {
+		if (error instanceof RoomError) return roomErrorResponse(error);
+		throw error;
 	}
 
-	// 驗證密碼輸入
-	if (!password) {
-		return json({ message: '請填寫房間密碼' }, { status: 400 });
-	}
-
-	if (typeof password !== 'string' || password.trim().length < 3) {
-		return json({ message: '密碼長度最少需要 3 個字元' }, { status: 400 });
-	}
-
-	if (typeof autoAssignRolesAndColors !== 'boolean') {
-		return json({ message: '自動分派設定必須是布林值' }, { status: 400 });
-	}
-	if (typeof onlineVotingEnabled !== 'boolean') {
-		return json({ message: '線上投票設定必須是布林值' }, { status: 400 });
+	if (settings.isPublic && !consumeRateLimit(['createPublicRoom', user.id])) {
+		return rateLimitedResponse();
 	}
 
 	// 創建遊戲
 	try {
-		// 自動生成唯一的5碼數字房間名稱
+		// 自動生成唯一的6碼數字房間名稱
 		const roomName = await generateUniqueRoomName();
-		const { game, player } = await createRoom(
-			roomName,
-			password,
-			user.id,
-			autoAssignRolesAndColors,
-			onlineVotingEnabled,
-			seatingMode
-		);
+		const { game, player } = await createRoom({ roomName, hostId: user.id, ...settings });
 
 		return json(
 			{
 				message: '創建房間成功',
 				gameId: game.id,
 				roomName: game.roomName,
+				isPublic: game.isPublic,
 				autoAssignRolesAndColors: game.autoAssignRolesAndColors,
 				onlineVotingEnabled: game.onlineVotingEnabled,
 				seatingMode: game.seatingMode,
@@ -69,10 +52,8 @@ export const POST: RequestHandler = async ({ request }) => {
 			{ status: 201 }
 		);
 	} catch (error) {
-		// 處理錯誤
-		if (error instanceof Error) {
-			return json({ message: error.message }, { status: 400 });
-		}
-		throw error;
+		// 沒有建立成功就不計次
+		if (settings.isPublic) releaseRateLimit(['createPublicRoom', user.id]);
+		return toRoomErrorResponse(error, 'create-room', '創建房間失敗，請稍後再試');
 	}
 };

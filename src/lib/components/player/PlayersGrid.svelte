@@ -10,6 +10,8 @@
 	export let isHost: boolean;
 	export let gameStatus: string;
 	export let autoAssignRolesAndColors: boolean = false;
+	/** 公開房房主才有；開啟本房封鎖名單 */
+	export let onOpenBlockList: (() => void) | undefined = undefined;
 	export let onKickPlayer: ((userId: number) => void) | undefined;
 
 	// 排序玩家列表：當前玩家排第一，其他玩家保持原順序
@@ -24,7 +26,14 @@
 </script>
 
 <div class="players-section" data-testid="players-section">
-	<h2 class="section-title">{$t.lobby.players(players.length)}</h2>
+	<div class="section-header">
+		<h2 class="section-title">{$t.lobby.players(players.length)}</h2>
+		{#if onOpenBlockList}
+			<button type="button" class="btn-text" on:click={onOpenBlockList}>
+				{$t.blockList.heading}
+			</button>
+		{/if}
+	</div>
 
 	<div class="players-grid" data-testid="players-grid">
 		{#each sortedPlayers as player (player.userId)}
@@ -47,11 +56,18 @@
 		width: 100%;
 	}
 
+	.section-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		margin-bottom: 0.625rem;
+	}
+
 	.section-title {
 		color: hsl(var(--foreground));
 		font-size: 1.125rem;
 		font-weight: 600;
-		margin-bottom: 0.625rem;
 		text-shadow: 0 2px 4px hsl(var(--background) / 0.8);
 	}
 

@@ -83,6 +83,11 @@ html {
 	/* 彈出視窗與按鈕 */
 	--panel-bg: #24221e;
 	--panel-border: #79633c;
+
+	/* Discord 語音的淡紫配色，不用在其他地方 */
+	--discord: #d4d3ff;
+	--discord-bg: #2c2c3d;
+	--discord-border: #56557c;
 	--gold-button: linear-gradient(135deg, #d4af37 0%, #f4e5b1 50%, #d4af37 100%);
 }
 
@@ -211,9 +216,49 @@ a:hover {
 	background: hsl(var(--primary));
 }
 
-/* 共用按鈕：主要動作、取消、無法復原的動作 */
+/* 標題旁的文字按鈕 */
+.btn-text {
+	flex: none;
+	min-height: 44px;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: #dec18a;
+	font-size: 0.9375rem;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+/* 深色視窗內的表單；密碼欄位與登入頁共用元件，在這裡改成視窗的樣式 */
+form.panel-form label {
+	color: #f5f1e8;
+	font-size: 1rem;
+	font-weight: 700;
+}
+form.panel-form input {
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 48px;
+	padding: 0.625rem 1rem;
+	border: 1px solid var(--panel-border);
+	border-radius: 0.5rem;
+	background: #ffffff0f;
+	color: #fff;
+	font-size: 1rem;
+}
+form.panel-form input::placeholder {
+	color: #a9a294;
+}
+form.panel-form input:focus {
+	border-color: #dec18a;
+	outline: none;
+	box-shadow: 0 0 0 2px #dec18a66;
+}
+
+/* 共用按鈕：主要動作、取消、無法復原的動作、開啟 Discord */
 .btn-gold,
 .btn-quiet,
+.btn-discord,
 .btn-danger {
 	display: inline-flex;
 	align-items: center;
@@ -241,6 +286,26 @@ a:hover {
 	color: #f5f1e8;
 }
 
+.btn-discord {
+	background: var(--discord);
+	color: #262345;
+}
+
+/* Discord 語音方塊，裡面的次要按鈕一起換成淡紫色 */
+.discord-panel {
+	padding: 0.75rem 1rem 0.25rem;
+	border: 1px solid var(--discord-border);
+	border-radius: var(--radius);
+	background: var(--discord-bg);
+}
+.discord-panel .btn-text {
+	color: var(--discord);
+}
+.discord-panel .btn-quiet {
+	border-color: var(--discord-border);
+	color: var(--discord);
+}
+
 .btn-danger {
 	background: #a52422;
 	color: #fff;
@@ -248,13 +313,16 @@ a:hover {
 
 .btn-gold:hover:not(:disabled),
 .btn-quiet:hover:not(:disabled),
+.btn-discord:hover,
 .btn-danger:hover:not(:disabled) {
 	filter: brightness(1.1);
 }
 
 .btn-gold:focus-visible,
 .btn-quiet:focus-visible,
-.btn-danger:focus-visible {
+.btn-discord:focus-visible,
+.btn-danger:focus-visible,
+.btn-text:focus-visible {
 	outline: 2px solid #f4e5b1;
 	outline-offset: 2px;
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DiscordIcon from '$lib/components/ui/DiscordIcon.svelte';
 	import ActionButton from '$lib/components/ui/ActionButton.svelte';
 	import LanguageSwitcher from '$lib/components/ui/LanguageSwitcher.svelte';
 	import ConfirmModal from '$lib/components/ui/ConfirmModal.svelte';
@@ -10,6 +11,8 @@
 	export let roomName: string;
 	export let gameStatus: string;
 	export let onOpenHistory: (() => void) | undefined = undefined;
+	/** 遊戲中的語音按鈕；沒有提供時不顯示 */
+	export let voice: { label: string; onOpen: () => void } | undefined = undefined;
 
 	const {
 		showLeaveConfirmModal,
@@ -22,6 +25,12 @@
 
 <div class="header-actions">
 	<div class="language-slot"><LanguageSwitcher /></div>
+
+	{#if voice}
+		<button class="history-btn voice-btn" on:click={voice.onOpen}
+			><DiscordIcon />{voice.label}</button
+		>
+	{/if}
 
 	<!-- 查看行動歷史按鈕（僅在遊戲中顯示） -->
 	{#if onOpenHistory && (gameStatus === 'playing' || gameStatus === 'finished')}
@@ -80,6 +89,16 @@
 		border-color: rgba(255, 255, 255, 0.4);
 	}
 
+	.voice-btn {
+		border-color: var(--discord-border);
+		background: var(--discord-bg);
+		color: var(--discord);
+	}
+	.voice-btn:hover {
+		border-color: var(--discord);
+		background: var(--discord-bg);
+	}
+
 	@media (max-width: 768px) {
 		/* 手機放在頁首右上角，與左上角的返回按鈕對稱，不佔用下方按鈕的寬度 */
 		.language-slot {
@@ -103,7 +122,6 @@
 			padding: 0.5rem 0.875rem;
 			flex: 1;
 			justify-content: center;
-			min-width: 0;
 		}
 	}
 </style>

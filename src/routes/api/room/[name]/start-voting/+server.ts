@@ -12,7 +12,7 @@ export const POST: RequestHandler = async ({ request, params }) => {
 		}
 
 		const { game } = verifyResult;
-		const result = await runAllPlayersOnlineTransaction(game.id, async (transaction) => {
+		const result = await runAllPlayersOnlineTransaction(game.id, 'playing', async (transaction) => {
 			const [currentRound] = await transaction
 				.select()
 				.from(gameRounds)
