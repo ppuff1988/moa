@@ -15,6 +15,36 @@ export interface UpdateEntry {
  */
 export const updates: readonly [UpdateEntry, ...UpdateEntry[]] = [
 	{
+		version: '1.8.2',
+		date: '2026-12-31',
+		items: {
+			'zh-TW': [
+				'私人筆記更好點：點玩家那一列就能展開，依行動查看時可以直接標記好人、壞人，再猜角色',
+				'每輪開始發言時，筆記會自動回到發言順序，展開後面的玩家也不會被按鈕擋住',
+				'公布投票結果時，第二名是真品還是贗品一眼就看得到',
+				'鑑定結果統一改稱「真品」與「贗品」',
+				'行動歷史的順序改為由上往下，更好讀',
+				'修正手機上內容不多，卻還能往下拉出空白的問題'
+			],
+			'zh-CN': [
+				'私人笔记更好点：点玩家那一行就能展开，按行动查看时可以直接标记好人、坏人，再猜角色',
+				'每轮开始发言时，笔记会自动回到发言顺序，展开后面的玩家也不会被按钮挡住',
+				'公布投票结果时，第二名是真品还是赝品一眼就看得到',
+				'鉴定结果统一改称“真品”与“赝品”',
+				'行动历史的顺序改为由上往下，更好读',
+				'修复手机上内容不多，却还能往下拉出空白的问题'
+			],
+			en: [
+				"Private notes are easier to tap: tap anywhere on a player's row to open it, or mark players good or bad right in the turn order list and then guess their role",
+				'Notes return to speaking order at the start of every discussion, and players further down the list are no longer covered by the button when opened',
+				'Voting results now make it obvious whether the second-place zodiac head is genuine or fake',
+				'In Chinese, appraisal results now use the same terms everywhere',
+				'Turn order in the action history now reads from top to bottom',
+				'Fixed phone screens scrolling down into empty space when there was little to show'
+			]
+		}
+	},
+	{
 		version: '1.8.0',
 		date: '2026-12-30',
 		items: {
