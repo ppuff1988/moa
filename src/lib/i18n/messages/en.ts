@@ -535,7 +535,7 @@ export const en: Messages = {
 		hasMemo: 'Has a note',
 		empty: 'Nothing recorded',
 		selfSuffix: ' (you)',
-		alignments: { good: 'Likely good', unknown: 'Unsure', bad: 'Likely bad' },
+		alignments: { good: 'Good', unknown: 'Unknown', bad: 'Bad' },
 		alignmentLabel: (nickname) => `Which side is ${nickname} on?`,
 		guessRole: 'Guess role',
 		guessRoleOf: (nickname) => `Guess ${nickname}'s role`,

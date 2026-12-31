@@ -103,8 +103,10 @@ body {
 	color: hsl(var(--foreground));
 }
 
+/* 手機的 100vh 不扣掉網址列與工具列，內容很少也能往下捲；整頁高度一律再寫一行 100svh */
 #svelte {
 	min-height: 100vh;
+	min-height: 100svh;
 	width: 100%;
 	overflow-x: hidden;
 	overflow-x: clip;

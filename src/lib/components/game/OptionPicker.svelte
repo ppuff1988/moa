@@ -7,6 +7,8 @@
 		description?: string;
 		/** 選取後的顏色 */
 		tone: OptionTone;
+		/** 這個選項下面還有細項時傳入是否已展開；選取後再點一次可開關 */
+		expanded?: boolean;
 	}
 </script>
 
@@ -18,7 +20,8 @@
 		value,
 		disabled = false,
 		clearable = false,
-		onchange
+		onchange,
+		ontoggle
 	}: {
 		/** 給螢幕閱讀器的群組名稱 */
 		label: string;
@@ -28,10 +31,13 @@
 		/** 再點一次已選的項目會取消，並回報 null */
 		clearable?: boolean;
 		onchange: (value: T | null) => void;
+		/** 再點一次已選且有細項的選項 */
+		ontoggle?: () => void;
 	} = $props();
 
-	function pick(option: T) {
+	function pick({ value: option, expanded }: PickerOption<T>) {
 		if (option !== value) onchange(option);
+		else if (expanded !== undefined) ontoggle?.();
 		else if (clearable) onchange(null);
 	}
 </script>
@@ -43,8 +49,14 @@
 			class={value === option.value ? `chosen ${option.tone}` : undefined}
 			aria-label={option.description}
 			aria-pressed={value === option.value}
+			aria-expanded={option.expanded}
 			{disabled}
-			onclick={() => pick(option.value)}>{option.label}</button
+			onclick={() => pick(option)}
+			>{option.label}{#if option.expanded !== undefined}<span
+					class="caret"
+					class:open={option.expanded}
+					aria-hidden="true"
+				></span>{/if}</button
 		>
 	{/each}
 </div>
@@ -79,6 +91,19 @@
 	button:last-child {
 		border-top-right-radius: 8px;
 		border-bottom-right-radius: 8px;
+	}
+	.caret {
+		display: inline-block;
+		width: 6px;
+		height: 6px;
+		margin: 0 1px 3px 6px;
+		border: solid currentColor;
+		border-width: 0 1.5px 1.5px 0;
+		transform: rotate(45deg);
+	}
+	.caret.open {
+		margin-bottom: -1px;
+		transform: rotate(225deg);
 	}
 	button:focus-visible {
 		outline: 2px solid #dec18a;

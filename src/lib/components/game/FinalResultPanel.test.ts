@@ -57,7 +57,7 @@ describe('FinalResultPanel ', () => {
 			.replace(/\s+/g, ' ')
 			.trim();
 		expect(text).toContain('你的陣營贏了 許愿陣營 獲勝 許愿陣營得分 7 達到 6 分即獲勝');
-		expect(text).toContain('第 1 輪 猴 偽 狗 真 +1');
+		expect(text).toContain('第 1 輪 猴 贗品 狗 真品 +1');
 		expect(text).toContain(
 			'許愿陣營沒找出老朝奉 最多人選藥不然：2 票，需要 3 票 正確是木戶加奈 +0'
 		);

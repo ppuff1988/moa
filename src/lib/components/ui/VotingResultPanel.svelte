@@ -94,6 +94,8 @@
 									class="detailed-result-card"
 									class:top-one={beast.rank === 1}
 									class:top-two={beast.rank === 2}
+									class:genuine={beast.rank === 2 && votingResult.secondPlace.isGenuine}
+									class:fake={beast.rank === 2 && !votingResult.secondPlace.isGenuine}
 								>
 									<img
 										src={zodiacImage(beast.animal)}
@@ -112,6 +114,7 @@
 												<span class="rank">{$t.history.secondPlace}</span>
 												<ClaimBadge
 													claim={votingResult.secondPlace.isGenuine ? 'genuine' : 'fake'}
+													prominent
 												/>
 											{:else}
 												<span class="muted">{$t.common.notSelected}</span>
@@ -271,13 +274,25 @@
 		padding: 10px;
 		border: 1px solid #79633c66;
 		border-radius: 8px;
-		--claim-size: 0.8125rem;
 	}
 
 	.top-one,
 	.top-two {
 		border-color: #c6a664;
 		background: #c6a66414;
+	}
+
+	/* 第二名公布真偽是這一輪的重點，整張卡片一起標示 */
+	.top-two.genuine {
+		border-color: #6dbb87;
+		background: #2f7a4d40;
+		box-shadow: inset 4px 0 0 #6dbb87;
+	}
+
+	.top-two.fake {
+		border-color: #e07a68;
+		background: #b03a2e40;
+		box-shadow: inset 4px 0 0 #e07a68;
 	}
 
 	img {
