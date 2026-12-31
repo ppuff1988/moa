@@ -145,10 +145,10 @@ describe('ActionSequence round history details', () => {
 			);
 		await vi.waitFor(() =>
 			expect(rows()).toEqual([
-				'鑑定 龍 偽',
+				'鑑定 龍 贗品',
 				'龍 第一名 真偽未公開 老朝奉 ×2 5 票',
 				'老朝奉 ×2',
-				'蛇 第二名 偽 4 票',
+				'蛇 第二名 贗品 4 票',
 				'馬 未入選 2 票',
 				'羊 未入選 1 票',
 				'1 許愿（你）',

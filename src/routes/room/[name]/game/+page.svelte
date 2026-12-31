@@ -1570,6 +1570,7 @@
 		position: relative;
 		z-index: 1;
 		min-height: 100vh;
+		min-height: 100svh;
 		padding: 2rem;
 		max-width: 1400px;
 		margin: 0 auto;
@@ -1765,12 +1766,18 @@
 			pointer-events: none;
 		}
 
+		/* 與大廳底部的下一步相同，有底色才不會和後面的筆記疊在一起 */
 		.discussion-host-actions {
-			padding: 0;
+			padding: 0.5rem;
+			border: 1px solid var(--panel-border);
+			border-radius: 16px;
+			background: var(--panel-bg);
+			box-shadow: 0 8px 32px #000000a0;
+			pointer-events: auto;
 		}
 
 		.start-voting-btn {
-			pointer-events: auto;
+			width: 100%;
 		}
 
 		.action-area {

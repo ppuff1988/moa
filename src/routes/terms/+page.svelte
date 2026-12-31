@@ -117,6 +117,7 @@
 		position: relative;
 		z-index: 1;
 		min-height: 100vh;
+		min-height: 100svh;
 		padding: 6rem 1rem 4rem 1rem;
 	}
 

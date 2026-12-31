@@ -236,7 +236,7 @@ test('8 人遊戲完成三輪、鑑人並向所有玩家顯示最終結果', asy
 				.click();
 			const suspect = notebookPage
 				.getByRole('group', { name: `${participants[1].nickname}的陣營判斷` })
-				.getByRole('button', { name: '偏壞人', exact: true });
+				.getByRole('button', { name: '壞人', exact: true });
 			// 第一輪的判斷自動沿用到後續回合
 			if (round === 1) await suspect.click();
 			await expect(suspect).toHaveAttribute('aria-pressed', 'true');

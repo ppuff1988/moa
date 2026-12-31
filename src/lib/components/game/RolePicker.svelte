@@ -30,23 +30,11 @@
 	);
 </script>
 
-<div class="role-picker">
-	<span>{$t.notes.guessRole}</span>
-	<OptionPicker
-		label={$t.notes.guessRoleOf(nickname)}
-		{options}
-		{value}
-		{disabled}
-		clearable
-		{onchange}
-	/>
-</div>
-
-<style>
-	.role-picker {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, 13rem);
-		align-items: center;
-		gap: 8px;
-	}
-</style>
+<OptionPicker
+	label={$t.notes.guessRoleOf(nickname)}
+	{options}
+	{value}
+	{disabled}
+	clearable
+	{onchange}
+/>

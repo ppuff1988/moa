@@ -94,7 +94,7 @@ describe('VotingResultPanel', () => {
 
 		const text = body.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 		expect(text).toMatch(/龍 第一名 真偽未公開/);
-		expect(text).toMatch(/蛇 第二名 真 /);
+		expect(text).toMatch(/蛇 第二名 真品 /);
 	});
 
 	it('沒有線上投票明細時仍列出前兩名', () => {

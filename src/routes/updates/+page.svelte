@@ -43,6 +43,7 @@
 		box-sizing: border-box;
 		max-width: 720px;
 		min-height: 100vh;
+		min-height: 100svh;
 		margin: 0 auto;
 		padding: 7rem 1.25rem 4rem;
 	}

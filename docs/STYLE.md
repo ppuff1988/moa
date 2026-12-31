@@ -7,7 +7,7 @@
 | 用                     | 不用               |
 | ---------------------- | ------------------ |
 | 第 N 輪、本輪          | 回合               |
-| 真／偽                 | 真品／贗品         |
+| 真品／贗品（鑑定結果） | 真／偽             |
 | 第一名／第二名（文字） | 皇冠、獎牌圖示     |
 | 許愿陣營／老朝奉陣營   | 紅方／黑方         |
 | 圖片旁寫「龍」         | 圖片旁寫「龍首」   |
@@ -39,16 +39,16 @@
 
 ## 共用元件
 
-| 元件                           | 用途                                               |
-| ------------------------------ | -------------------------------------------------- |
-| `ui/ConfirmModal.svelte`       | 確認視窗；離開或移出等動作加上 `danger`            |
-| `game/DiscussionDialog.svelte` | 內容較長的視窗，例如行動歷史                       |
-| `game/PlayerPicker.svelte`     | 點選玩家：技能、指派下一位、鑑人                   |
-| `game/SkillCard.svelte`        | 一項技能的外框與使用狀態                           |
-| `game/ClaimBadge.svelte`       | 真／偽／無法鑑定／被攻擊標籤                       |
-| `game/OptionPicker.svelte`     | 並排的單選按鈕，例如好壞人判斷、獸首說法與房間設定 |
-| `result/RoundPicks.svelte`     | 一輪入選的兩個獸首與真偽                           |
-| `room/LobbyNextStep.svelte`    | 大廳底部的下一步，判斷邏輯在 `utils/lobby-step.ts` |
+| 元件                           | 用途                                                     |
+| ------------------------------ | -------------------------------------------------------- |
+| `ui/ConfirmModal.svelte`       | 確認視窗；離開或移出等動作加上 `danger`                  |
+| `game/DiscussionDialog.svelte` | 內容較長的視窗，例如行動歷史                             |
+| `game/PlayerPicker.svelte`     | 點選玩家：技能、指派下一位、鑑人                         |
+| `game/SkillCard.svelte`        | 一項技能的外框與使用狀態                                 |
+| `game/ClaimBadge.svelte`       | 真品／贗品／無法鑑定／被攻擊標籤；公布結果用 `prominent` |
+| `game/OptionPicker.svelte`     | 並排的單選按鈕，例如好壞人判斷、獸首說法與房間設定       |
+| `result/RoundPicks.svelte`     | 一輪入選的兩個獸首與真偽                                 |
+| `room/LobbyNextStep.svelte`    | 大廳底部的下一步，判斷邏輯在 `utils/lobby-step.ts`       |
 
 短暫訊息用 `stores/notifications.ts` 的 `addNotification`，由全站共用的 `notification/NotificationManager.svelte` 顯示在畫面上方。同類型的新訊息會取代舊的；畫面上已經看得到的內容不要再跳訊息。
 

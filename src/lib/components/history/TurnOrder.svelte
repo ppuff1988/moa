@@ -8,7 +8,7 @@
 		$props();
 </script>
 
-<ol aria-label={label}>
+<ol aria-label={label} style:--rows={Math.ceil(players.length / 2)}>
 	{#each players as player (player.playerId)}
 		<li class:self={player.playerId === selfId}>
 			<span class="position">{player.position}</span>
@@ -21,13 +21,24 @@
 </ol>
 
 <style>
+	/* 先由上往下排滿左欄，再接右欄；橫著排容易被看成 1、3、5、7 */
 	ol {
+		position: relative;
 		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 4px 12px;
+		grid-template-rows: repeat(var(--rows), auto);
+		grid-auto-columns: minmax(0, 1fr);
+		grid-auto-flow: column;
+		gap: 4px 24px;
 		margin: 0;
 		padding: 0;
 		list-style: none;
+	}
+	/* 分隔線讓兩欄看起來是前後兩段 */
+	ol::before {
+		position: absolute;
+		inset: 4px auto 4px 50%;
+		border-left: 1px solid #79633c80;
+		content: '';
 	}
 	li {
 		display: flex;

@@ -1,12 +1,21 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { useI18n } from '$lib/i18n';
 	import { resolveText } from '$lib/i18n/display-text';
-	import AlignmentPicker from './AlignmentPicker.svelte';
 	import ClaimPicker from './ClaimPicker.svelte';
+	import AlignmentPicker from './AlignmentPicker.svelte';
+	import PlayerJudgment from './PlayerJudgment.svelte';
 	import PlayerNoteSummary from './PlayerNoteSummary.svelte';
-	import RolePicker from './RolePicker.svelte';
 	import { emptyNote } from '$lib/utils/discussion';
-	import type { DiscussionData, DiscussionPlayer, NoteChange } from '$lib/types/discussion';
+	import RolePicker from './RolePicker.svelte';
+	import type {
+		DiscussionData,
+		DiscussionNote,
+		DiscussionPlayer,
+		NoteChange,
+		PlayerAlignment,
+		RoleGuess
+	} from '$lib/types/discussion';
 	import type { NoteEntry } from '$lib/stores/discussionNotes';
 	const t = useI18n();
 	let {
@@ -31,20 +40,102 @@
 		onretry: (id: number) => void;
 		onresolve: (id: number, choice: 'cloud' | 'mine') => void;
 	} = $props();
+	/** 要找的對方陣營；判斷某人屬於這個陣營後，可以接著猜角色 */
+	const rivalCamp = $derived<'good' | 'bad' | undefined>(
+		data.ownerCamp ? (data.ownerCamp === 'good' ? 'bad' : 'good') : undefined
+	);
+	let list: HTMLElement;
+	/** 展開後把整位玩家捲進畫面，不被底部固定的按鈕遮住；太高時對齊上緣，從頭看起 */
+	async function open(id: number) {
+		expanded = id;
+		await tick();
+		const section = list?.querySelector<HTMLElement>(`[data-player-id="${id}"]`);
+		if (!section) return;
+		const { scrollMarginTop, scrollMarginBottom } = getComputedStyle(section);
+		const room = innerHeight - parseFloat(scrollMarginTop) - parseFloat(scrollMarginBottom);
+		section.scrollIntoView({
+			block: section.offsetHeight > room ? 'start' : 'nearest',
+			behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+		});
+	}
+	function toggle(id: number) {
+		if (expanded === id) expanded = null;
+		else void open(id);
+	}
+	function judge(id: number, value: PlayerAlignment) {
+		onedit(id, { field: 'alignment', value });
+		if (value === rivalCamp) void open(id);
+		else if (expanded === id) expanded = null;
+	}
+	function guess(id: number, value: RoleGuess | null) {
+		onedit(id, { field: 'roleGuess', value });
+		if (value) expanded = null;
+	}
 	const getNote = (id: number) => entries[`${data.round}:${id}`]?.note ?? emptyNote(id);
 </script>
 
-<div class="note-list">
+{#snippet judgment(player: DiscussionPlayer, note: DiscussionNote)}
+	<PlayerJudgment
+		nickname={player.nickname}
+		{note}
+		ownerCamp={data.ownerCamp}
+		disabled={!data.editable}
+		onchange={(change) => onedit(player.playerId, change)}
+	/>
+{/snippet}
+
+<div class="note-list" bind:this={list}>
 	{#each players as player (player.playerId)}
 		{@const note = getNote(player.playerId)}
 		{@const entry = entries[`${data.round}:${player.playerId}`]}
-		<section class="player-note">
-			<div class="player-row">
+		<section class="player-note" data-player-id={player.playerId}>
+			{#if judging}
+				{@const guessing = rivalCamp && {
+					camp: rivalCamp,
+					open: expanded === player.playerId && note.alignment === rivalCamp
+				}}
+				<div class="judging">
+					<div class="player">
+						<PlayerNoteSummary
+							{player}
+							{note}
+							artifacts={data.artifacts}
+							{orderBy}
+							isSelf={player.playerId === data.ownerPlayerId}
+							judging
+						/>
+					</div>
+					<div class="alignment">
+						<AlignmentPicker
+							nickname={player.nickname}
+							value={note.alignment}
+							roleGuess={note.roleGuess}
+							{guessing}
+							disabled={!data.editable}
+							onchange={(value) => judge(player.playerId, value)}
+							ontoggle={() => toggle(player.playerId)}
+						/>
+					</div>
+					{#if data.ownerCamp && guessing?.open}
+						<div class="guess-role">
+							<span>{$t.notes.guessRole}</span>
+							<RolePicker
+								nickname={player.nickname}
+								value={note.roleGuess}
+								ownerCamp={data.ownerCamp}
+								disabled={!data.editable}
+								onchange={(value) => guess(player.playerId, value)}
+							/>
+						</div>
+					{/if}
+					{#if note.memo}<p class="said-memo">{note.memo}</p>{/if}
+				</div>
+			{:else}
 				<button
 					type="button"
 					class="player-heading"
 					aria-expanded={expanded === player.playerId}
-					onclick={() => (expanded = expanded === player.playerId ? null : player.playerId)}
+					onclick={() => toggle(player.playerId)}
 				>
 					<PlayerNoteSummary
 						{player}
@@ -55,18 +146,8 @@
 						expanded={expanded === player.playerId}
 					/>
 				</button>
-				<AlignmentPicker
-					nickname={player.nickname}
-					value={note.alignment}
-					roleGuess={note.roleGuess}
-					disabled={!data.editable}
-					onchange={(value) => onedit(player.playerId, { field: 'alignment', value })}
-				/>
-			</div>
-			{#if judging && note.memo}<p class="said-memo">{note.memo}</p>{/if}
-			{#if expanded === player.playerId}
-				<div class="editor">
-					{#if !judging}
+				{#if expanded === player.playerId}
+					<div class="editor">
 						<ClaimPicker
 							nickname={player.nickname}
 							{note}
@@ -74,17 +155,7 @@
 							disabled={!data.editable}
 							onchange={(change) => onedit(player.playerId, change)}
 						/>
-					{/if}
-					{#if data.ownerCamp}
-						<RolePicker
-							nickname={player.nickname}
-							value={note.roleGuess}
-							ownerCamp={data.ownerCamp}
-							disabled={!data.editable}
-							onchange={(value) => onedit(player.playerId, { field: 'roleGuess', value })}
-						/>
-					{/if}
-					{#if !judging}
+						{@render judgment(player, note)}
 						<label class="memo"
 							>{$t.notes.memo}
 							<textarea
@@ -108,8 +179,8 @@
 									)}
 							></textarea>
 						</label>
-					{/if}
-				</div>
+					</div>
+				{/if}
 			{/if}
 			{#if entry?.status === 'error'}
 				<div class="save-message" role="status">
@@ -145,6 +216,8 @@
 		border-radius: 12px;
 		background: #24221ebf;
 		overflow: hidden;
+		/* 下方留給手機底部固定的「開始投票」 */
+		scroll-margin-block: 0.5rem 6.5rem;
 	}
 	button {
 		min-height: 44px;
@@ -155,24 +228,55 @@
 		cursor: default;
 		opacity: 0.65;
 	}
-	/* 手機較窄時，好壞人選擇移到下一行 */
-	.player-row {
+	/* 整列都可以點，不必對準名字 */
+	.player-heading {
+		display: block;
+		width: 100%;
+		min-height: 56px;
+		padding: 10px 12px;
+		border: 0;
+		background: transparent;
+		text-align: left;
+		touch-action: manipulation;
+	}
+	.player-heading:active,
+	.player-heading[aria-expanded='true'] {
+		background: #ffffff0a;
+	}
+	.player-heading:focus-visible {
+		outline: 2px solid #dec18a;
+		outline-offset: -3px;
+		border-radius: 12px;
+	}
+	/* 名字與選項同一行，真的放不下時選項才移到下一行 */
+	.judging {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 8px;
-		padding: 8px 10px;
+		padding: 10px;
 	}
-	.player-heading {
-		flex: 1 1 10rem;
-		min-width: 0;
-		padding: 0;
-		border: 0;
-		background: transparent;
+	.player {
+		flex: 1 1 8rem;
+	}
+	.alignment {
+		margin-left: auto;
+	}
+	.guess-role {
+		display: flex;
+		flex: 1 0 100%;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 12px;
+		color: #c8c1b4;
+		font-size: 0.875rem;
+	}
+	.guess-role > :global(.options) {
+		flex: 0 1 11rem;
 	}
 	.said-memo {
+		flex-basis: 100%;
 		margin: 0;
-		padding: 0 10px 8px;
 		color: #c8c1b4;
 		font-size: 0.875rem;
 		line-height: 1.5;
@@ -194,6 +298,7 @@
 		font-size: 0.875rem;
 	}
 	textarea {
+		scroll-margin-bottom: 6.5rem;
 		/* 平時一行，內容變長時自動加高 */
 		field-sizing: content;
 		min-height: 44px;

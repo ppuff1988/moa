@@ -131,12 +131,12 @@ src/lib/i18n/
 | 木戶加奈、姬云浮       | Kido Kana、Ji Yunfu                  |
 | 老朝奉、藥不然、鄭國渠 | Lao Chaofeng、Yao Buran、Zheng Guoqu |
 | 獸首、鼠首             | zodiac head、Rat head                |
-| 真／偽                 | Genuine／Fake                        |
+| 真品／贗品             | Genuine／Fake                        |
 | 鑑定獸首／鑑定玩家     | Appraise／Check player               |
 | 封鎖／偷襲／交換真偽   | Block／Ambush／Swap                  |
 | 鑑人階段               | Identification phase                 |
 | 行動順序／發言順序     | Turn order／Speaking order           |
-| 偏好人／未判斷／偏壞人 | Likely good／Unsure／Likely bad      |
+| 好人／未知／壞人       | Good／Unknown／Bad                   |
 | 無法鑑定               | Can't appraise                       |
 
 - 頁首空間有限，以 `common.shortName` 顯示「MOA」，大標題使用完整名稱。

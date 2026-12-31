@@ -11,15 +11,20 @@
 		nickname,
 		value,
 		roleGuess = null,
+		guessing,
 		disabled = false,
-		onchange
+		onchange,
+		ontoggle
 	}: {
 		nickname: string;
 		value: PlayerAlignment;
 		/** 有猜角色時，直接顯示在已選的陣營上 */
 		roleGuess?: DiscussionNote['roleGuess'];
+		/** 可以接著猜角色的陣營，以及猜角色的選項是否已打開 */
+		guessing?: { camp: PlayerAlignment; open: boolean };
 		disabled?: boolean;
 		onchange: (value: PlayerAlignment) => void;
+		ontoggle?: () => void;
 	} = $props();
 	const options = $derived(
 		alignmentOptions.map((option) => {
@@ -29,7 +34,8 @@
 				value: option,
 				label: role ?? label,
 				description: role ? $t.notes.alignmentWithRole(label, role) : undefined,
-				tone: tones[option]
+				tone: tones[option],
+				expanded: guessing?.camp === option ? guessing.open : undefined
 			};
 		})
 	);
@@ -41,4 +47,5 @@
 	{value}
 	{disabled}
 	onchange={(next) => next && onchange(next)}
+	{ontoggle}
 />
