@@ -1,6 +1,10 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { requireAllPlayersPresent, verifyHostWithStatus } from '$lib/server/api-helpers';
+import {
+	lockGameInStatus,
+	requireAllPlayersPresent,
+	verifyHostWithStatus
+} from '$lib/server/api-helpers';
 import { db } from '$lib/server/db';
 import { gameArtifacts, gameRounds } from '$lib/server/db/schema';
 import { and, desc, eq } from 'drizzle-orm';
@@ -39,6 +43,9 @@ export const POST: RequestHandler = async ({ request, params }) => {
 		}
 
 		const votingResult = await db.transaction(async (tx) => {
+			if (await lockGameInStatus(game.id, 'playing', tx)) {
+				throw new VotingSubmissionError('遊戲已結束', 409, 'GAME_ENDED');
+			}
 			const pauseResponse = await requireAllPlayersPresent(game.id, tx, true);
 			if (pauseResponse) {
 				throw new VotingSubmissionError('有玩家已離開房間，請等待玩家重新加入', 409, 'GAME_PAUSED');

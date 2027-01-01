@@ -1,7 +1,11 @@
 <script lang="ts">
 	import { useI18n } from '$lib/i18n';
 	import { resolveText, type DisplayText } from '$lib/i18n/display-text';
-	import { onMount, onDestroy } from 'svelte';
+	import GameHistoryList from '$lib/components/history/GameHistoryList.svelte';
+	import GameReview from '$lib/components/history/GameReview.svelte';
+	import type { GameHistoryItem } from '$lib/types/game-history';
+	import { onMount, onDestroy, tick } from 'svelte';
+	import SegmentedTabs from './SegmentedTabs.svelte';
 
 	const t = useI18n();
 
@@ -15,14 +19,6 @@
 		xuYuanWins: number;
 		laoChaoFengWins: number;
 		roleStats: Array<{ name: string; count: number }>;
-		recentGames: Array<{
-			gameId: string;
-			roleName: string;
-			camp: string;
-			result: string;
-			score: number;
-			finishedAt: string | null;
-		}>;
 	}
 
 	let stats: UserStats | null = null;
@@ -30,6 +26,12 @@
 	let error: DisplayText = '';
 	let portalTarget: HTMLElement | null = null;
 	let modalContainer: HTMLDivElement | null = null;
+	let view: 'overview' | 'records' = 'overview';
+	/** 正在回顧的對局；列表保留在背後，返回時不必重新載入 */
+	let reviewing: GameHistoryItem | null = null;
+	let content: HTMLDivElement | null = null;
+	let backButton: HTMLButtonElement | null = null;
+	let listPosition: { scrollTop: number; focus: HTMLElement | null } | null = null;
 
 	async function loadStats() {
 		isLoading = true;
@@ -78,7 +80,51 @@
 		}
 	});
 
-	$: if (typeof document !== 'undefined' && isOpen) loadStats();
+	$: if (typeof document !== 'undefined' && isOpen) openModal();
+
+	function openModal() {
+		view = 'overview';
+		reviewing = null;
+		void loadStats();
+	}
+
+	async function openReview(game: GameHistoryItem) {
+		listPosition = {
+			scrollTop: content?.scrollTop ?? 0,
+			focus: document.activeElement as HTMLElement | null
+		};
+		reviewing = game;
+		await tick();
+		content?.scrollTo(0, 0);
+		backButton?.focus();
+	}
+
+	async function closeReview() {
+		reviewing = null;
+		await tick();
+		content?.scrollTo(0, listPosition?.scrollTop ?? 0);
+		listPosition?.focus?.focus({ preventScroll: true });
+	}
+
+	function handleKeydown(event: KeyboardEvent) {
+		if (!isOpen || event.key !== 'Escape') return;
+		if (reviewing) void closeReview();
+		else onClose();
+	}
+
+	$: reviewHeading = reviewing && describeGame(reviewing, $t);
+
+	function describeGame(
+		{ startedAt, finishedAt, playerCount }: GameHistoryItem,
+		{ gameHistory, userStats }: typeof $t
+	) {
+		const players = gameHistory.playerCount(playerCount);
+		if (!finishedAt) return { day: userStats.unknownDate, meta: players };
+		const { day, time, timeRange } = gameHistory;
+		const end = new Date(finishedAt);
+		const range = startedAt ? timeRange(time(new Date(startedAt)), time(end)) : time(end);
+		return { day: day(end), meta: `${range} · ${players}` };
+	}
 
 	// Portal 功能：將 modal 容器添加到 portal target
 	$: if (portalTarget && modalContainer) {
@@ -106,6 +152,8 @@
 	}
 </script>
 
+<svelte:window on:keydown={handleKeydown} />
+
 <div bind:this={modalContainer} style="display: {isOpen ? 'block' : 'none'};">
 	{#if isOpen}
 		<!-- svelte-ignore a11y-click-events-have-key-events -->
@@ -118,10 +166,34 @@
 		>
 			<div class="modal-container" role="dialog" aria-modal="true" aria-labelledby="history-title">
 				<header class="modal-header">
-					<div>
-						<p class="modal-eyebrow">{$t.userStats.eyebrow}</p>
-						<h2 id="history-title">{$t.userStats.title}</h2>
-					</div>
+					{#if reviewHeading}
+						<button
+							class="close-btn back-btn"
+							bind:this={backButton}
+							on:click={closeReview}
+							aria-label={$t.gameHistory.back}
+						>
+							<svg
+								width="22"
+								height="22"
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="2"
+							>
+								<polyline points="15 5 8 12 15 19"></polyline>
+							</svg>
+						</button>
+						<div class="modal-title">
+							<h2 id="history-title">{$t.gameHistory.reviewTitle(reviewHeading.day)}</h2>
+							<p class="review-meta">{reviewHeading.meta}</p>
+						</div>
+					{:else}
+						<div class="modal-title">
+							<p class="modal-eyebrow">{$t.userStats.eyebrow}</p>
+							<h2 id="history-title">{$t.userStats.title}</h2>
+						</div>
+					{/if}
 					<button class="close-btn" on:click={onClose} aria-label={$t.common.close}>
 						<svg
 							width="20"
@@ -137,8 +209,27 @@
 					</button>
 				</header>
 
-				<div class="modal-content">
-					{#if isLoading}
+				<div class="modal-content" bind:this={content}>
+					{#if reviewing}
+						<GameReview gameId={reviewing.gameId} />
+					{:else}
+						<div class="view-tabs">
+							<SegmentedTabs
+								label={$t.gameHistory.viewLabel}
+								tabs={[
+									{ value: 'overview', label: $t.gameHistory.overview },
+									{ value: 'records', label: $t.gameHistory.records }
+								]}
+								value={view}
+								onchange={(value) => (view = value)}
+							/>
+						</div>
+					{/if}
+					{#if view === 'records'}
+						<div hidden={reviewing !== null}>
+							<GameHistoryList onselect={openReview} />
+						</div>
+					{:else if isLoading}
 						<div class="loading" role="status" aria-label={$t.userStats.loadingLabel}>
 							<div class="skeleton skeleton-hero"></div>
 							<div class="skeleton skeleton-line"></div>
@@ -245,51 +336,6 @@
 								</div>
 							{/if}
 						</section>
-
-						<section class="stats-section recent-section" aria-labelledby="recent-record-title">
-							<header class="section-heading">
-								<span>03</span>
-								<div>
-									<p>{$t.userStats.recentFive}</p>
-									<h3 id="recent-record-title">{$t.userStats.records}</h3>
-								</div>
-							</header>
-							{#if stats.recentGames.length > 0}
-								<ol class="game-list">
-									{#each stats.recentGames as game (game.gameId)}
-										<li
-											class="game-item"
-											class:win={game.result === '勝利'}
-											data-faction={game.camp === '許愿陣營' ? 'good' : 'bad'}
-										>
-											<span class="result-badge" class:victory={game.result === '勝利'}
-												>{$t.names.gameResult(game.result)}</span
-											>
-											<div class="game-details">
-												<div class="game-role">
-													<strong>{$t.names.role(game.roleName)}</strong><span
-														>{$t.userStats.points(game.score)}</span
-													>
-												</div>
-												<div class="game-meta">
-													<span class="game-camp">{$t.names.camp(game.camp)}</span>
-												</div>
-											</div>
-											<time class="game-date" datetime={game.finishedAt || undefined}
-												>{game.finishedAt
-													? $t.userStats.dateTime(new Date(game.finishedAt))
-													: $t.userStats.unknownDate}</time
-											>
-										</li>
-									{/each}
-								</ol>
-							{:else}
-								<div class="empty">
-									<span aria-hidden="true">—</span>
-									<p>{$t.userStats.noGames}</p>
-								</div>
-							{/if}
-						</section>
 					{/if}
 				</div>
 			</div>
@@ -357,7 +403,7 @@
 		display: flex;
 		flex: 0 0 auto;
 		align-items: center;
-		justify-content: space-between;
+		gap: 0.75rem;
 		padding: 1.35rem clamp(1.25rem, 3vw, 2rem);
 		background: rgba(255, 248, 232, 0.025);
 		border-bottom: 1px solid var(--history-line);
@@ -380,11 +426,31 @@
 		letter-spacing: -0.03em;
 	}
 
+	.modal-title {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.review-meta {
+		margin: 0.15rem 0 0;
+		color: var(--history-muted);
+		font-size: 0.8125rem;
+	}
+
+	.back-btn {
+		margin-left: -0.5rem;
+	}
+
+	.view-tabs {
+		margin-bottom: 1.25rem;
+	}
+
 	.close-btn {
+		flex: none;
 		display: grid;
 		place-items: center;
-		width: 2.5rem;
-		height: 2.5rem;
+		width: 2.75rem;
+		height: 2.75rem;
 		padding: 0;
 		color: #cfc5b8;
 		background: rgba(255, 248, 232, 0.055);
@@ -700,8 +766,7 @@
 		font-size: 0.65rem;
 	}
 
-	.role-list,
-	.game-list {
+	.role-list {
 		margin: 0;
 		padding: 0;
 		list-style: none;
@@ -753,119 +818,6 @@
 		color: var(--history-muted);
 		font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 		font-size: 0.68rem;
-		text-align: right;
-		font-variant-numeric: tabular-nums;
-	}
-
-	.game-list {
-		position: relative;
-	}
-	.game-list::before {
-		position: absolute;
-		top: 1rem;
-		bottom: 1rem;
-		left: 2.1rem;
-		width: 1px;
-		background: rgba(214, 188, 118, 0.17);
-		content: '';
-	}
-
-	.game-item {
-		position: relative;
-		display: grid;
-		grid-template-columns: 4.25rem minmax(0, 1fr) auto;
-		align-items: center;
-		gap: 1rem;
-		min-height: 5rem;
-		padding: 0.85rem 0.9rem 0.85rem 0;
-		border-bottom: 1px solid rgba(255, 248, 232, 0.08);
-		transition: background-color 180ms ease;
-	}
-
-	.game-item:last-child {
-		border-bottom: 0;
-	}
-	.game-item:hover {
-		background: rgba(214, 188, 118, 0.045);
-	}
-
-	.result-badge {
-		position: relative;
-		z-index: 1;
-		justify-self: center;
-		min-width: 2.8rem;
-		padding: 0.35rem 0.4rem;
-		color: #d8a29b;
-		background: #2b1e1b;
-		border: 1px solid rgba(169, 67, 59, 0.4);
-		border-radius: 0.25rem;
-		font-size: 0.68rem;
-		font-weight: 700;
-		text-align: center;
-	}
-
-	.result-badge.victory {
-		color: var(--history-gold-bright);
-		background: #302819;
-		border-color: rgba(214, 188, 118, 0.42);
-	}
-
-	.game-details {
-		display: flex;
-		flex-direction: column;
-		gap: 0.3rem;
-		min-width: 0;
-	}
-
-	.game-role {
-		display: flex;
-		align-items: baseline;
-		gap: 0.55rem;
-		min-width: 0;
-	}
-
-	.game-role strong {
-		overflow: hidden;
-		font-size: 0.9rem;
-		font-weight: 650;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.game-role > span {
-		flex: 0 0 auto;
-		color: var(--history-gold-bright);
-		font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-		font-size: 0.7rem;
-		font-variant-numeric: tabular-nums;
-	}
-
-	.game-meta {
-		color: var(--history-muted);
-		font-size: 0.7rem;
-	}
-
-	.game-camp::before {
-		display: inline-block;
-		width: 0.45rem;
-		height: 0.45rem;
-		margin-right: 0.4rem;
-		vertical-align: 0.02rem;
-		background: var(--camp-good-bg);
-		border: 1px solid rgba(255, 255, 255, 0.3);
-		border-radius: 0.1rem;
-		content: '';
-	}
-
-	.game-item[data-faction='bad'] .game-camp::before {
-		background: var(--camp-bad-bg);
-	}
-
-	.game-date {
-		max-width: 10rem;
-		color: #91887c;
-		font-size: 0.68rem;
-		line-height: 1.35;
 		text-align: right;
 		font-variant-numeric: tabular-nums;
 	}
@@ -935,19 +887,6 @@
 			grid-template-columns: 1.5rem minmax(4.5rem, 0.55fr) minmax(5rem, 1fr) 3rem;
 			gap: 0.5rem;
 		}
-		.game-item {
-			grid-template-columns: 3.7rem minmax(0, 1fr);
-			gap: 0.75rem;
-		}
-		.game-list::before {
-			left: 1.85rem;
-		}
-		.game-date {
-			grid-column: 2;
-			max-width: none;
-			margin-top: -0.35rem;
-			text-align: left;
-		}
 	}
 
 	@media (max-width: 430px) {
@@ -977,8 +916,7 @@
 		.modal-container,
 		.skeleton::after,
 		.close-btn,
-		.role-bar-bg span,
-		.game-item {
+		.role-bar-bg span {
 			animation: none;
 			transition: none;
 		}

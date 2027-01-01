@@ -479,8 +479,32 @@ test('8 人遊戲完成三輪、鑑人並向所有玩家顯示最終結果', asy
 			await expect(page.locator('.identification-item')).toHaveCount(3);
 		}
 
-		// 再玩一局：房主開新局，其他人免密碼加入同一個房號
 		const [host, ...guests] = participants;
+
+		// 離開結算畫面後，首頁仍可回到上一局，也能從歷史戰績回看整場
+		const reader = guests[1].page;
+		await reader.goto('/');
+		await expect(reader.getByRole('button', { name: '回到上一局' })).toBeVisible();
+		await expect(reader.getByRole('button', { name: '創建房間' })).toBeVisible();
+		await expect(async () => {
+			await reader.locator('.user-button').click();
+			await reader.getByRole('button', { name: '歷史戰績' }).click({ timeout: 1000 });
+		}).toPass({ timeout: 10_000 });
+		const history = reader.getByRole('dialog');
+		await history.getByRole('button', { name: '對局紀錄' }).click();
+		await history.locator('.game').first().click();
+		await expect(history.locator('.winner-title')).toContainText(finalResult.winner);
+		await expect(history.locator('.artifact-item')).toHaveCount(6);
+		await reader.screenshot({ path: testInfo.outputPath('history-result.png') });
+		await history.getByRole('button', { name: '我的紀錄' }).click();
+		for (const round of [1, 2, 3]) {
+			await history.getByRole('button', { name: `第 ${round} 輪` }).click();
+			await expect(history.getByRole('heading', { name: '我的筆記' })).toBeVisible();
+		}
+		await reader.screenshot({ path: testInfo.outputPath('history-mine.png') });
+		await reader.goto(gameUrl);
+
+		// 再玩一局：房主開新局，其他人免密碼加入同一個房號
 		const playAgain = (page: Page) => page.getByRole('button', { name: '再玩一局' });
 		await expect(playAgain(host.page)).toBeVisible();
 		await expect(guests[0].page.getByText('等房主按「再玩一局」')).toBeVisible();
@@ -495,6 +519,13 @@ test('8 人遊戲完成三輪、鑑人並向所有玩家顯示最終結果', asy
 		await expect(late.page.getByRole('button', { name: '加入下一局' })).toBeVisible();
 		await expect(late.page.locator('.room-number')).toHaveText(roomName!);
 		await late.page.goto(gameUrl);
+		await expect(late.page.locator('.winner-title')).toContainText(finalResult.winner);
+		// 從首頁回來也是剛打完的這一局，不會因為房號已給新局而打不開
+		await late.page.goto('/');
+		await expect(async () => {
+			await late.page.getByRole('button', { name: '回到上一局' }).click({ timeout: 1000 });
+			await expect(late.page.locator('.winner-title')).toBeVisible({ timeout: 5000 });
+		}).toPass({ timeout: 15_000 });
 		await expect(late.page.locator('.winner-title')).toContainText(finalResult.winner);
 
 		await late.page.screenshot({ path: testInfo.outputPath('rematch-guest.png') });

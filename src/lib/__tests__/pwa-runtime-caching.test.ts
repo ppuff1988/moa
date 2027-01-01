@@ -18,7 +18,10 @@ it('即時房間狀態在通用 API 快取規則之前以 NetworkOnly 排除', a
 		'/api/room/123456/discussion?round=1',
 		'/api/room/123456/discussion-notes?round=1',
 		'/api/room/123456/seating',
-		'/api/user/current-game'
+		'/api/user/current-game',
+		'/api/user/games',
+		'/api/user/games?before=1',
+		'/api/user/games/1'
 	]) {
 		expect(handlerFor(path), path).toBe('NetworkOnly');
 	}

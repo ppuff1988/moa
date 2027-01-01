@@ -1,3 +1,4 @@
+import { needsYear } from '$lib/utils/game-history';
 import {
 	displayName,
 	type AnimalName,
@@ -853,19 +854,36 @@ export const zhCN: Messages = {
 		roleAppearances: (roleName: string, count: number) => `${role(roleName)}出场 ${count} 次`,
 		times: (count: number) => `${count} 次`,
 		noRoles: '尚无角色使用数据',
-		recentFive: '最近五场',
-		records: '对局记录',
 		points: (score: number) => `${score} 分`,
 		unknownDate: '未知',
-		dateTime: (date) =>
-			date.toLocaleDateString('zh-CN', {
-				year: 'numeric',
-				month: '2-digit',
-				day: '2-digit',
-				hour: '2-digit',
-				minute: '2-digit'
-			}),
 		noGames: '尚无完成的游戏记录'
+	},
+	gameHistory: {
+		viewLabel: '历史战绩内容',
+		overview: '总览',
+		records: '对局记录',
+		today: '今天',
+		yesterday: '昨天',
+		day: (date) =>
+			`${needsYear(date) ? `${date.getFullYear()} 年 ` : ''}${date.getMonth() + 1} 月 ${date.getDate()} 日`,
+		time: (date) =>
+			date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }),
+		timeRange: (start, end) => `${start}～${end}`,
+		playerCount: (count) => `${count} 人`,
+		showEarlier: '看更早的对局',
+		loading: '加载对局记录中',
+		loadFailed: '无法加载对局记录',
+		back: '回到对局记录',
+		reviewTitle: (day) => `${day}的对局`,
+		reviewLabel: '这场对局的内容',
+		result: '结果',
+		mine: '我的记录',
+		privacy: '这一页只有你看得到，不能修改',
+		myNotes: '我的笔记',
+		playerAndRole: '玩家与角色',
+		judgment: '判断',
+		memos: '备注',
+		noNotes: '这一轮没有写笔记。'
 	},
 	editProfile: {
 		title: '编辑个人资料',
@@ -901,6 +919,8 @@ export const zhCN: Messages = {
 		subtitle: '运用智慧与判断，识破局中真伪',
 		backToRoom: '回到房间',
 		backToRoomHint: '继续进行中的游戏',
+		backToLastGame: '回到上一局',
+		backToLastGameHint: '看结果，或和大家再玩一局',
 		leaveRoomHint: '退出当前的房间',
 		createRoom: '创建房间',
 		createRoomHint: '担任房主，邀朋友一起玩',

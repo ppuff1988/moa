@@ -1,3 +1,4 @@
+import { needsYear } from '$lib/utils/game-history';
 import type { Locale } from '../locale';
 
 /** 緊接在數字之後的單位。中文沒有單複數，因此忽略數量；其他語言可依數量變化。 */
@@ -805,19 +806,36 @@ export const zhTW = {
 		roleAppearances: (roleName: string, count: number) => `${roleName}出場 ${count} 次`,
 		times: (count: number) => `${count} 次`,
 		noRoles: '尚無角色使用資料',
-		recentFive: '最近五場',
-		records: '對局紀錄',
 		points: (score: number) => `${score} 分`,
 		unknownDate: '未知',
-		dateTime: (date: Date) =>
-			date.toLocaleDateString('zh-TW', {
-				year: 'numeric',
-				month: '2-digit',
-				day: '2-digit',
-				hour: '2-digit',
-				minute: '2-digit'
-			}),
 		noGames: '尚無完成的遊戲記錄'
+	},
+	gameHistory: {
+		viewLabel: '歷史戰績內容',
+		overview: '總覽',
+		records: '對局紀錄',
+		today: '今天',
+		yesterday: '昨天',
+		day: (date: Date) =>
+			`${needsYear(date) ? `${date.getFullYear()} 年 ` : ''}${date.getMonth() + 1} 月 ${date.getDate()} 日`,
+		time: (date: Date) =>
+			date.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }),
+		timeRange: (start: string, end: string) => `${start}～${end}`,
+		playerCount: (count: number) => `${count} 人`,
+		showEarlier: '看更早的對局',
+		loading: '載入對局紀錄中',
+		loadFailed: '無法載入對局紀錄',
+		back: '回到對局紀錄',
+		reviewTitle: (day: string) => `${day}的對局`,
+		reviewLabel: '這場對局的內容',
+		result: '結果',
+		mine: '我的紀錄',
+		privacy: '這一頁只有你看得到，不能修改',
+		myNotes: '我的筆記',
+		playerAndRole: '玩家與角色',
+		judgment: '判斷',
+		memos: '備註',
+		noNotes: '這一輪沒有寫筆記。'
 	},
 	editProfile: {
 		title: '編輯個人資料',
@@ -853,6 +871,8 @@ export const zhTW = {
 		subtitle: '運用智慧與判斷，識破局中真偽',
 		backToRoom: '回到房間',
 		backToRoomHint: '繼續進行中的遊戲',
+		backToLastGame: '回到上一局',
+		backToLastGameHint: '看結果，或和大家再玩一局',
 		leaveRoomHint: '退出目前的房間',
 		createRoom: '創建房間',
 		createRoomHint: '擔任房主，邀朋友一起玩',

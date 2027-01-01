@@ -5,6 +5,7 @@ import { db } from './db';
 import type { Game, GamePlayer, GameRound, Role, User } from './db/schema';
 import { gamePlayers, gameRounds, games, roles, user as userTable } from './db/schema';
 import { lucia } from './lucia';
+import type { GameStatus } from '$lib/types/game';
 
 // ==================== 類型定義 ====================
 
@@ -96,6 +97,10 @@ const ErrorResponses = {
 			{ status: 400 }
 		);
 	},
+	statusChanged: (status: GameStatus) =>
+		status === 'finished' || status === 'terminated'
+			? json({ success: false, code: 'GAME_ENDED', message: '遊戲已結束' }, { status: 409 })
+			: json({ success: false, message: '遊戲狀態已改變，請重新整理' }, { status: 409 }),
 	wrongHostStatus: (requiredStatus: string) => {
 		const statusMessages: Record<string, string> = {
 			waiting: '只能在等待階段執行此操作',
@@ -129,6 +134,24 @@ export async function requireAllPlayersPresent(
 	return activePlayers.some((player) => player.roomPresence === 'left')
 		? ErrorResponses.gamePaused()
 		: null;
+}
+
+/**
+ * 鎖定房間並確認仍在預期的狀態；不符合時回傳錯誤。
+ * 避免房間提前結束後，已經送出的投票或結算又寫入並改變狀態。
+ */
+export async function lockGameInStatus(
+	gameId: string,
+	requiredStatus: GameStatus,
+	transaction: ActionTransaction
+): Promise<Response | null> {
+	const [game] = await transaction
+		.select({ status: games.status })
+		.from(games)
+		.where(eq(games.id, gameId))
+		.for('update');
+	if (!game) return ErrorResponses.roomNotFound();
+	return game.status === requiredStatus ? null : ErrorResponses.statusChanged(game.status);
 }
 
 /**

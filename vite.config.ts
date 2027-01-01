@@ -71,7 +71,7 @@ export default defineConfig({
 				runtimeCaching: [
 					{
 						// 房間狀態與私人資料必須即時；舊快取無法辨識同一回合內較舊的階段
-						urlPattern: /\/api\/(?:room\/|user\/current-game(?:\?|$))/,
+						urlPattern: /\/api\/(?:room\/|user\/(?:current-game|games)(?:[/?]|$))/,
 						handler: 'NetworkOnly'
 					},
 					{

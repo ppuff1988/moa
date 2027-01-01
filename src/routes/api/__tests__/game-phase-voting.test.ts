@@ -163,6 +163,29 @@ describe('Game Phase APIs - Discussion and Voting', () => {
 			expect(otherPlayerState).not.toHaveProperty('voteTotals');
 		});
 
+		it('投票與重新連線後的恢復同時進行時，不會互相等待而失敗', async () => {
+			const room = await createVotingGame(true);
+			const pause = () => new Promise((resolve) => setTimeout(resolve, 300));
+			let resume!: Promise<Response>;
+			let vote!: Promise<Response>;
+
+			// 先占住這場遊戲，讓兩個請求依序排隊，再同時放行
+			await db.transaction(async (tx) => {
+				await tx.select().from(games).where(eq(games.id, room.gameId)).for('update');
+				resume = fetch(
+					`${API_BASE}/api/room/${encodeURIComponent(room.roomName)}/resume-paused-game`,
+					{ method: 'POST', headers: { Authorization: `Bearer ${testUsers[1].token}` } }
+				);
+				await pause();
+				vote = submitOnlineVotes(room.roomName, testUsers[0].token, { [room.artifacts[0].id]: 1 });
+				await pause();
+			});
+
+			expect((await resume).status).toBe(200);
+			expect((await vote).status).toBe(200);
+			expect(await (await vote).json()).toMatchObject({ hasSubmitted: true, chipBalance: 1 });
+		});
+
 		it('最後一位玩家提交後自動公布四個獸首的彩色籌碼明細', async () => {
 			const room = await createVotingGame(true);
 			const endpoint = `${API_BASE}/api/room/${encodeURIComponent(room.roomName)}`;

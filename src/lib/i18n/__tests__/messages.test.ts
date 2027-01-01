@@ -5,7 +5,7 @@ import { LOCALES } from '../locale';
 
 /** 展開字典，函式以固定參數執行，取得每一句實際顯示的文字。 */
 function flatten(value: unknown, path = ''): [path: string, text: unknown][] {
-	if (typeof value === 'function' && path === '/userStats/dateTime') {
+	if (typeof value === 'function' && ['/gameHistory/day', '/gameHistory/time'].includes(path)) {
 		return [[path, value(new Date(2026, 0, 2, 15, 4))]];
 	}
 	if (typeof value === 'function') return [[path, value('1', '1', '1')]];
@@ -70,7 +70,7 @@ describe('名稱對照', () => {
 });
 
 describe('英文字典', () => {
-	const { common, names, game, voting, leaderboard, userStats } = getMessages('en');
+	const { common, names, game, voting, leaderboard, userStats, gameHistory } = getMessages('en');
 
 	it('除了印章裝飾字與括號內的原名，沒有殘留中文', () => {
 		const leftovers = flatten(getMessages('en')).filter(
@@ -104,8 +104,13 @@ describe('英文字典', () => {
 	});
 
 	it('日期依語言顯示', () => {
-		const date = new Date(2026, 0, 2, 15, 4);
-		expect(userStats.dateTime(date)).toMatch(/^Jan 2, 2026, 3:04\sPM$/);
-		expect(getMessages('zh-TW').userStats.dateTime(date)).toMatch(/^2026\/01\/02\s下午03:04$/);
+		const date = new Date(2020, 0, 2, 15, 4);
+		const zh = getMessages('zh-TW').gameHistory;
+		expect(gameHistory.day(date)).toBe('Jan 2, 2020');
+		expect(gameHistory.time(date)).toBe('15:04');
+		expect(zh.day(date)).toBe('2020 年 1 月 2 日');
+		expect(zh.time(date)).toBe('15:04');
+		// 近期的日期省略年份，剛跨年時也一樣
+		expect(zh.day(new Date())).toMatch(/^\d+ 月 \d+ 日$/);
 	});
 });
