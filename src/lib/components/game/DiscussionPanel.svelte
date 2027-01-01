@@ -5,7 +5,7 @@
 	import type { DiscussionData } from '$lib/types/discussion';
 	import { createDiscussionNotes } from '$lib/stores/discussionNotes';
 	import { fetchDiscussion, fetchNotes, saveDiscussionNote } from '$lib/services/discussionService';
-	import { emptyNote } from '$lib/utils/discussion';
+	import { emptyNote, hasClaim } from '$lib/utils/discussion';
 	import DiscussionArtifacts from './DiscussionArtifacts.svelte';
 	import DiscussionNotes from './DiscussionNotes.svelte';
 	import ArtifactClaimsView from './ArtifactClaimsView.svelte';
@@ -139,10 +139,21 @@
 			lastRound = round;
 			lastPhase = phase;
 			void load(target).then(() => {
+				if (enteringDiscussion) openFirstSpeaker();
 				if (arrivedFromEarlierPhase) void scrollToTop();
 			});
 		});
 	});
+	/** 直接打開第一位還沒記錄的發言者；重新整理後也會接著上次的進度 */
+	function openFirstSpeaker() {
+		const discussion = data;
+		if (destroyed || !discussion?.editable || !discussion.seatOrder || expanded !== null) return;
+		expanded =
+			sortedPlayers.find(({ playerId }) => {
+				const note = $notes[`${discussion.round}:${playerId}`]?.note;
+				return !note || !hasClaim(note, discussion.artifacts);
+			})?.playerId ?? null;
+	}
 	/** 行動階段可能停在頁面下方；進入發言時回到筆記開頭 */
 	async function scrollToTop() {
 		await tick();

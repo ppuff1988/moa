@@ -15,7 +15,10 @@ export interface DiscussionPlayer {
 export interface DiscussionNote {
 	subjectPlayerId: number;
 	artifactClaims: Record<string, ArtifactClaim>;
+	/** 自述這一輪被攻擊；與 claimedUnable 擇一，成立時沒有獸首說法 */
 	claimedAttacked: boolean;
+	/** 自述這一輪無法鑑定，沒有指明獸首 */
+	claimedUnable: boolean;
 	alignment: PlayerAlignment;
 	/** 猜測的角色；陣營一定與 alignment 一致 */
 	roleGuess: RoleGuess | null;
@@ -25,6 +28,7 @@ export interface DiscussionNote {
 export type NoteChange =
 	| { field: 'artifact'; artifactId: number; value: ArtifactClaim | null }
 	| { field: 'claimedAttacked'; value: boolean }
+	| { field: 'claimedUnable'; value: boolean }
 	| { field: 'alignment'; value: PlayerAlignment }
 	| { field: 'roleGuess'; value: RoleGuess | null }
 	| { field: 'memo'; value: string };

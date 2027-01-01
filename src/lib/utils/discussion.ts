@@ -6,7 +6,8 @@ import type {
 	RoleGuess
 } from '$lib/types/discussion';
 
-export const claimOptions = ['genuine', 'fake', 'unable'] as const;
+/** 可對單一獸首記錄的說法；舊筆記可能還有 unable，仍可顯示 */
+export const claimOptions = ['genuine', 'fake'] as const;
 export const alignmentOptions = ['good', 'unknown', 'bad'] as const;
 export const roleGuessOptions = ['許愿', '方震', '老朝奉', '藥不然'] as const;
 const roleCamps: Record<RoleGuess, PlayerAlignment> = {
@@ -22,6 +23,7 @@ export function emptyNote(subjectPlayerId: number): DiscussionNote {
 		subjectPlayerId,
 		artifactClaims: {},
 		claimedAttacked: false,
+		claimedUnable: false,
 		alignment: 'unknown',
 		roleGuess: null,
 		memo: '',
@@ -29,8 +31,14 @@ export function emptyNote(subjectPlayerId: number): DiscussionNote {
 	};
 }
 export function applyNoteChange(note: DiscussionNote, change: NoteChange): DiscussionNote {
-	if (change.field === 'claimedAttacked' && change.value)
-		return { ...note, claimedAttacked: true, artifactClaims: {} };
+	// 整輪的說法只能有一種，也不會再有獸首說法
+	if ((change.field === 'claimedAttacked' || change.field === 'claimedUnable') && change.value)
+		return {
+			...note,
+			claimedAttacked: change.field === 'claimedAttacked',
+			claimedUnable: change.field === 'claimedUnable',
+			artifactClaims: {}
+		};
 	// 猜了角色就等於判斷了陣營；改判陣營時，不相符的角色一併取消
 	if (change.field === 'roleGuess')
 		return {
@@ -45,10 +53,10 @@ export function applyNoteChange(note: DiscussionNote, change: NoteChange): Discu
 			roleGuess: guessedCamp(note.roleGuess) === change.value ? note.roleGuess : null
 		};
 	if (change.field !== 'artifact') return { ...note, [change.field]: change.value };
-	const artifactClaims = note.claimedAttacked ? {} : { ...note.artifactClaims };
+	const artifactClaims = roundClaim(note) ? {} : { ...note.artifactClaims };
 	if (change.value === null) delete artifactClaims[change.artifactId];
 	else artifactClaims[change.artifactId] = change.value;
-	return { ...note, artifactClaims, claimedAttacked: false };
+	return { ...note, artifactClaims, claimedAttacked: false, claimedUnable: false };
 }
 export function parseNotePatch(input: unknown): NotePatch {
 	const invalid = () => {
@@ -86,7 +94,7 @@ export function parseNotePatch(input: unknown): NotePatch {
 				(typeof change.value !== 'string' || !['genuine', 'fake', 'unable'].includes(change.value)))
 		)
 			return invalid();
-	} else if (change.field === 'claimedAttacked') {
+	} else if (change.field === 'claimedAttacked' || change.field === 'claimedUnable') {
 		if (typeof change.value !== 'boolean') return invalid();
 	} else if (change.field === 'memo') {
 		if (typeof change.value !== 'string' || change.value.length > 500) return invalid();
@@ -105,13 +113,20 @@ export function zodiacImage(animal: string) {
 	return `/zodiac/zodiac_${String(index).padStart(2, '0')}.png`;
 }
 
-type Claims = Pick<DiscussionNote, 'claimedAttacked' | 'artifactClaims'>;
+type RoundClaims = Pick<DiscussionNote, 'claimedAttacked' | 'claimedUnable'>;
+type Claims = RoundClaims & Pick<DiscussionNote, 'artifactClaims'>;
 
-/** 有記錄說法的獸首；自述被攻擊時整輪無法鑑定，不逐一列出 */
+/** 玩家對這一輪的說法，沒有指明獸首 */
+export function roundClaim(note: RoundClaims): 'attacked' | 'unable' | null {
+	if (note.claimedAttacked) return 'attacked';
+	return note.claimedUnable ? 'unable' : null;
+}
+
+/** 有記錄說法的獸首；自述被攻擊或無法鑑定時不逐一列出 */
 export function claimedArtifacts<T extends { id: number }>(note: Claims, artifacts: T[]): T[] {
-	return note.claimedAttacked ? [] : artifacts.filter(({ id }) => note.artifactClaims[id]);
+	return roundClaim(note) ? [] : artifacts.filter(({ id }) => note.artifactClaims[id]);
 }
 
 export function hasClaim(note: Claims, artifacts: { id: number }[]): boolean {
-	return note.claimedAttacked || claimedArtifacts(note, artifacts).length > 0;
+	return roundClaim(note) !== null || claimedArtifacts(note, artifacts).length > 0;
 }

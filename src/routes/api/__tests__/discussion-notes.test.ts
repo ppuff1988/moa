@@ -174,6 +174,7 @@ describe('discussion and private notes API', () => {
 			subjectPlayerId: ids[2],
 			artifactClaims: {},
 			claimedAttacked: false,
+			claimedUnable: false,
 			alignment: 'bad',
 			roleGuess: null,
 			memo: '',
@@ -292,6 +293,7 @@ describe('discussion and private notes API', () => {
 		expect(note.artifactClaims).toEqual({});
 		expect(note).toMatchObject({
 			claimedAttacked: true,
+			claimedUnable: false,
 			version: 2
 		});
 		const corrected = await call('discussion-notes', 1, {

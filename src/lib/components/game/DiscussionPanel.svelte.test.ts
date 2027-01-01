@@ -69,10 +69,12 @@ it('edits a private alignment inline and keeps it through sorting, views and cle
 		phase: 'discussion'
 	});
 	const heading = screen.getByRole('button', { name: /發言 2.*小美/ });
-	await expect.element(heading).toBeVisible();
-	// 發言時先點開玩家才判斷；整列都能點
 	await heading.click();
 	const judgment = screen.getByRole('group', { name: '小美的陣營判斷' });
+	// 聽發言時只記說法，不放好壞人
+	await expect.element(screen.getByRole('group', { name: '記錄小美的鼠首說法' })).toBeVisible();
+	await expect.element(judgment).not.toBeInTheDocument();
+	await screen.getByRole('button', { name: '依行動', exact: true }).click();
 	const expectChosen = (name: string) =>
 		expect
 			.element(judgment.getByRole('button', { name, exact: true }))
@@ -81,16 +83,12 @@ it('edits a private alignment inline and keeps it through sorting, views and cle
 	await judgment.getByRole('button', { name: '壞人', exact: true }).click();
 	await expectChosen('壞人');
 	await expect.poll(() => note.version).toBe(1);
-	// 收起後以標籤顯示判斷
-	await heading.click();
-	await expect.element(judgment).not.toBeInTheDocument();
-	await expect.element(screen.getByRole('button', { name: /小美.*壞人/ })).toBeVisible();
-	await heading.click();
-	await screen.getByRole('button', { name: '依行動', exact: true }).click();
-	await expectChosen('壞人');
+	// 依發言時以標籤顯示判斷
+	await screen.getByRole('button', { name: '依發言', exact: true }).click();
+	await expect.element(screen.getByRole('button', { name: /發言 2.*小美.*壞人/ })).toBeVisible();
 	await screen.getByRole('button', { name: '按獸首對照', exact: true }).click();
 	await screen.getByRole('button', { name: '按玩家記錄', exact: true }).click();
-	await screen.getByRole('button', { name: '依發言', exact: true }).click();
+	await screen.getByRole('button', { name: '依行動', exact: true }).click();
 	await expectChosen('壞人');
 	await judgment.getByRole('button', { name: '未知', exact: true }).click();
 	await expectChosen('未知');
@@ -118,8 +116,7 @@ it('shows saved alignment but disables editing when a game has ended', async () 
 		phase: 'finished'
 	});
 	await screen.getByRole('button', { name: '私人筆記', exact: true }).click();
-	const heading = screen.getByRole('button', { name: /發言 2.*小美/ });
-	await heading.click();
+	await screen.getByRole('button', { name: '依行動', exact: true }).click();
 	const judgment = screen.getByRole('group', { name: '小美的陣營判斷' });
 	await expect
 		.element(judgment.getByRole('button', { name: '好人', exact: true }))
@@ -161,9 +158,7 @@ it.each([6, 7, 8])(
 			currentRound: 1,
 			phase: 'discussion'
 		});
-		await screen
-			.getByRole('button', { name: new RegExp(`發言 1.*${players[0].nickname}`) })
-			.click();
+		await screen.getByRole('button', { name: '依行動', exact: true }).click();
 		const group = screen.getByRole('group', { name: `${players[0].nickname}的陣營判斷` });
 		for (const width of [375, 390, 430, 1024, 1440]) {
 			await page.viewport(width, 844);
@@ -307,7 +302,10 @@ it('shows both positions, edits privately, and keeps the claim when switching vi
 		phase: 'discussion'
 	});
 	await expect.element(screen.getByText('私人筆記・只有你看得到')).toBeVisible();
-	await screen.getByRole('button', { name: /發言 1.*小安/ }).click();
+	// 進入發言時自動打開第一位
+	await expect
+		.element(screen.getByRole('button', { name: /發言 1.*小安/ }))
+		.toHaveAttribute('aria-expanded', 'true');
 	await expect.element(screen.getByRole('button', { name: /發言 1 行動 2 小安/ })).toBeVisible();
 	const ratClaim = screen.getByRole('group', { name: '記錄小安的鼠首說法' });
 	const fake = ratClaim.getByRole('button', { name: '贗品', exact: true });
@@ -334,14 +332,7 @@ it('shows both positions, edits privately, and keeps the claim when switching vi
 		.click();
 	await screen.getByRole('button', { name: '依發言', exact: true }).click();
 	await expect.element(screen.getByRole('group', { name: '記錄小安的鼠首說法' })).toBeVisible();
-	await screen.getByRole('button', { name: /發言 2.*小美/ }).click();
-	await expect
-		.element(
-			screen
-				.getByRole('group', { name: '小美的陣營判斷' })
-				.getByRole('button', { name: '好人', exact: true })
-		)
-		.toHaveAttribute('aria-pressed', 'true');
+	await expect.element(screen.getByRole('button', { name: /發言 2.*小美.*好人/ })).toBeVisible();
 	await screen.getByRole('button', { name: '按獸首對照', exact: true }).click();
 	const table = screen.getByRole('table', { name: '按獸首對照' });
 	const cells = (row: RegExp) =>
@@ -417,16 +408,102 @@ it('keeps four own results in one compact row on phones and places reference bes
 		.getBoundingClientRect();
 	expect(left.right).toBeLessThanOrEqual(right.left);
 	await screen.getByRole('button', { name: /發言 1.*小安/ }).click();
-	const first = screen
-		.getByRole('group', { name: '記錄小安的鼠首說法' })
-		.element()
-		.getBoundingClientRect();
-	const second = screen
-		.getByRole('group', { name: '記錄小安的牛首說法' })
-		.element()
-		.getBoundingClientRect();
-	expect(Math.round(first.top)).toBe(Math.round(second.top));
-	expect(first.right).toBeLessThan(second.left);
+	// 整輪的說法跨越四個獸首，放在同一張表的右側
+	const box = (name: string) =>
+		screen.getByRole('group', { name }).element().getBoundingClientRect();
+	const wholeRound = box('記錄小安這一輪被攻擊或無法鑑定');
+	expect(wholeRound.left).toBeGreaterThanOrEqual(box('記錄小安的鼠首說法').right - 1);
+	expect(Math.abs(wholeRound.top - box('記錄小安的鼠首說法').top)).toBeLessThan(2);
+	expect(Math.abs(wholeRound.bottom - box('記錄小安的兔首說法').bottom)).toBeLessThan(2);
+});
+
+it('照發言順序按「下一位」記錄，最後一位記完後全部收起，重新整理後接著記', async () => {
+	const saved = new Map<number, DiscussionNote>();
+	vi.stubGlobal(
+		'fetch',
+		vi.fn(async (url: string, options?: RequestInit) => {
+			if (options?.method === 'PATCH') {
+				const patch = JSON.parse(options.body as string) as NotePatch;
+				const before = saved.get(patch.subjectPlayerId) ?? emptyNote(patch.subjectPlayerId);
+				const note = { ...applyNoteChange(before, patch.change), version: before.version + 1 };
+				saved.set(patch.subjectPlayerId, note);
+				return new Response(JSON.stringify({ conflict: false, note }));
+			}
+			return new Response(
+				JSON.stringify(url.includes('discussion-notes') ? { notes: [...saved.values()] } : data)
+			);
+		})
+	);
+	const props = { roomName: 'test', userId: 100, currentRound: 1, phase: 'discussion' };
+	const screen = render(DiscussionPanel, props);
+	const heading = (name: RegExp) => screen.getByRole('button', { name });
+	const unable = (nickname: string) =>
+		screen
+			.getByRole('group', { name: `記錄${nickname}這一輪被攻擊或無法鑑定` })
+			.getByRole('button', { name: '無法鑑定', exact: true });
+	await expect.element(heading(/發言 1.*小安/)).toHaveAttribute('aria-expanded', 'true');
+	await unable('小安').click();
+	await expect.poll(() => saved.get(1)?.claimedUnable).toBe(true);
+
+	await screen.unmount();
+	const reloaded = render(DiscussionPanel, props);
+	await expect
+		.element(reloaded.getByRole('button', { name: /發言 2.*小美/ }))
+		.toHaveAttribute('aria-expanded', 'true');
+	await reloaded.getByRole('button', { name: /發言 1.*小安/ }).click();
+	await reloaded.getByRole('button', { name: '下一位：小美', exact: true }).click();
+	await expect
+		.element(reloaded.getByRole('button', { name: /發言 1.*小安.*無法鑑定/ }))
+		.toHaveAttribute('aria-expanded', 'false');
+	await expect
+		.element(reloaded.getByRole('button', { name: /發言 2.*小美/ }))
+		.toHaveAttribute('aria-expanded', 'true');
+	await reloaded.getByRole('button', { name: '記完了', exact: true }).click();
+	await expect
+		.element(reloaded.getByRole('button', { name: /發言 2.*小美/ }))
+		.toHaveAttribute('aria-expanded', 'false');
+});
+
+it('備註平時收成按鈕，點開後直接輸入，寫過的會一直顯示', async () => {
+	let note = emptyNote(1);
+	vi.stubGlobal(
+		'fetch',
+		vi.fn(async (url: string, options?: RequestInit) => {
+			if (options?.method === 'PATCH') {
+				const patch = JSON.parse(options.body as string) as NotePatch;
+				note = { ...applyNoteChange(note, patch.change), version: note.version + 1 };
+				return new Response(JSON.stringify({ conflict: false, note }));
+			}
+			return new Response(
+				JSON.stringify(url.includes('discussion-notes') ? { notes: [note] } : data)
+			);
+		})
+	);
+	const screen = render(DiscussionPanel, {
+		roomName: 'test',
+		userId: 100,
+		currentRound: 1,
+		phase: 'discussion'
+	});
+	const memo = screen.getByLabelText('備註（選填）');
+	const addMemo = screen.getByRole('button', { name: '＋備註', exact: true });
+	await expect.element(addMemo).toBeVisible();
+	await expect.element(memo).not.toBeInTheDocument();
+	await addMemo.click();
+	await expect.element(memo).toHaveFocus();
+	await expect.element(addMemo).not.toBeInTheDocument();
+	await memo.fill('龍首無法鑑定');
+	await expect.poll(() => note.memo).toBe('龍首無法鑑定');
+	// 清空時欄位不會在輸入途中消失
+	await memo.fill('');
+	await expect.poll(() => note.memo).toBe('');
+	await expect.element(memo).toBeVisible();
+	await memo.fill('龍首無法鑑定');
+	await expect.poll(() => note.memo).toBe('龍首無法鑑定');
+	const heading = screen.getByRole('button', { name: /發言 1.*小安/ });
+	await heading.click();
+	await heading.click();
+	await expect.element(memo).toHaveValue('龍首無法鑑定');
 });
 
 it('marks attacked for the whole round and allows correcting it', async () => {
@@ -459,8 +536,8 @@ it('marks attacked for the whole round and allows correcting it', async () => {
 		.element(screen.getByRole('checkbox', { name: '自述被攻擊' }))
 		.not.toBeInTheDocument();
 	const attacked = screen
-		.getByRole('group', { name: '記錄小安整輪被攻擊' })
-		.getByRole('button', { name: '被攻擊・無法鑑定', exact: true });
+		.getByRole('group', { name: '記錄小安這一輪被攻擊或無法鑑定' })
+		.getByRole('button', { name: '被攻擊', exact: true });
 	const claim = (animal: string, name: string) =>
 		screen
 			.getByRole('group', { name: `記錄小安的${animal}首說法` })
@@ -522,6 +599,8 @@ it('沒有座位的舊局只能依行動排序，仍可記錄獸首說法', asyn
 	});
 	await screen.getByRole('button', { name: /小安/ }).click();
 	await expect.element(screen.getByRole('group', { name: '記錄小安的鼠首說法' })).toBeVisible();
+	await expect.element(screen.getByRole('group', { name: '小安的陣營判斷' })).toBeVisible();
+	await expect.element(screen.getByRole('group', { name: '猜小安的角色' })).toBeVisible();
 });
 
 it.each(['action', 'discussion'])(
@@ -575,6 +654,77 @@ it.each(['action', 'discussion'])(
 	}
 );
 
+it('按獸首對照時，依行動順序把每個人說的那一格連成一條線', async () => {
+	const players = [1, 2, 3, 4].map((id) => ({
+		...data.players[0],
+		playerId: id,
+		nickname: `玩家${id}`,
+		speakingPosition: id,
+		actionPosition: 5 - id
+	}));
+	const notes = [
+		{ ...emptyNote(1), artifactClaims: { 10: 'genuine' } },
+		{ ...emptyNote(2), claimedUnable: true },
+		{ ...emptyNote(4), artifactClaims: { 11: 'fake' } }
+	];
+	vi.stubGlobal(
+		'fetch',
+		vi.fn(
+			async (url: string) =>
+				new Response(
+					JSON.stringify(
+						url.includes('discussion-notes')
+							? { notes }
+							: { ...data, players, seatOrder: [1, 2, 3, 4] }
+					)
+				)
+		)
+	);
+	await page.viewport(430, 844);
+	const screen = render(DiscussionPanel, {
+		roomName: 'test',
+		userId: 100,
+		currentRound: 1,
+		phase: 'discussion'
+	});
+	await screen.getByRole('button', { name: '按獸首對照', exact: true }).click();
+	const table = screen.getByRole('table', { name: '按獸首對照' });
+	await expect.element(table).toBeVisible();
+	// 沒有記錄的玩家 3 略過；換寬度後線仍接在標籤上
+	for (const width of [430, 320]) {
+		await page.viewport(width, 844);
+		await expect
+			.poll(() => {
+				const origin = table.element().getBoundingClientRect();
+				const [first, second, third] = [/玩家4/, /玩家2/, /玩家1/].map((name) =>
+					screen
+						.getByRole('row', { name })
+						.element()
+						.querySelector('.claim-badge')!
+						.getBoundingClientRect()
+				);
+				const expected = [
+					[first, second],
+					[second, third]
+				].flatMap(([from, to]) => [
+					from.left + from.width / 2 - origin.left,
+					from.bottom - origin.top,
+					to.left + to.width / 2 - origin.left,
+					to.top - origin.top
+				]);
+				const drawn = (document.querySelector('.line path')!.getAttribute('d') ?? '')
+					.split(/[ML ]/)
+					.filter(Boolean)
+					.map(Number);
+				return (
+					drawn.length === expected.length &&
+					drawn.every((value, index) => Math.abs(value - expected[index]) < 1)
+				);
+			})
+			.toBe(true);
+	}
+});
+
 it('回看先前回合時顯示鎖定說明，且不能修改', async () => {
 	vi.stubGlobal(
 		'fetch',
@@ -595,7 +745,7 @@ it('回看先前回合時顯示鎖定說明，且不能修改', async () => {
 		currentRound: 2,
 		phase: 'discussion'
 	});
-	await screen.getByRole('button', { name: /發言 2.*小美/ }).click();
+	await screen.getByRole('button', { name: '依行動', exact: true }).click();
 	const good = screen
 		.getByRole('group', { name: '小美的陣營判斷' })
 		.getByRole('button', { name: '好人', exact: true });
@@ -641,7 +791,7 @@ it('投票時不必打開筆記就看得到本輪自己的鑑定，回看先前�
 	await expect.element(mine('贗品')).not.toBeInTheDocument();
 });
 
-it.each(['依發言', '依行動'])('%s可以猜角色，並一併標記陣營', async (order) => {
+it('依行動可以猜角色，並一併標記陣營', async () => {
 	let note = emptyNote(2);
 	vi.stubGlobal(
 		'fetch',
@@ -662,11 +812,10 @@ it.each(['依發言', '依行動'])('%s可以猜角色，並一併標記陣營',
 		currentRound: 1,
 		phase: 'discussion'
 	});
-	await screen.getByRole('button', { name: order, exact: true }).click();
+	await screen.getByRole('button', { name: '依行動', exact: true }).click();
 	const judgment = screen.getByRole('group', { name: '小美的陣營判斷' });
-	// 依行動時按「壞人」就會帶出可猜的角色
-	if (order === '依行動') await judgment.getByRole('button', { name: '壞人' }).click();
-	else await screen.getByRole('button', { name: /小美/ }).click();
+	// 按「壞人」就會帶出可猜的角色
+	await judgment.getByRole('button', { name: '壞人' }).click();
 	const suspects = screen.getByRole('group', { name: '猜小美的角色' });
 	await expect.element(suspects).toBeVisible();
 	expect(
@@ -677,43 +826,34 @@ it.each(['依發言', '依行動'])('%s可以猜角色，並一併標記陣營',
 	).toEqual(['老朝奉', '藥不然']);
 	await suspects.getByRole('button', { name: '老朝奉', exact: true }).click();
 	await expect.poll(() => note).toMatchObject({ roleGuess: '老朝奉', alignment: 'bad' });
-	await expect
-		.element(
-			judgment.getByRole('button', {
-				name: order === '依行動' ? '壞人：老朝奉' : '壞人',
-				exact: true
-			})
-		)
-		.toHaveAttribute('aria-pressed', 'true');
-	if (order === '依發言')
-		await expect
-			.element(screen.getByRole('button', { name: /小美.*壞人：\s*老朝奉/ }))
-			.toBeVisible();
-	if (order === '依行動') {
-		// 選好角色自動收起，再點一次可以重新打開修改
-		const chosen = judgment.getByRole('button', { name: '壞人：老朝奉' });
-		await expect.element(chosen).toHaveTextContent('老朝奉');
-		await expect.element(suspects).not.toBeInTheDocument();
-		await chosen.click();
-		await expect.element(suspects).toBeVisible();
-	}
+	// 選好角色自動收起，再點一次可以重新打開修改
+	const chosen = judgment.getByRole('button', { name: '壞人：老朝奉' });
+	await expect.element(chosen).toHaveAttribute('aria-pressed', 'true');
+	await expect.element(chosen).toHaveTextContent('老朝奉');
+	await expect.element(suspects).not.toBeInTheDocument();
+	await chosen.click();
+	await expect.element(suspects).toBeVisible();
 	for (const width of [320, 375, 390, 430]) {
 		await page.viewport(width, 844);
 		expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
 	}
 	await judgment.getByRole('button', { name: '好人', exact: true }).click();
 	await expect.poll(() => note).toMatchObject({ roleGuess: null, alignment: 'good' });
-	if (order === '依行動') await expect.element(suspects).not.toBeInTheDocument();
+	await expect.element(suspects).not.toBeInTheDocument();
 });
 
 it('壞人陣營只能猜許愿與方震', async () => {
 	vi.stubGlobal(
 		'fetch',
 		vi.fn(
-			async (url: string) =>
+			async (url: string, options?: RequestInit) =>
 				new Response(
 					JSON.stringify(
-						url.includes('discussion-notes') ? { notes: [] } : { ...data, ownerCamp: 'bad' }
+						options?.method === 'PATCH'
+							? { conflict: false, note: { ...emptyNote(2), alignment: 'good', version: 1 } }
+							: url.includes('discussion-notes')
+								? { notes: [] }
+								: { ...data, ownerCamp: 'bad' }
 					)
 				)
 		)
@@ -724,7 +864,11 @@ it('壞人陣營只能猜許愿與方震', async () => {
 		currentRound: 1,
 		phase: 'discussion'
 	});
-	await screen.getByRole('button', { name: /發言 2.*小美/ }).click();
+	await screen.getByRole('button', { name: '依行動', exact: true }).click();
+	await screen
+		.getByRole('group', { name: '小美的陣營判斷' })
+		.getByRole('button', { name: '好人' })
+		.click();
 	const targets = screen.getByRole('group', { name: '猜小美的角色' }).getByRole('button');
 	await expect.element(targets.first()).toBeVisible();
 	expect(targets.elements().map((button) => button.textContent)).toEqual(['許愿', '方震']);

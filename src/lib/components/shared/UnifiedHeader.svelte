@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getDisplayRoomName } from '$lib/utils/roomPath';
 	import HeaderActions from '$lib/components/shared/HeaderActions.svelte';
 	import { useI18n } from '$lib/i18n';
 	import type { Messages } from '$lib/i18n/messages/zh-TW';
@@ -76,7 +77,7 @@
 			<!-- 房間號碼 - 主要資訊 -->
 			<div class="room-id-section">
 				<span class="label">{$t.roomHeader.room}</span>
-				<span class="room-number">{roomName}</span>
+				<span class="room-number">{getDisplayRoomName(roomName)}</span>
 			</div>
 
 			{#if isGameMode}

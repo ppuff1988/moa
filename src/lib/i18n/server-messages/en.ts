@@ -25,6 +25,7 @@ const exact: Record<string, string> = {
 	'你被攻擊封鎖，無法執行此操作': 'You were ambushed and cannot do this',
 	必須在選角階段才能執行此操作: 'You can only do this during role selection',
 	遊戲已結束: 'The game is over',
+	'請等房主按「再玩一局」': 'Please wait for the host to choose “Play again”',
 	遊戲已被強制結束: 'The game was ended early',
 	遊戲狀態不符合要求: 'The game is not in the right state for this',
 	只能在等待階段執行此操作: 'You can only do this while waiting for players',

@@ -15,6 +15,30 @@ export interface UpdateEntry {
  */
 export const updates: readonly [UpdateEntry, ...UpdateEntry[]] = [
 	{
+		version: '1.9.0',
+		date: '2027-01-01',
+		items: {
+			'zh-TW': [
+				'結算後可以「再玩一局」：沿用原本的房號、密碼與設定，同房玩家按一下就能加入，每一局的戰績分開計算',
+				'私人筆記重新排版：四個獸首的真品、贗品直接點選，「被攻擊」與「無法鑑定」移到旁邊，不必再選獸首',
+				'發言時筆記會自動打開第一位玩家，記好後按「下一位」就能接著記',
+				'按獸首對照時，會照行動順序把每個人的說法連成一條線，前後說法一眼看完'
+			],
+			'zh-CN': [
+				'结算后可以“再玩一局”：沿用原来的房号、密码与设置，同房玩家点一下就能加入，每一局的战绩分开计算',
+				'私人笔记重新排版：四个兽首的真品、赝品直接点选，“被攻击”与“无法鉴定”移到旁边，不必再选兽首',
+				'发言时笔记会自动打开第一位玩家，记好后点“下一位”就能接着记',
+				'按兽首对照时，会照行动顺序把每个人的说法连成一条线，前后说法一眼看完'
+			],
+			en: [
+				'Play again after the results: keep the same room number, password, and settings, and everyone in the room can join with one tap. Each game still counts separately in your stats',
+				'Private notes have a new layout: tap genuine or fake for any of the four zodiac heads, with "Ambushed" and "Can\'t appraise" on the side so you no longer pick a zodiac head for them',
+				'Notes now open the first speaker for you when discussion starts, and one tap takes you to the next player',
+				"When comparing by zodiac head, a line now connects everyone's claims in turn order so you can follow them at a glance"
+			]
+		}
+	},
+	{
 		version: '1.8.2',
 		date: '2026-12-31',
 		items: {

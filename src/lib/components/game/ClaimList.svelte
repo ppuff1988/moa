@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { useI18n } from '$lib/i18n';
 	import type { DiscussionData, DiscussionNote } from '$lib/types/discussion';
-	import { claimedArtifacts } from '$lib/utils/discussion';
+	import { claimedArtifacts, roundClaim } from '$lib/utils/discussion';
 	import ClaimBadge from './ClaimBadge.svelte';
 
 	const t = useI18n();
@@ -10,14 +10,15 @@
 		note,
 		artifacts
 	}: {
-		note: Pick<DiscussionNote, 'claimedAttacked' | 'artifactClaims'>;
+		note: Pick<DiscussionNote, 'claimedAttacked' | 'claimedUnable' | 'artifactClaims'>;
 		artifacts: DiscussionData['artifacts'];
 	} = $props();
+	const round = $derived(roundClaim(note));
 </script>
 
 <span class="claim-list">
-	{#if note.claimedAttacked}
-		<ClaimBadge claim="attacked" />
+	{#if round}
+		<ClaimBadge claim={round} wholeRound />
 	{:else}
 		{#each claimedArtifacts(note, artifacts) as artifact (artifact.id)}
 			<span class="claim-item"

@@ -1,21 +1,26 @@
 <script lang="ts">
 	import { useI18n } from '$lib/i18n';
 	import type { ArtifactClaim } from '$lib/types/discussion';
+	import ClaimIcon from './ClaimIcon.svelte';
 
 	const t = useI18n();
 	/** 鑑定結果與玩家說法共用的標籤，各處的文字、顏色與大小都由此決定 */
 	let {
 		claim,
+		wholeRound = false,
 		prominent = false
 	}: {
 		claim: ArtifactClaim | 'attacked';
+		/** 玩家對整輪的說法，加上圖示與單一獸首的結果區分 */
+		wholeRound?: boolean;
 		/** 公布真偽等畫面主角使用：放大並改為實心底色 */
 		prominent?: boolean;
 	} = $props();
 </script>
 
 <span class="claim-badge {claim}" class:prominent
-	>{claim === 'attacked' ? $t.discussion.attackedUnable : $t.discussion.claims[claim]}</span
+	>{#if wholeRound && (claim === 'attacked' || claim === 'unable')}<ClaimIcon {claim} />
+	{/if}{claim === 'attacked' ? $t.discussion.attacked : $t.discussion.claims[claim]}</span
 >
 
 <style>
@@ -27,6 +32,10 @@
 		font-weight: 600;
 		line-height: 1.4;
 		text-align: center;
+	}
+	.claim-badge > :global(svg) {
+		margin-right: 2px;
+		vertical-align: -0.2em;
 	}
 	.genuine {
 		color: var(--claim-genuine);
