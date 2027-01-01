@@ -27,8 +27,10 @@ export const POST: RequestHandler = async ({ request, params }) => {
 	}
 
 	try {
-		const transactionResult = await runAllPlayersOnlineTransaction(game.id, (transaction) =>
-			completeVotingPhase(game.id, round, transaction)
+		const transactionResult = await runAllPlayersOnlineTransaction(
+			game.id,
+			'playing',
+			(transaction) => completeVotingPhase(game.id, round, transaction)
 		);
 		if ('error' in transactionResult) return transactionResult.error;
 		const result = transactionResult.data;

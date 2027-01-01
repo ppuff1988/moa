@@ -7,6 +7,7 @@
 	export let maxPlayers: number;
 	export let autoAssignRolesAndColors: boolean = false;
 	export let onlineVotingEnabled: boolean = false;
+	export let isPublic: boolean = false;
 </script>
 
 <UnifiedHeader
@@ -16,4 +17,5 @@
 	{maxPlayers}
 	{autoAssignRolesAndColors}
 	{onlineVotingEnabled}
+	{isPublic}
 />

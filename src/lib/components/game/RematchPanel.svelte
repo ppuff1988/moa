@@ -12,10 +12,12 @@
 	/** 完賽後開新局或加入新局；其他人還在看結果，所以由每個人自己決定何時加入 */
 	let {
 		roomName,
+		isPublic = false,
 		onjoined,
 		onarchived
 	}: {
 		roomName: string;
+		isPublic?: boolean;
 		/** 已加入新的一局，回報要前往的房號 */
 		onjoined: (roomName: string) => void | Promise<void>;
 		/** 原房號已交給新的一局，這一局改用新的名稱 */
@@ -65,7 +67,7 @@
 			<button type="button" class="btn-gold" disabled={busy} onclick={enter}
 				>{$t.rematch.create}</button
 			>
-			<p>{$t.rematch.createHint}</p>
+			<p>{$t.rematch.createHint(isPublic)}</p>
 		{:else}
 			<p role="status">{$t.rematch.waiting}</p>
 		{/if}

@@ -4,6 +4,9 @@
 	import { useI18n } from '$lib/i18n';
 	import { resolveText, type DisplayText } from '$lib/i18n/display-text';
 	import type { Messages } from '$lib/i18n/messages/zh-TW';
+	import { joinRoom } from '$lib/utils/join-room';
+	import { parseDiscordInvite } from '$lib/utils/discord-invite';
+	import DiscordLinkField from './DiscordLinkField.svelte';
 	import RoomSettings, { type RoomSettingsValue } from './RoomSettings.svelte';
 
 	const t = useI18n();
@@ -12,10 +15,14 @@
 	export let onCancel: () => void;
 	/** 從分享的房間連結進來時，預先填好的房號 */
 	export let initialRoomName = '';
+	/** 上次填寫的 Discord 連結，可修改或清除 */
+	export let defaultDiscordInvite = '';
 
 	let roomName = initialRoomName;
 	let roomPassword = '';
+	let discordInvite = defaultDiscordInvite;
 	let settings: RoomSettingsValue = {
+		isPublic: false,
 		autoAssignRolesAndColors: false,
 		seatingMode: 'random',
 		onlineVotingEnabled: false
@@ -25,61 +32,61 @@
 
 	$: title = mode === 'create' ? $t.roomForm.create : $t.roomForm.join;
 	$: submitText = mode === 'create' ? $t.roomForm.create : $t.roomForm.join;
+	$: needsPassword = mode === 'create' && !settings.isPublic;
+	$: canSubmit =
+		mode === 'join' ||
+		(discordInvite.trim() ? parseDiscordInvite(discordInvite) !== null : !settings.isPublic);
 	$: loadingText = mode === 'create' ? $t.roomForm.creating : $t.roomForm.joining;
+
+	/** 建立成功時前往大廳；失敗時回傳要顯示的原因 */
+	async function createRoom(): Promise<DisplayText> {
+		const { isPublic, autoAssignRolesAndColors, seatingMode, onlineVotingEnabled } = settings;
+		const response = await fetch('/api/room/create', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			credentials: 'include',
+			body: JSON.stringify({
+				isPublic,
+				discordInviteUrl: discordInvite.trim() || null,
+				...(isPublic
+					? {}
+					: {
+							password: roomPassword,
+							autoAssignRolesAndColors,
+							seatingMode,
+							onlineVotingEnabled
+						})
+			})
+		});
+		const result = await response.json();
+		if (!response.ok) return result.message || ((m: Messages) => m.roomForm.createFailed);
+		window.location.href = `/room/${encodeURIComponent(result.roomName)}/lobby`;
+		return '';
+	}
+
+	function validate(): DisplayText {
+		if (mode === 'join' && !roomName.trim()) return (m) => m.roomForm.roomNameRequired;
+		// 加入時還不知道是不是公開房，密碼留空由伺服器判斷
+		if (needsPassword && !roomPassword.trim()) return (m) => m.roomForm.passwordRequired;
+		if ((needsPassword || roomPassword) && roomPassword.length < 3) {
+			return (m) => m.roomForm.passwordTooShort;
+		}
+		return '';
+	}
 
 	async function handleSubmit() {
 		if (isLoading) return;
 
-		error = '';
-
-		// 創建模式只需要密碼，加入模式需要房間名稱和密碼
-		if (mode === 'join') {
-			if (!roomName.trim()) {
-				error = (m) => m.roomForm.roomNameRequired;
-				return;
-			}
-		}
-
-		if (!roomPassword.trim()) {
-			error = (m) => m.roomForm.passwordRequired;
-			return;
-		}
-
-		if (roomPassword.length < 3) {
-			error = (m) => m.roomForm.passwordTooShort;
-			return;
-		}
+		error = validate();
+		if (error) return;
 
 		isLoading = true;
-
 		try {
-			const apiEndpoint = mode === 'create' ? '/api/room/create' : '/api/room/join';
-			const body =
-				mode === 'create'
-					? { password: roomPassword, ...settings }
-					: { roomName: roomName.trim(), password: roomPassword };
-
-			const response = await fetch(apiEndpoint, {
-				method: 'POST',
-				headers: {
-					'Content-Type': 'application/json'
-				},
-				credentials: 'include',
-				body: JSON.stringify(body)
-			});
-
-			if (response.ok) {
-				const result = await response.json();
-
-				// 成功後導向房間大廳 - 使用API返回的房間名稱
-				const targetRoomName = mode === 'create' ? result.roomName : roomName.trim();
-				window.location.href = `/room/${encodeURIComponent(targetRoomName)}/lobby`;
+			if (mode === 'create') {
+				error = await createRoom();
 			} else {
-				const result = await response.json();
-				console.error('API 錯誤回應:', result);
-				error =
-					result.message ||
-					((m: Messages) => (mode === 'create' ? m.roomForm.createFailed : m.roomForm.joinFailed));
+				const result = await joinRoom(roomName.trim(), roomPassword);
+				if (!result.ok) error = result.message;
 			}
 		} catch (err) {
 			console.error('請求錯誤:', err);
@@ -91,7 +98,7 @@
 </script>
 
 <Modal isOpen {title} onClose={() => !isLoading && onCancel()}>
-	<form on:submit|preventDefault={handleSubmit} class="room-form">
+	<form on:submit|preventDefault={handleSubmit} class="room-form panel-form">
 		{#if mode === 'join'}
 			<div class="field">
 				<label for="roomName">{$t.roomForm.roomName}</label>
@@ -112,16 +119,36 @@
 			<RoomSettings value={settings} disabled={isLoading} onchange={(next) => (settings = next)} />
 		{/if}
 
-		<PasswordInput
-			id="roomPassword"
-			bind:value={roomPassword}
-			label={$t.roomForm.password}
-			placeholder={mode === 'create'
-				? $t.roomForm.newPasswordPlaceholder
-				: $t.roomForm.passwordPlaceholder}
-			disabled={isLoading}
-			autocomplete="new-password"
-		/>
+		{#if mode === 'join' || needsPassword}
+			<PasswordInput
+				id="roomPassword"
+				bind:value={roomPassword}
+				label={$t.roomForm.password}
+				placeholder={mode === 'create'
+					? $t.roomForm.newPasswordPlaceholder
+					: $t.roomForm.publicRoomNoPassword}
+				required={needsPassword}
+				disabled={isLoading}
+				autocomplete="new-password"
+			/>
+		{/if}
+
+		{#if mode === 'create'}
+			<div class="discord">
+				<DiscordLinkField
+					id="discordInvite"
+					value={discordInvite}
+					label={settings.isPublic ? $t.discord.label : $t.discord.labelOptional}
+					hint={defaultDiscordInvite && discordInvite === defaultDiscordInvite
+						? $t.discord.filledHint
+						: $t.discord.privacyHint}
+					required={settings.isPublic}
+					disabled={isLoading}
+					onchange={(next) => (discordInvite = next)}
+				/>
+				{#if settings.isPublic}<p class="fixed-rules">{$t.roomForm.publicRoomFixed}</p>{/if}
+			</div>
+		{/if}
 
 		{#if error}
 			<p class="error-message" role="alert">{resolveText(error, $t)}</p>
@@ -131,7 +158,7 @@
 			<button type="button" class="btn-quiet" on:click={onCancel} disabled={isLoading}>
 				{$t.common.cancel}
 			</button>
-			<button type="submit" class="btn-gold" disabled={isLoading}>
+			<button type="submit" class="btn-gold" disabled={isLoading || !canSubmit}>
 				{isLoading ? loadingText : submitText}
 			</button>
 		</div>
@@ -147,31 +174,6 @@
 		display: grid;
 		gap: 0.375rem;
 	}
-	/* 密碼欄位與登入頁共用元件，在這裡改成深色視窗的樣式 */
-	.room-form :global(label) {
-		color: #f5f1e8;
-		font-size: 1rem;
-		font-weight: 700;
-	}
-	.room-form :global(input) {
-		box-sizing: border-box;
-		width: 100%;
-		min-height: 48px;
-		padding: 0.625rem 1rem;
-		border: 1px solid var(--panel-border);
-		border-radius: 0.5rem;
-		background: #ffffff0f;
-		color: #fff;
-		font-size: 1rem;
-	}
-	.room-form :global(input::placeholder) {
-		color: #a9a294;
-	}
-	.room-form :global(input:focus) {
-		border-color: #dec18a;
-		outline: none;
-		box-shadow: 0 0 0 2px #dec18a66;
-	}
 	.room-form :global(.password-input-wrapper input) {
 		padding-right: 3.25rem;
 	}
@@ -185,6 +187,16 @@
 	.room-form .error-message {
 		margin: 0;
 		color: var(--claim-fake);
+		line-height: 1.5;
+	}
+	.discord {
+		display: grid;
+		gap: 0.25rem;
+	}
+	.room-form .fixed-rules {
+		margin: 0;
+		color: #dec18a;
+		font-size: 0.875rem;
 		line-height: 1.5;
 	}
 	.actions {

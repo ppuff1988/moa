@@ -1,5 +1,6 @@
 <script lang="ts" module>
 	export interface RoomSettingsValue {
+		isPublic: boolean;
 		autoAssignRolesAndColors: boolean;
 		seatingMode: 'random' | 'manual';
 		onlineVotingEnabled: boolean;
@@ -11,7 +12,7 @@
 	import { useI18n } from '$lib/i18n';
 
 	const t = useI18n();
-	/** 建立房間時的三項設定；只回報選擇，不處理送出 */
+	/** 建立房間時的選項；公開房的角色、投票與座位都是固定的，只顯示房間類型。只回報選擇，不處理送出 */
 	let {
 		value,
 		disabled = false,
@@ -23,7 +24,7 @@
 	} = $props();
 
 	const text = $derived($t.roomForm);
-	const settings = $derived([
+	const privateSettings = $derived([
 		{
 			label: text.roles,
 			selected: value.autoAssignRolesAndColors ? 'auto' : 'manual',
@@ -31,7 +32,9 @@
 				{ value: 'manual', label: text.chooseRoles, hint: text.chooseRolesDescription },
 				{ value: 'auto', label: text.autoAssign, hint: text.autoAssignDescription }
 			],
-			apply: (next: string) => ({ autoAssignRolesAndColors: next === 'auto' })
+			apply: (next: string): Partial<RoomSettingsValue> => ({
+				autoAssignRolesAndColors: next === 'auto'
+			})
 		},
 		{
 			label: text.seating,
@@ -53,6 +56,18 @@
 			],
 			apply: (next: string) => ({ onlineVotingEnabled: next === 'online' })
 		}
+	]);
+	const settings = $derived([
+		{
+			label: text.type,
+			selected: value.isPublic ? 'public' : 'private',
+			options: [
+				{ value: 'private', label: text.privateRoom, hint: text.privateRoomDescription },
+				{ value: 'public', label: text.publicRoom, hint: text.publicRoomDescription }
+			],
+			apply: (next: string) => ({ isPublic: next === 'public' })
+		},
+		...(value.isPublic ? [] : privateSettings)
 	]);
 </script>
 

@@ -63,7 +63,7 @@ export const POST: RequestHandler = async (event) => {
 
 			// 開始選角階段（startRoleSelection 會檢查玩家人數）
 			try {
-				const transition = await runAllPlayersOnlineTransaction(game.id, (transaction) =>
+				const transition = await runAllPlayersOnlineTransaction(game.id, 'waiting', (transaction) =>
 					startRoleSelection(game.id, transaction)
 				);
 				if ('error' in transition) return transition.error;
@@ -185,7 +185,7 @@ export const POST: RequestHandler = async (event) => {
 
 			// 開始遊戲（第1回合）
 			// startGame 函數內部已經會廣播 game-started 事件，這裡不需要再次廣播
-			const transition = await runAllPlayersOnlineTransaction(game.id, (transaction) =>
+			const transition = await runAllPlayersOnlineTransaction(game.id, 'selecting', (transaction) =>
 				startGame(game.id, transaction)
 			);
 			if ('error' in transition) return transition.error;
@@ -214,100 +214,104 @@ export const POST: RequestHandler = async (event) => {
 
 		// 如果遊戲正在進行中，開始新回合（第2或第3回合）
 		if (game.status === 'playing') {
-			const result = await runAllPlayersOnlineTransaction(game.id, async (transaction) => {
-				// 確定要開始的回合數
-				let nextRoundNumber: number;
+			const result = await runAllPlayersOnlineTransaction(
+				game.id,
+				'playing',
+				async (transaction) => {
+					// 確定要開始的回合數
+					let nextRoundNumber: number;
 
-				if (requestedRound) {
-					if (requestedRound < 2 || requestedRound > 3) {
-						return {
-							outcome: 'error' as const,
-							response: json({ message: '無效的輪次（只能是 2 或 3）' }, { status: 400 })
-						};
+					if (requestedRound) {
+						if (requestedRound < 2 || requestedRound > 3) {
+							return {
+								outcome: 'error' as const,
+								response: json({ message: '無效的輪次（只能是 2 或 3）' }, { status: 400 })
+							};
+						}
+						nextRoundNumber = requestedRound;
+					} else {
+						const existingRounds = await transaction
+							.select()
+							.from(gameRounds)
+							.where(eq(gameRounds.gameId, game.id))
+							.orderBy(gameRounds.round);
+						const currentRound =
+							existingRounds.length > 0 ? existingRounds[existingRounds.length - 1].round : 0;
+						nextRoundNumber = currentRound + 1;
+
+						if (nextRoundNumber > 3) {
+							return {
+								outcome: 'error' as const,
+								response: json({ message: '遊戲已完成全部三輪' }, { status: 400 })
+							};
+						}
 					}
-					nextRoundNumber = requestedRound;
-				} else {
-					const existingRounds = await transaction
+
+					const previousRoundNumber = nextRoundNumber - 1;
+					const [previousRound] = await transaction
 						.select()
 						.from(gameRounds)
-						.where(eq(gameRounds.gameId, game.id))
-						.orderBy(gameRounds.round);
-					const currentRound =
-						existingRounds.length > 0 ? existingRounds[existingRounds.length - 1].round : 0;
-					nextRoundNumber = currentRound + 1;
+						.where(and(eq(gameRounds.gameId, game.id), eq(gameRounds.round, previousRoundNumber)))
+						.limit(1)
+						.for('update');
 
-					if (nextRoundNumber > 3) {
+					if (!previousRound) {
 						return {
 							outcome: 'error' as const,
-							response: json({ message: '遊戲已完成全部三輪' }, { status: 400 })
+							response: json({ message: `找不到第 ${previousRoundNumber} 輪` }, { status: 404 })
 						};
 					}
+
+					if (previousRound.phase !== 'result') {
+						return {
+							outcome: 'error' as const,
+							response: json(
+								{ message: `第 ${previousRoundNumber} 輪尚未完成投票結果公布` },
+								{ status: 409 }
+							)
+						};
+					}
+
+					const [existingRound] = await transaction
+						.select()
+						.from(gameRounds)
+						.where(and(eq(gameRounds.gameId, game.id), eq(gameRounds.round, nextRoundNumber)))
+						.limit(1)
+						.for('update');
+
+					if (existingRound) {
+						return {
+							outcome: 'error' as const,
+							response: json({ message: `第 ${nextRoundNumber} 輪已經存在` }, { status: 400 })
+						};
+					}
+
+					const lastPlayerId = getNextRoundStarter(previousRound.actionOrder);
+					if (lastPlayerId === null) {
+						return {
+							outcome: 'error' as const,
+							response: json({ message: '上一輪沒有有效的行動順序' }, { status: 400 })
+						};
+					}
+
+					await transaction
+						.update(gameRounds)
+						.set({ phase: 'completed', completedAt: new Date() })
+						.where(eq(gameRounds.id, previousRound.id));
+
+					const [newRound] = await transaction
+						.insert(gameRounds)
+						.values({
+							gameId: game.id,
+							round: nextRoundNumber,
+							phase: 'action',
+							actionOrder: [lastPlayerId]
+						})
+						.returning();
+
+					return { outcome: 'success' as const, newRound, nextRoundNumber, lastPlayerId };
 				}
-
-				const previousRoundNumber = nextRoundNumber - 1;
-				const [previousRound] = await transaction
-					.select()
-					.from(gameRounds)
-					.where(and(eq(gameRounds.gameId, game.id), eq(gameRounds.round, previousRoundNumber)))
-					.limit(1)
-					.for('update');
-
-				if (!previousRound) {
-					return {
-						outcome: 'error' as const,
-						response: json({ message: `找不到第 ${previousRoundNumber} 輪` }, { status: 404 })
-					};
-				}
-
-				if (previousRound.phase !== 'result') {
-					return {
-						outcome: 'error' as const,
-						response: json(
-							{ message: `第 ${previousRoundNumber} 輪尚未完成投票結果公布` },
-							{ status: 409 }
-						)
-					};
-				}
-
-				const [existingRound] = await transaction
-					.select()
-					.from(gameRounds)
-					.where(and(eq(gameRounds.gameId, game.id), eq(gameRounds.round, nextRoundNumber)))
-					.limit(1)
-					.for('update');
-
-				if (existingRound) {
-					return {
-						outcome: 'error' as const,
-						response: json({ message: `第 ${nextRoundNumber} 輪已經存在` }, { status: 400 })
-					};
-				}
-
-				const lastPlayerId = getNextRoundStarter(previousRound.actionOrder);
-				if (lastPlayerId === null) {
-					return {
-						outcome: 'error' as const,
-						response: json({ message: '上一輪沒有有效的行動順序' }, { status: 400 })
-					};
-				}
-
-				await transaction
-					.update(gameRounds)
-					.set({ phase: 'completed', completedAt: new Date() })
-					.where(eq(gameRounds.id, previousRound.id));
-
-				const [newRound] = await transaction
-					.insert(gameRounds)
-					.values({
-						gameId: game.id,
-						round: nextRoundNumber,
-						phase: 'action',
-						actionOrder: [lastPlayerId]
-					})
-					.returning();
-
-				return { outcome: 'success' as const, newRound, nextRoundNumber, lastPlayerId };
-			});
+			);
 			if ('error' in result) return result.error;
 			if (result.data.outcome === 'error') return result.data.response;
 			const { newRound, nextRoundNumber, lastPlayerId } = result.data;

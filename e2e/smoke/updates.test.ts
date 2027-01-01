@@ -24,6 +24,12 @@ test('更新公告在首頁顯示到玩家關閉或看過完整內容為止', as
 	await page.reload();
 	await notice.getByRole('link', { name: '查看更新內容' }).click();
 	await expect(page.getByRole('heading', { level: 1, name: '更新公告' })).toBeVisible();
+	// 頁面啟動完成後才會記下已看過
+	await expect
+		.poll(async () =>
+			(await page.context().cookies()).some((cookie) => cookie.name === 'moa_seen_update')
+		)
+		.toBe(true);
 	await page.getByRole('link', { name: '返回首頁' }).click();
 	await expect(page.getByRole('button', { name: /創建房間/ })).toBeVisible();
 	await expect(notice).toBeHidden();

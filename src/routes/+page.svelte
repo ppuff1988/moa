@@ -1,17 +1,18 @@
 <script lang="ts">
-	import { replaceState } from '$app/navigation';
+	import { goto, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import AnnouncementSection from '$lib/components/home/AnnouncementSection.svelte';
+	import PublicRoomList from '$lib/components/home/PublicRoomList.svelte';
 	import HomeLanding from '$lib/components/home/HomeLanding.svelte';
 	import UpdateNotice from '$lib/components/home/UpdateNotice.svelte';
 	import RoomForm from '$lib/components/room/RoomForm.svelte';
-	import ActionButton from '$lib/components/ui/ActionButton.svelte';
 	import ConfirmModal from '$lib/components/ui/ConfirmModal.svelte';
 	import LanguageSwitcher from '$lib/components/ui/LanguageSwitcher.svelte';
 	import MainTitle from '$lib/components/ui/MainTitle.svelte';
 	import UserArea from '$lib/components/ui/UserArea.svelte';
 	import { useLeaveRoom } from '$lib/composables/useLeaveRoom';
 	import { useI18n } from '$lib/i18n';
+	import { addNotification } from '$lib/stores/notifications';
 	import { logout as logoutUser } from '$lib/utils/jwt';
 	import { getRoomPath } from '$lib/utils/roomPath';
 	import { onMount, tick } from 'svelte';
@@ -27,6 +28,10 @@
 
 	let user = $derived(userOverride ?? data.user);
 	let currentGame = $derived(currentGameOverride ?? data.currentGame);
+	/** 上一局已經結束時可以再開房或加入，只另外提供回看 */
+	let isInRoom = $derived(currentGame !== null && currentGame.status !== 'finished');
+	/** 公開局被結束後回到首頁，顯示一次 */
+	let gameEnded = $state(page.url.searchParams.has('ended'));
 
 	$effect(() => {
 		console.log('🏠 首頁載入，User:', user ? `${user.email} (已登入)` : '未登入');
@@ -60,6 +65,11 @@
 		initialRoomName = '';
 	}
 
+	function requireLogin() {
+		addNotification((m) => m.lobby.authFailed, 'error');
+		void goto('/auth/login', { replaceState: true, invalidateAll: true });
+	}
+
 	async function logout() {
 		// 清除本地覆寫狀態
 		userOverride = null;
@@ -90,10 +100,12 @@
 		// 開啟分享的房間連結但還沒加入：直接顯示已填好房號的加入視窗
 		const invitedRoom = page.url.searchParams.get('join');
 		if (invitedRoom) {
-			if (user && !currentGame) {
+			if (user && !isInRoom) {
 				initialRoomName = invitedRoom;
 				joinRoom();
 			}
+		}
+		if (invitedRoom || gameEnded) {
 			// 網址用過就清掉，重新整理不會再次跳出
 			void tick().then(() => replaceState('/', {}));
 		}
@@ -115,7 +127,12 @@
 </script>
 
 {#if showRoomForm}
-	<RoomForm mode={roomFormMode} {initialRoomName} onCancel={closeRoomForm} />
+	<RoomForm
+		mode={roomFormMode}
+		{initialRoomName}
+		defaultDiscordInvite={data.defaultDiscordInviteUrl ?? ''}
+		onCancel={closeRoomForm}
+	/>
 {/if}
 
 {#if user}
@@ -154,35 +171,37 @@
 		{/if}
 
 		<div class="buttons-section">
-			{#if currentGame}
-				<ActionButton
-					variant="primary"
-					title={$t.home.backToRoom}
-					subtitle={$t.home.backToRoomHint}
-					onClick={backToRoom}
-				/>
-				<ActionButton
-					variant="destructive"
-					title={$t.leaveRoom.leave}
-					subtitle={$t.home.leaveRoomHint}
-					onClick={handleLeaveRoom}
-				/>
+			{#if isInRoom}
+				<button type="button" class="btn-gold" on:click={backToRoom}>{$t.home.backToRoom}</button>
+				<button type="button" class="btn-danger" on:click={handleLeaveRoom}
+					>{$t.leaveRoom.leave}</button
+				>
 			{:else}
-				<ActionButton
-					variant="create"
-					title={$t.home.createRoom}
-					subtitle={$t.home.createRoomHint}
-					onClick={createRoom}
-				/>
-				<ActionButton
-					variant="join"
-					title={$t.home.joinRoom}
-					subtitle={$t.home.joinRoomHint}
-					onClick={joinRoom}
-				/>
+				<button type="button" class="btn-gold" on:click={createRoom}>
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>{$t.home
+						.createRoom}
+				</button>
+				<button type="button" class="btn-quiet" on:click={joinRoom}>
+					<svg viewBox="0 0 24 24" aria-hidden="true"
+						><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3" /></svg
+					>{$t.home.joinRoom}
+				</button>
 			{/if}
 		</div>
 
+		{#if !isInRoom}
+			<PublicRoomList
+				notice={gameEnded ? (m) => m.publicRooms.gameEnded : null}
+				onunauthorized={requireLogin}
+			/>
+		{/if}
+
+		{#if currentGame && !isInRoom}
+			<a
+				class="leaderboard-link review-link"
+				href={getRoomPath(currentGame.roomName, currentGame.status)}>{$t.home.reviewLastGame}</a
+			>
+		{/if}
 		<a class="leaderboard-link" href="/leaderboard"
 			>{$t.home.leaderboardLink} <span aria-hidden="true">↗</span></a
 		>
@@ -200,6 +219,9 @@
 		padding: 0.75rem 1rem;
 		border: 1px solid hsl(var(--secondary) / 0.3);
 		border-radius: 0.25rem;
+	}
+	.review-link {
+		margin-bottom: 1rem;
 	}
 	.leaderboard-link:focus-visible {
 		outline: 2px solid hsl(var(--secondary));
@@ -228,10 +250,27 @@
 	}
 
 	.buttons-section {
-		display: flex;
-		gap: 3rem;
-		margin-bottom: 2.5rem;
-		align-items: flex-start;
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.75rem;
+		width: 100%;
+		max-width: 42rem;
+		margin-bottom: 2rem;
+	}
+	.buttons-section button {
+		gap: 0.375rem;
+		min-height: 52px;
+		padding-inline: 0.25rem;
+	}
+	.buttons-section svg {
+		flex: none;
+		width: 1.25rem;
+		height: 1.25rem;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
 	}
 
 	.footer-text {
@@ -266,12 +305,7 @@
 			left: 1rem;
 		}
 		.main-content {
-			padding: 5rem 1rem 2rem;
-		}
-		.buttons-section {
-			flex-direction: column;
-			gap: 1.5rem;
-			align-items: center;
+			padding: 4.5rem 1rem 2rem;
 		}
 	}
 </style>

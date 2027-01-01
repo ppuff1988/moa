@@ -6,17 +6,11 @@ import { db } from './db';
 import { gamePlayers, games, type Game } from './db/schema';
 import { joinGame } from './game';
 import { isActiveMember, lockRoom, markPlayerLeft } from './game-room-membership';
+import { DB_NOW } from './player-presence';
+import { RoomError } from './room-error';
+import { lockAccount, requireSingleSeat } from './room-seat';
 
 type Executor = Pick<typeof db, 'select'>;
-
-export class RematchError extends Error {
-	constructor(
-		message: string,
-		readonly status: number
-	) {
-		super(message);
-	}
-}
 
 async function isMember(gameId: string, userId: number, executor: Executor = db): Promise<boolean> {
 	const players = await executor
@@ -32,13 +26,13 @@ async function isMember(gameId: string, userId: number, executor: Executor = db)
  */
 async function findEndedGame(roomName: string, userId: number): Promise<Game> {
 	let [game] = await db.select().from(games).where(eq(games.roomName, roomName));
-	if (!game) throw new RematchError('房間不存在', 404);
+	if (!game) throw new RoomError('房間不存在', 404);
 
 	while (game.status !== 'finished' || !(await isMember(game.id, userId))) {
 		const [previous]: Game[] = game.rematchOf
 			? await db.select().from(games).where(eq(games.id, game.rematchOf))
 			: [];
-		if (!previous) throw new RematchError('您不在此房間中', 403);
+		if (!previous) throw new RoomError('您不在此房間中', 403);
 		game = previous;
 	}
 	return game;
@@ -109,6 +103,9 @@ async function createRematch(tx: ActionTransaction, ended: Game, userId: number)
 		.values({
 			roomName: holder.roomName,
 			roomPassword: ended.roomPassword,
+			isPublic: ended.isPublic,
+			discordInviteUrl: ended.discordInviteUrl,
+			blockedUserIds: ended.blockedUserIds,
 			hostId: userId,
 			status: 'waiting',
 			autoAssignRolesAndColors: ended.autoAssignRolesAndColors,
@@ -127,6 +124,7 @@ async function createRematch(tx: ActionTransaction, ended: Game, userId: number)
 		isHost: true,
 		isReady: false,
 		isOnline: false,
+		offlineSince: DB_NOW,
 		canAction: true
 	});
 	return game;
@@ -153,19 +151,22 @@ export async function enterRematch(roomName: string, userId: number) {
 
 	const { id: endedId } = await findEndedGame(roomName, userId);
 	const result = await db.transaction(async (tx) => {
+		// 開新局會占席位，與建房、加入相同，先鎖帳號再鎖房間
+		await lockAccount(tx, userId);
 		// 鎖住上一局，同時按下時只會開出一局
 		const room = await lockRoom(tx, endedId);
-		if (!room) throw new RematchError('房間不存在', 404);
+		if (!room) throw new RoomError('房間不存在', 404);
 		const player = room.players.find((p) => p.userId === userId && isActiveMember(p));
 		const existing = await findRematch(tx, endedId);
 		// 連按兩次時，前一次請求可能已經把他移到新局
 		if (existing && (player || (await isMember(existing.id, userId, tx)))) {
 			return { game: existing, created: false, endedRoomName: room.game.roomName };
 		}
-		if (!player) throw new RematchError('您不在此房間中', 403);
+		if (!player) throw new RoomError('您不在此房間中', 403);
 		if (!canCreate(room.players, userId)) {
-			throw new RematchError('請等房主按「再玩一局」', 403);
+			throw new RoomError('請等房主按「再玩一局」', 403);
 		}
+		await requireSingleSeat(tx, userId, { isPublic: room.game.isPublic });
 		const game = await createRematch(tx, room.game, userId);
 		await markPlayerLeft(tx, player.id, new Date());
 		const [ended] = await tx.select().from(games).where(eq(games.id, endedId));
@@ -176,12 +177,8 @@ export async function enterRematch(roomName: string, userId: number) {
 		try {
 			await joinGame(result.game.id, userId);
 		} catch (error) {
-			const message = error instanceof Error ? error.message : '';
-			if (message === '遊戲已開始，無法加入' || message === '房間已滿') {
-				throw new RematchError(message, 409);
-			}
 			// 重複送出時已經在新局裡，視為成功
-			if (message !== '玩家已在遊戲中') throw error;
+			if (!(error instanceof RoomError) || error.code !== 'ALREADY_IN_ROOM') throw error;
 		}
 		await leaveEndedGame(endedId, userId);
 	}

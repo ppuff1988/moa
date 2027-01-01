@@ -21,7 +21,7 @@ export const POST: RequestHandler = async ({ request, params }) => {
 			return json({ message: '只有房主可以進行結算' }, { status: 403 });
 		}
 
-		const result = await runAllPlayersOnlineTransaction(game.id, async (transaction) => {
+		const result = await runAllPlayersOnlineTransaction(game.id, 'playing', async (transaction) => {
 			const [currentRound] = await transaction
 				.select()
 				.from(gameRounds)

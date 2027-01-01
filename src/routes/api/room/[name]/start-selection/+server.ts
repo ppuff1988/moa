@@ -21,7 +21,7 @@ export const POST: RequestHandler = async ({ request, params }) => {
 		return json({ message: `至少需要${MIN_PLAYERS}名玩家才能開始遊戲` }, { status: 400 });
 	}
 
-	const transition = await runAllPlayersOnlineTransaction(game.id, (transaction) =>
+	const transition = await runAllPlayersOnlineTransaction(game.id, 'waiting', (transaction) =>
 		startRoleSelection(game.id, transaction)
 	);
 	if ('error' in transition) return transition.error;

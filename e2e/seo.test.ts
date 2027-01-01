@@ -196,7 +196,7 @@ test.describe('AEO 可讀內容', () => {
 		});
 		expect(app).not.toHaveProperty('aggregateRating');
 		const faq = graph.find((node: { '@type': string }) => node['@type'] === 'FAQPage');
-		expect(faq.mainEntity).toHaveLength(8);
+		expect(faq.mainEntity).toHaveLength(9);
 		for (const question of faq.mainEntity) {
 			const item = page
 				.locator('.faq-item')

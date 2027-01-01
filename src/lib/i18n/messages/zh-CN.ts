@@ -266,7 +266,14 @@ export const zhCN: Messages = {
 		offlineVoting: '现场投票',
 		offlineVotingDescription: '大家在现场投完，由房主输入票数。',
 		onlineVoting: '线上投票',
-		onlineVotingDescription: '每位玩家用自己的手机投票，全部提交才公布。'
+		onlineVotingDescription: '每位玩家用自己的手机投票，全部提交才公布。',
+		type: '房间类型',
+		privateRoom: '私人房',
+		privateRoomDescription: '用房号和密码加入，不会出现在首页。',
+		publicRoom: '公开房',
+		publicRoomDescription: '会出现在首页并显示你的昵称，任何登录的玩家都能直接加入。',
+		publicRoomFixed: '公开房固定自动分派、线上投票、随机座位。',
+		publicRoomNoPassword: '公开房不用填'
 	},
 	roomHeader: {
 		room: '房间',
@@ -285,7 +292,63 @@ export const zhCN: Messages = {
 		onlineVotingTitle: '所有玩家将自行提交投票筹码',
 		viewHistory: '查看行动历史',
 		startGame: '开始游戏',
-		selectRoles: '选择角色'
+		selectRoles: '选择角色',
+		publicRoom: '公开房',
+		voice: '语音',
+		addVoice: '加上语音'
+	},
+	discord: {
+		label: 'Discord 邀请链接',
+		labelOptional: 'Discord 邀请链接（选填）',
+		invalid: '请粘贴 Discord 邀请链接，例如 https://discord.gg/xxxx',
+		privacyHint: '只有房内玩家看得到。邀请默认 7 天过期，实际期限看 Discord 设置，可在房内更换。',
+		filledHint:
+			'已带入上次的链接，只有房内玩家看得到。邀请默认 7 天过期，实际期限看 Discord 设置，可在房内更换。',
+		heading: 'Discord 语音',
+		ownership: '这是房主自己的 Discord，不是本站的。',
+		join: '加入 Discord 语音',
+		copy: '复制链接',
+		copied: '已复制链接',
+		copyFailed: '无法自动复制，请手动复制：',
+		change: '更换链接',
+		add: '加上 Discord 链接',
+		changeTitle: '更换 Discord 链接',
+		publicHint: '公开房必须保留一个邀请链接。保存后将同步更新房内链接，下次建房也会自动带入。',
+		privateHint: '私人房可随时清除链接。保存后将同步更新房内链接，下次建房也会自动带入。',
+		revokeHint: '要停用旧链接，请到 Discord 的邀请设置删除。',
+		save: '保存链接',
+		saving: '保存中...',
+		askHost: '若邀请已失效，请房主更换链接。'
+	},
+	publicRooms: {
+		heading: '公开房',
+		refreshRate: '每 5 秒更新',
+		host: '房主',
+		join: '加入',
+		joinRoom: (roomName) => `加入房间 ${roomName}`,
+		empty: '目前没有公开房，开一间等人吧。',
+		loadFailed: '无法加载公开房，请稍后再试。',
+		reload: '重新加载',
+		joinFailed: (roomName, reason) => `${roomName} ${reason}，已更新列表。`,
+		gameEnded: '本局已结束，不计胜场。'
+	},
+	blockList: {
+		heading: '本房屏蔽名单',
+		unblock: '解除屏蔽',
+		unblockPlayer: (nickname) => `解除屏蔽 ${nickname}`,
+		scope: '只影响这间房。解除后，玩家须自行重新加入。',
+		unblocked: (nickname) => `已解除对“${nickname}”的屏蔽。`,
+		empty: '目前没有屏蔽任何玩家。',
+		canRejoin: '对方可在房间仍有空位且尚未选角或开局时重新加入。',
+		loadFailed: '读取屏蔽名单失败',
+		unblockFailed: '解除屏蔽失败'
+	},
+	endGame: {
+		action: '结束这局',
+		confirmTitle: '确定结束这局？',
+		confirmMessage: '有玩家离房或离线已满 3 分钟。结束后所有人都无法返回本局，本局不计胜场。',
+		keepWaiting: '继续等候',
+		failed: '结束这局失败，请稍后再试'
 	},
 	leaveRoom: {
 		leave: '离开房间',
@@ -325,7 +388,16 @@ export const zhCN: Messages = {
 		kickFailed: '踢出玩家失败',
 		kickConfirm: (nickname) =>
 			`确定要将“${nickname}”移出房间吗？对方要重新输入房号与密码才能回来。`,
-		kickConfirmButton: '移出房间'
+		kickConfirmButton: '移出房间',
+		removedCanRejoin: '你被移出房间，可以再加入。',
+		removedAndBlocked: '你已被房主屏蔽，无法加入这个房间。',
+		publicKickConfirm: (nickname) =>
+			`确定要将“${nickname}”移出房间吗？房间还在等人且有空位时，对方可再加入。`,
+		blockConfirm: (nickname) =>
+			`确定要移出并屏蔽“${nickname}”吗？解除屏蔽前，对方无法再加入这间房。`,
+		blockConfirmButton: '移出并屏蔽',
+		blockToo: '同时屏蔽此玩家',
+		blockScope: '仅限本房，房主可解除屏蔽。移出玩家不会移除 Discord 成员。'
 	},
 	lobbyStep: {
 		needPlayers: (count: number) => `还需 ${count} 人才能开始`,
@@ -606,7 +678,8 @@ export const zhCN: Messages = {
 	},
 	rematch: {
 		create: '再玩一局',
-		createHint: '沿用同一个房号、密码和设置',
+		createHint: (isPublic: boolean) =>
+			isPublic ? '沿用同一个房号、设置和 Discord 链接' : '沿用同一个房号、密码和设置',
 		join: '加入下一局',
 		openHint: '新局已经开好，不用再输入密码，看完结果再加入也可以',
 		closed: '下一局已经开始了',
@@ -748,7 +821,7 @@ export const zhCN: Messages = {
 		skipToContent: '跳至排行榜内容',
 		navLabel: '排行榜导航',
 		brandLabel: '古董局中局首页',
-		logoAlt: '古董局中局金色龙首 Logo',
+		logoAlt: '古董局中局羊首圆印 Logo',
 		brandTagline: '玩家荣誉 · 名家榜',
 		footer: '古董局中局 · 非官方桌游辅助工具',
 		terms: '用户条款',
@@ -900,20 +973,17 @@ export const zhCN: Messages = {
 			'MOA 是《古董局中局》的免费非官方网页桌游辅助工具，支持 6–8 人使用手机、平板或电脑加入房间，协助鉴定、投票与游戏流程。免下载，建议搭配实体桌游使用。',
 		subtitle: '运用智慧与判断，识破局中真伪',
 		backToRoom: '回到房间',
-		backToRoomHint: '继续进行中的游戏',
-		leaveRoomHint: '退出当前的房间',
 		createRoom: '创建房间',
-		createRoomHint: '担任房主，邀朋友一起玩',
 		joinRoom: '加入房间',
-		joinRoomHint: '输入朋友给的房号与密码',
 		leaderboardLink: '玩家排行榜 · 八席名家',
-		footer: '传承千年智慧，品鉴古董真伪'
+		footer: '传承千年智慧，品鉴古董真伪',
+		reviewLastGame: '回看上一局'
 	},
 	landing: {
 		skipToContent: '跳至主要内容',
 		navLabel: '主要导航',
 		brandLabel: '古董局中局首页',
-		logoAlt: '古董局中局金色龙首 Logo',
+		logoAlt: '古董局中局羊首圆印 Logo',
 		tagline: '非官方桌游辅助工具',
 		menu: '菜单',
 		nav: {
@@ -1020,6 +1090,11 @@ export const zhCN: Messages = {
 				question: '如何开局并邀请朋友加入房间？',
 				answer:
 					'先登录 MOA，由一位玩家创建房间，将房间名称与密码分享给朋友。其他玩家登录后选择加入房间，输入相同信息；集合 6–8 人并完成房间内的准备流程后即可开始。'
+			},
+			'faq-public-rooms': {
+				question: '如何和其他玩家一起玩？',
+				answer:
+					'创建房间时选择“公开房”并粘贴你的 Discord 邀请链接，房间就会出现在首页，任何登录的玩家都能直接加入，不需要密码。MOA 不提供语音，请加入房主的 Discord 频道讨论。'
 			},
 			'faq-price': {
 				question: 'MOA 需要付费吗？',

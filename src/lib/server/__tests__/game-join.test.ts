@@ -23,7 +23,9 @@ describe('joinGame', () => {
 		const game = {
 			id: 'game-1',
 			status: 'waiting',
-			playerCount: 7
+			playerCount: 7,
+			isPublic: false,
+			blockedUserIds: [] as number[]
 		};
 		const insertedPlayers: Array<{ gameId: string; userId: number }> = [];
 		let directGameReads = 0;
@@ -35,6 +37,8 @@ describe('joinGame', () => {
 		const createClient = (transactional: boolean) => ({
 			select: vi.fn(() => ({
 				from: (table: unknown) => ({
+					// 沒有占用其他房間的席位
+					innerJoin: () => ({ where: () => ({ limit: async () => [] }) }),
 					where: () => ({
 						limit: () => {
 							const read = async () => {
@@ -112,7 +116,13 @@ describe('joinGame', () => {
 	});
 
 	it('房間狀態已是 left 時即使 leftAt 缺失也能恢復原座位', async () => {
-		const game = { id: 'game-1', status: 'playing', playerCount: 8 };
+		const game = {
+			id: 'game-1',
+			status: 'playing',
+			playerCount: 8,
+			isPublic: false,
+			blockedUserIds: [] as number[]
+		};
 		const departedPlayer = {
 			id: 18,
 			gameId: 'game-1',
@@ -135,6 +145,8 @@ describe('joinGame', () => {
 		const transaction = {
 			select: vi.fn(() => ({
 				from: (table: unknown) => ({
+					// 沒有占用其他房間的席位
+					innerJoin: () => ({ where: () => ({ limit: async () => [] }) }),
 					where: () => ({
 						limit: () => {
 							const rows =

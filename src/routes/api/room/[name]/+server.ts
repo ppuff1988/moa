@@ -3,9 +3,12 @@ import type { RequestHandler } from './$types';
 import { verifyPlayerInRoom } from '$lib/server/api-helpers';
 import { db } from '$lib/server/db';
 import { gamePlayers, user } from '$lib/server/db/schema';
+import { canEndGame } from '$lib/server/game-room-end';
+import { privateHeaders } from '$lib/server/private-headers';
 import { eq } from 'drizzle-orm';
 
-export const GET: RequestHandler = async ({ request, params }) => {
+export const GET: RequestHandler = async ({ request, params, setHeaders }) => {
+	setHeaders(privateHeaders);
 	const verifyResult = await verifyPlayerInRoom(request, params.name!);
 	if ('error' in verifyResult) {
 		return verifyResult.error;
@@ -45,10 +48,12 @@ export const GET: RequestHandler = async ({ request, params }) => {
 			autoAssignRolesAndColors: game.autoAssignRolesAndColors,
 			onlineVotingEnabled: game.onlineVotingEnabled,
 			playerCount: game.playerCount,
+			isPublic: game.isPublic,
 			totalScore: game.totalScore,
 			createdAt: game.createdAt,
 			updatedAt: game.updatedAt
 		},
+		canEndGame: await canEndGame(game, currentUser.id),
 		players,
 		currentPlayer: {
 			id: playerInRoom.id,

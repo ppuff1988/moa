@@ -61,7 +61,7 @@ describe('POST /api/room/[name]/calculate-settlement completion', () => {
 			game: { id: '11111111-1111-1111-1111-111111111111' },
 			player: { isHost: true }
 		});
-		mocks.runAllPlayersOnlineTransaction.mockImplementation(async (_gameId, action) => ({
+		mocks.runAllPlayersOnlineTransaction.mockImplementation(async (_gameId, _status, action) => ({
 			data: await action({ select: mocks.select, update: mocks.update } as never)
 		}));
 		mocks.update.mockReturnValue({ set: mocks.updateSet });

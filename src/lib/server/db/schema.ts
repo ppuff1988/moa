@@ -31,6 +31,7 @@ export const user = pgTable('users', {
 		mode: 'date'
 	}), // Email 驗證 token 過期時間
 	tokenVersion: integer('token_version').notNull().default(0),
+	defaultDiscordInviteUrl: text('default_discord_invite_url'), // 上次填寫的 Discord 連結，下次建房自動帶入
 	createdAt: timestamp('created_at').defaultNow(),
 	updatedAt: timestamp('updated_at').defaultNow()
 });
@@ -75,13 +76,19 @@ export const games = pgTable(
 	{
 		id: uuid('id').primaryKey().defaultRandom(),
 		roomName: text('room_name').notNull().unique(), // 房間名稱必須唯一
-		roomPassword: text('room_password').notNull(),
+		roomPassword: text('room_password'), // 公開房沒有密碼
 		hostId: integer('host_id')
 			.notNull()
 			.references(() => user.id),
 		status: text('status', { enum: GAME_STATUSES }).notNull().default('waiting'), // waiting: 等待玩家, selecting: 選角階段, playing: 遊戲中, finished: 正常結束, terminated: 強制結束
 		autoAssignRolesAndColors: boolean('auto_assign_roles_and_colors').notNull().default(false),
 		onlineVotingEnabled: boolean('online_voting_enabled').notNull().default(false),
+		isPublic: boolean('is_public').notNull().default(false),
+		discordInviteUrl: text('discord_invite_url'), // 只透過 /discord API 回傳給房內成員
+		blockedUserIds: integer('blocked_user_ids')
+			.array()
+			.notNull()
+			.default(sql`'{}'`), // 被房主封鎖、不能再加入這間房的帳號
 		seatingMode: text('seating_mode', { enum: ['random', 'manual'] })
 			.notNull()
 			.default('random'),
@@ -99,7 +106,17 @@ export const games = pgTable(
 	(table) => ({
 		roomNameIdx: index('games_room_name_idx').on(table.roomName),
 		statusIdx: index('games_status_idx').on(table.status),
-		rematchOfIdx: index('games_rematch_of_idx').on(table.rematchOf)
+		rematchOfIdx: index('games_rematch_of_idx').on(table.rematchOf),
+		publicWaitingIdx: index('games_public_waiting_idx')
+			.on(table.createdAt.desc())
+			.where(sql`${table.isPublic} AND ${table.status} = 'waiting'`),
+		roomAccessCheck: check(
+			'games_room_access_check',
+			sql`
+			(${table.isPublic} AND ${table.roomPassword} IS NULL AND ${table.discordInviteUrl} IS NOT NULL)
+			OR (NOT ${table.isPublic} AND ${table.roomPassword} IS NOT NULL)
+		`
+		)
 	})
 );
 
@@ -140,6 +157,7 @@ export const gamePlayers = pgTable(
 		blockedRound: integer('blocked_round'), // 記錄黃煙煙和木戶加奈天生的無法行動回合（1-3隨機）
 		joinedAt: timestamp('joined_at').defaultNow(),
 		lastActiveAt: timestamp('last_active_at').defaultNow(),
+		offlineSince: timestamp('offline_since', { withTimezone: true, mode: 'date' }), // 這次離線的起算時間，在線時為 NULL
 		leftAt: timestamp('left_at') // 玩家離開時間
 	},
 	(table) => ({

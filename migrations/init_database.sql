@@ -44,6 +44,7 @@ CREATE TABLE users (
     email_verification_token TEXT,
     email_verification_token_expires_at TIMESTAMPTZ,
     token_version INTEGER NOT NULL DEFAULT 0,
+    default_discord_invite_url TEXT,
     created_at TIMESTAMP DEFAULT NOW(),
     updated_at TIMESTAMP DEFAULT NOW()
 );
@@ -88,16 +89,23 @@ CREATE INDEX password_reset_tokens_user_id_idx ON password_reset_tokens(user_id)
 CREATE TABLE games (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     room_name TEXT NOT NULL UNIQUE,
-    room_password TEXT NOT NULL,
+    room_password TEXT,
     host_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     status TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting', 'selecting', 'playing', 'finished', 'terminated')),
     auto_assign_roles_and_colors BOOLEAN NOT NULL DEFAULT FALSE,
     online_voting_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    is_public BOOLEAN NOT NULL DEFAULT FALSE,
+    discord_invite_url TEXT,
+    blocked_user_ids INTEGER[] NOT NULL DEFAULT '{}',
     player_count INTEGER NOT NULL DEFAULT 0 CHECK (player_count >= 0 AND player_count <= 8),
     total_score INTEGER DEFAULT 0,
     created_at TIMESTAMP DEFAULT NOW(),
     updated_at TIMESTAMP DEFAULT NOW(),
-    finished_at TIMESTAMP
+    finished_at TIMESTAMP,
+    CONSTRAINT games_room_access_check CHECK (
+        (is_public AND room_password IS NULL AND discord_invite_url IS NOT NULL)
+        OR (NOT is_public AND room_password IS NOT NULL)
+    )
 );
 
 CREATE INDEX games_room_name_idx ON games(room_name);
@@ -105,6 +113,8 @@ CREATE INDEX games_status_idx ON games(status);
 CREATE INDEX games_host_id_idx ON games(host_id);
 CREATE INDEX games_finished_score_idx ON games(finished_at DESC, id)
     WHERE status = 'finished' AND total_score IS NOT NULL;
+CREATE INDEX games_public_waiting_idx ON games(created_at DESC)
+    WHERE is_public AND status = 'waiting';
 
 -- 6. 角色表
 CREATE TABLE roles (
@@ -144,6 +154,7 @@ CREATE TABLE game_players (
     ),
     joined_at TIMESTAMP DEFAULT NOW(),
     last_active_at TIMESTAMP DEFAULT NOW(),
+    offline_since TIMESTAMPTZ,
     UNIQUE(game_id, user_id),
     UNIQUE(game_id, color)
 );

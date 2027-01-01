@@ -58,7 +58,9 @@ const limiters = {
 	/** 同一來源要求寄出的郵件 */
 	mailIp: new RateLimiter(30, 60 * MINUTE),
 	/** 同一玩家輸入錯誤的房間名稱或密碼 */
-	joinUser: new RateLimiter(20, 10 * MINUTE)
+	joinUser: new RateLimiter(20, 10 * MINUTE),
+	/** 同一玩家建立公開房 */
+	createPublicRoom: new RateLimiter(10, 60 * MINUTE)
 };
 
 type RateLimitCheck = [name: keyof typeof limiters, key: string | number];

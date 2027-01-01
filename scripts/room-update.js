@@ -1,7 +1,7 @@
 /**
  * room-update 是發給整個房間的公開事件，開發（src/lib/server/socket.ts）、
  * 正式（production-server.js）與 API 路由共用這份欄位白名單。
- * 不得加入角色、行動資格（會暴露被攻擊狀態）或房間密碼；個人角色由登入後的 API 另外載入。
+ * 不得加入角色、行動資格（會暴露被攻擊狀態）、房間密碼、Discord 連結或封鎖名單；個人角色由登入後的 API 另外載入。
  */
 
 /**
@@ -13,6 +13,7 @@
  * @property {boolean} autoAssignRolesAndColors
  * @property {boolean} onlineVotingEnabled
  * @property {number} playerCount
+ * @property {boolean} isPublic
  */
 
 /**
@@ -44,7 +45,8 @@ export function toRoomUpdate(game, players) {
 			status: game.status,
 			autoAssignRolesAndColors: game.autoAssignRolesAndColors,
 			onlineVotingEnabled: game.onlineVotingEnabled,
-			playerCount: game.playerCount
+			playerCount: game.playerCount,
+			isPublic: game.isPublic
 		},
 		players: players.map((player) => ({
 			id: player.id,
@@ -79,7 +81,8 @@ export async function fetchRoomUpdate(pool, gameId) {
 				status,
 				auto_assign_roles_and_colors AS "autoAssignRolesAndColors",
 				online_voting_enabled AS "onlineVotingEnabled",
-				player_count AS "playerCount"
+				player_count AS "playerCount",
+				is_public AS "isPublic"
 			FROM games
 			WHERE id = $1`,
 			[gameId]

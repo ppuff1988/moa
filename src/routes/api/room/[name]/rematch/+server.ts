@@ -1,25 +1,21 @@
 import { verifyAuthToken } from '$lib/server/api-helpers';
 import { getGameState } from '$lib/server/game';
-import { enterRematch, getRematchState, RematchError } from '$lib/server/game-rematch';
+import { enterRematch, getRematchState } from '$lib/server/game-rematch';
+import { privateHeaders } from '$lib/server/private-headers';
+import { toRoomErrorResponse } from '$lib/server/room-error';
 import { getSocketIO, removePlayerSocketsFromRoom } from '$lib/server/socket';
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 
-const headers = { 'Cache-Control': 'private, no-store' };
-
-function toErrorResponse(error: unknown): Response {
-	if (error instanceof RematchError) {
-		return json({ message: error.message }, { status: error.status, headers });
-	}
-	throw error;
-}
+const toErrorResponse = (error: unknown) =>
+	toRoomErrorResponse(error, 'rematch', '再玩一局失敗，請再試一次');
 
 /** 完賽後查詢是否已開新局；原房號已換成新局時，也能用來找回上一局 */
 export const GET: RequestHandler = async ({ request, params }) => {
 	const auth = await verifyAuthToken(request);
 	if ('error' in auth) return auth.error;
 	try {
-		return json(await getRematchState(params.name!, auth.user.id), { headers });
+		return json(await getRematchState(params.name!, auth.user.id), { headers: privateHeaders });
 	} catch (error) {
 		return toErrorResponse(error);
 	}
@@ -49,7 +45,7 @@ export const POST: RequestHandler = async ({ request, params }) => {
 			const state = await getGameState(game.id);
 			io?.to(game.roomName).emit('room-update', { game: state.game, players: state.players });
 		}
-		return json({ roomName: game.roomName, created }, { headers });
+		return json({ roomName: game.roomName, created }, { headers: privateHeaders });
 	} catch (error) {
 		return toErrorResponse(error);
 	}

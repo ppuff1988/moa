@@ -3,14 +3,20 @@
 	import { goto } from '$app/navigation';
 	import { onMount, onDestroy } from 'svelte';
 	import { useRoomLobby } from '$lib/composables/useRoomLobby';
+	import { useRoomDiscord } from '$lib/composables/useRoomDiscord';
+	import { getSocket } from '$lib/utils/socket';
+	import type { Player } from '$lib/types/game';
 	import { useI18n } from '$lib/i18n';
 	import ConfirmModal from '$lib/components/ui/ConfirmModal.svelte';
 	import LoadingSpinner from '$lib/components/ui/LoadingSpinner.svelte';
+	import BlockListModal from '$lib/components/room/BlockListModal.svelte';
+	import DiscordVoiceCard from '$lib/components/room/DiscordVoiceCard.svelte';
 	import RoomHeader from '$lib/components/room/RoomHeader.svelte';
 	import LobbyNextStep from '$lib/components/room/LobbyNextStep.svelte';
 	import RoleColorPicker from '$lib/components/room/RoleColorPicker.svelte';
 	import SeatingSetup from '$lib/components/room/SeatingSetup.svelte';
 	import PlayersGrid from '$lib/components/player/PlayersGrid.svelte';
+	import type { Messages } from '$lib/i18n/messages/zh-TW';
 	import type { LobbyStep } from '$lib/utils/lobby-step';
 	import { addNotification } from '$lib/stores/notifications';
 
@@ -28,20 +34,40 @@
 	}
 
 	/** 等待房主確認移出的玩家 */
-	let kickTarget: { userId: number; nickname: string } | null = null;
+	let kickTarget: Player | null = null;
 	let isKicking = false;
+	/** 只有公開房可以勾選，每次開啟都重新選擇 */
+	let blockRejoin = false;
+	let isBlockListOpen = false;
 
 	function requestKick(userId: number) {
-		const player = $players.find((candidate) => candidate.userId === userId);
-		if (player) kickTarget = { userId, nickname: player.nickname };
+		blockRejoin = false;
+		kickTarget = $players.find((candidate) => candidate.userId === userId) ?? null;
 	}
 
 	async function confirmKick() {
 		if (!kickTarget || isKicking) return;
 		isKicking = true;
-		await roomLobby.kickPlayer(kickTarget.userId);
+		await roomLobby.kickPlayer(kickTarget, blockRejoin);
 		isKicking = false;
+		closeKick();
+	}
+
+	function closeKick() {
 		kickTarget = null;
+		blockRejoin = false;
+	}
+
+	/** 選項由參數傳入，勾選後畫面才會跟著更新 */
+	function kickMessage(
+		messages: Messages,
+		nickname: string,
+		{ isPublic, block }: { isPublic: boolean; block: boolean }
+	) {
+		if (!isPublic) return messages.lobby.kickConfirm(nickname);
+		return block
+			? messages.lobby.blockConfirm(nickname)
+			: messages.lobby.publicKickConfirm(nickname);
 	}
 
 	// 從 URL 獲取房間名稱
@@ -56,8 +82,14 @@
 		isHost,
 		gameStatus,
 		autoAssignRolesAndColors,
-		onlineVotingEnabled
+		onlineVotingEnabled,
+		isPublic
 	} = roomLobby;
+
+	const discord = useRoomDiscord(roomName);
+	const { inviteUrl, canEdit } = discord;
+	// 換房主後重讀連結與更換權限
+	$: if ($isHost !== $canEdit) void discord.load();
 
 	$: me = $players.find((player) => player.userId === $currentUser?.id);
 
@@ -145,6 +177,9 @@
 	onMount(async () => {
 		await roomLobby.initialize();
 		if (destroyed) return;
+		// 沿用大廳的連線；連線較慢時再次初始化會中斷它，並移除大廳的監聽器
+		const socket = getSocket();
+		if (socket) discord.start(socket);
 
 		// 初始化完成後，檢查遊戲狀態，如果已經進入選角、遊戲中或完成就導向 game
 		const status = $gameStatus;
@@ -158,6 +193,7 @@
 
 	onDestroy(() => {
 		destroyed = true;
+		discord.dispose();
 		roomLobby.cleanup();
 	});
 </script>
@@ -173,6 +209,14 @@
 			{maxPlayers}
 			autoAssignRolesAndColors={$autoAssignRolesAndColors}
 			onlineVotingEnabled={$onlineVotingEnabled}
+			isPublic={$isPublic}
+		/>
+
+		<DiscordVoiceCard
+			inviteUrl={$inviteUrl}
+			canEdit={$canEdit}
+			isPublic={$isPublic}
+			onsave={discord.save}
 		/>
 
 		{#if $onlineVotingEnabled}
@@ -202,6 +246,7 @@
 			isHost={$isHost}
 			gameStatus={$gameStatus}
 			autoAssignRolesAndColors={$autoAssignRolesAndColors}
+			onOpenBlockList={$isPublic && $isHost ? () => (isBlockListOpen = true) : undefined}
 			onKickPlayer={requestKick}
 		/>
 
@@ -236,12 +281,28 @@
 		danger
 		isOpen={kickTarget !== null}
 		title={$t.playerCard.kick}
-		message={kickTarget ? $t.lobby.kickConfirm(kickTarget.nickname) : ''}
-		confirmText={$t.lobby.kickConfirmButton}
+		message={kickTarget
+			? kickMessage($t, kickTarget.nickname, { isPublic: $isPublic, block: blockRejoin })
+			: ''}
+		confirmText={blockRejoin ? $t.lobby.blockConfirmButton : $t.lobby.kickConfirmButton}
 		cancelText={$t.common.cancel}
 		isProcessing={isKicking}
 		onConfirm={confirmKick}
-		onCancel={() => (kickTarget = null)}
+		onCancel={closeKick}
+	>
+		{#if $isPublic}
+			<label class="block-option">
+				<input type="checkbox" bind:checked={blockRejoin} disabled={isKicking} />
+				{$t.lobby.blockToo}
+			</label>
+			<p class="block-scope">{$t.lobby.blockScope}</p>
+		{/if}
+	</ConfirmModal>
+
+	<BlockListModal
+		isOpen={isBlockListOpen && $isHost}
+		{roomName}
+		onclose={() => (isBlockListOpen = false)}
 	/>
 {/if}
 
@@ -257,6 +318,33 @@
 		flex-direction: column;
 		align-items: stretch;
 		width: 100%;
+	}
+
+	.block-option {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		min-height: 48px;
+		margin-bottom: 0.75rem;
+		padding: 0.5rem 1rem;
+		border: 1px solid var(--panel-border);
+		border-radius: 0.5rem;
+		background: #ffffff0f;
+		color: #f5f1e8;
+		cursor: pointer;
+	}
+
+	.block-option input {
+		width: 20px;
+		height: 20px;
+		margin: 0;
+		accent-color: #dec18a;
+	}
+
+	:global(.modal-body) .block-scope {
+		margin: 0 0 1.25rem;
+		color: #c8c1b4;
+		font-size: 0.875rem;
 	}
 
 	.online-voting-notice {

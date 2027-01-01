@@ -95,7 +95,11 @@ describe('房間成員異動一致性', () => {
 
 	it('通過前置驗證後遊戲才開始，舊踢人請求不再套用', async () => {
 		const room = await createRoom(6, 'playing');
-		const result = await kickRoomPlayer(room.gameId, members[0].userId, members[5].userId);
+		const result = await kickRoomPlayer({
+			gameId: room.gameId,
+			requesterId: members[0].userId,
+			targetUserId: members[5].userId
+		});
 		expect(result).toMatchObject({ ok: false, status: 400 });
 		expect((await snapshot(room.gameId)).active).toHaveLength(6);
 	});

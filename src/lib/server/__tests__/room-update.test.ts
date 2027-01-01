@@ -8,7 +8,8 @@ const game = {
 	status: 'waiting',
 	autoAssignRolesAndColors: true,
 	onlineVotingEnabled: false,
-	playerCount: 1
+	playerCount: 1,
+	isPublic: false
 };
 const player = {
 	id: 10,
@@ -24,7 +25,12 @@ const player = {
 	leftAt: null,
 	joinedAt: null
 };
-const secrets = { roomPassword: 'secret', totalScore: 0 };
+const secrets = {
+	roomPassword: 'secret',
+	totalScore: 0,
+	discordInviteUrl: 'https://discord.gg/abc',
+	blockedUserIds: [7]
+};
 const playerSecrets = { roleId: 5, canAction: false };
 
 describe('公開房間事件', () => {
@@ -43,7 +49,7 @@ describe('公開房間事件', () => {
 		}));
 		expect(await fetchRoomUpdate({ query }, game.id)).toEqual({ game, players: [player] });
 		for (const [text] of query.mock.calls) {
-			expect(text).not.toMatch(/role_id|can_action|room_password|\*/);
+			expect(text).not.toMatch(/role_id|can_action|room_password|discord|blocked|offline_since|\*/);
 		}
 	});
 });

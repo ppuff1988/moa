@@ -17,12 +17,14 @@
 	export let currentPlayerColorCode: string | undefined = undefined;
 	export let teammateInfo: { roleName: string; nickname: string; colorCode: string } | null = null;
 	export let onOpenHistory: (() => void) | undefined = undefined;
+	export let voice: { label: string; onOpen: () => void } | undefined = undefined;
 
 	// Lobby 頁面屬性
 	export let playerCount: number = 0;
 	export let maxPlayers: number = 8;
 	export let autoAssignRolesAndColors: boolean = false;
 	export let onlineVotingEnabled: boolean = false;
+	export let isPublic: boolean = false;
 
 	// 決定顯示模式
 	$: isGameMode = currentPlayerRole !== null || currentUserNickname !== undefined;
@@ -75,9 +77,10 @@
 			</a>
 
 			<!-- 房間號碼 - 主要資訊 -->
-			<div class="room-id-section">
+			<div class="room-id-section" class:with-badge={isPublic}>
 				<span class="label">{$t.roomHeader.room}</span>
 				<span class="room-number">{getDisplayRoomName(roomName)}</span>
+				{#if isPublic}<span class="mode-badge public-badge">{$t.roomHeader.publicRoom}</span>{/if}
 			</div>
 
 			{#if isGameMode}
@@ -156,7 +159,7 @@
 		</div>
 	</div>
 
-	<HeaderActions {roomName} {gameStatus} {onOpenHistory} />
+	<HeaderActions {roomName} {gameStatus} {onOpenHistory} {voice} />
 </div>
 
 <style>
@@ -405,6 +408,10 @@
 		color: #dec18a;
 	}
 
+	.public-badge {
+		align-self: center;
+	}
+
 	@media (max-width: 1024px) {
 		.unified-header {
 			padding: 0.875rem 1rem;
@@ -495,6 +502,15 @@
 			font-size: 1.375rem;
 		}
 
+		/* 窄畫面放不下「房間」、房號與公開房標籤，前者只留給螢幕閱讀器 */
+		.with-badge .label {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+
 		.identity-cluster {
 			display: grid;
 			/* 有隊友時兩人並排，沒有隊友時自己佔滿整列 */
@@ -521,6 +537,16 @@
 
 		.team-connector {
 			display: none;
+		}
+	}
+
+	@media (max-width: 359px) {
+		.with-badge {
+			gap: 0.375rem;
+		}
+		.with-badge .room-number {
+			font-size: 1.125rem;
+			letter-spacing: 0;
 		}
 	}
 </style>

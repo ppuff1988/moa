@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import type { ActionTransaction } from './api-helpers';
 import { MIN_PLAYERS } from './constants';
 import { gamePlayers, games, type Game, type GamePlayer } from './db/schema';
+import { OFFLINE_SINCE } from './player-presence';
 
 export const isActiveMember = (player: GamePlayer) =>
 	player.roomPresence === 'active' && player.leftAt === null;
@@ -22,7 +23,13 @@ export async function lockRoom(tx: ActionTransaction, gameId: string) {
 export async function markPlayerLeft(tx: ActionTransaction, playerId: number, now: Date) {
 	await tx
 		.update(gamePlayers)
-		.set({ isOnline: false, roomPresence: 'left', leftAt: now, lastActiveAt: now })
+		.set({
+			isOnline: false,
+			offlineSince: OFFLINE_SINCE,
+			roomPresence: 'left',
+			leftAt: now,
+			lastActiveAt: now
+		})
 		.where(eq(gamePlayers.id, playerId));
 }
 

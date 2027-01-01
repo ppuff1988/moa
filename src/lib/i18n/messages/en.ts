@@ -284,7 +284,15 @@ export const en: Messages = {
 		offlineVoting: 'In person',
 		offlineVotingDescription: 'The host enters the totals.',
 		onlineVoting: 'Online',
-		onlineVotingDescription: 'Everyone votes on their own phone.'
+		onlineVotingDescription: 'Everyone votes on their own phone.',
+		type: 'Room type',
+		privateRoom: 'Private',
+		privateRoomDescription: 'Join by room number and password. Not listed.',
+		publicRoom: 'Public',
+		publicRoomDescription:
+			'Listed on the home page with your nickname. Any signed-in player can join.',
+		publicRoomFixed: 'Public rooms always use automatic roles, online voting and random seating.',
+		publicRoomNoPassword: 'Not needed for public rooms'
 	},
 	roomHeader: {
 		room: 'Room',
@@ -303,7 +311,68 @@ export const en: Messages = {
 		onlineVotingTitle: 'Every player submits their own chips',
 		viewHistory: 'Action history',
 		startGame: 'Start game',
-		selectRoles: 'Choose roles'
+		selectRoles: 'Choose roles',
+		publicRoom: 'Public',
+		voice: 'Voice',
+		addVoice: 'Add voice'
+	},
+	discord: {
+		label: 'Discord invite link',
+		labelOptional: 'Discord invite link (optional)',
+		invalid: 'Paste a Discord invite link, e.g. https://discord.gg/xxxx',
+		privacyHint:
+			'Only players in the room can see it. Invites expire after 7 days unless changed in Discord. You can replace it in the room.',
+		filledHint:
+			'Filled in from last time. Only players in the room can see it. Invites expire after 7 days unless changed in Discord. You can replace it in the room.',
+		heading: 'Discord voice',
+		ownership: "This is the host's own Discord, not ours.",
+		join: 'Join Discord voice',
+		copy: 'Copy link',
+		copied: 'Link copied',
+		copyFailed: "Couldn't copy automatically. Copy it here:",
+		change: 'Change link',
+		add: 'Add a Discord link',
+		changeTitle: 'Change Discord link',
+		publicHint:
+			'A public room must keep an invite link. Saving updates it for everyone in the room and fills it in next time.',
+		privateHint:
+			'You can clear the link at any time. Saving updates it for everyone in the room and fills it in next time.',
+		revokeHint: 'To turn off the old link, delete it in your Discord invite settings.',
+		save: 'Save link',
+		saving: 'Saving...',
+		askHost: 'If the invite has expired, ask the host to change it.'
+	},
+	publicRooms: {
+		heading: 'Public rooms',
+		refreshRate: 'Updates every 5s',
+		host: 'Host',
+		join: 'Join',
+		joinRoom: (roomName) => `Join room ${roomName}`,
+		empty: 'No public rooms right now. Open one and wait for players.',
+		loadFailed: "Couldn't load public rooms. Please try again later.",
+		reload: 'Reload',
+		joinFailed: (roomName, reason) => `${roomName}: ${reason}. The list has been updated.`,
+		gameEnded: "The game has ended. It won't count toward wins."
+	},
+	blockList: {
+		heading: 'Blocked players',
+		unblock: 'Unblock',
+		unblockPlayer: (nickname) => `Unblock ${nickname}`,
+		scope: 'This room only. Unblocked players have to join again themselves.',
+		unblocked: (nickname) => `${nickname} is unblocked.`,
+		empty: 'No one is blocked.',
+		canRejoin:
+			'They can join again while the room has space and role selection or the game has not started.',
+		loadFailed: "Couldn't load the blocked players",
+		unblockFailed: "Couldn't unblock the player"
+	},
+	endGame: {
+		action: 'End game',
+		confirmTitle: 'End this game?',
+		confirmMessage:
+			"A player has been gone or offline for 3 minutes. No one can return to this game, and it won't count toward wins.",
+		keepWaiting: 'Keep waiting',
+		failed: "Couldn't end the game. Please try again later."
 	},
 	leaveRoom: {
 		leave: 'Leave room',
@@ -344,7 +413,17 @@ export const en: Messages = {
 		kickFailed: "Couldn't remove the player",
 		kickConfirm: (nickname) =>
 			`Remove "${nickname}" from the room? They will need the room number and password to come back.`,
-		kickConfirmButton: 'Remove'
+		kickConfirmButton: 'Remove',
+		removedCanRejoin: 'You were removed from the room. You can join again.',
+		removedAndBlocked: 'The host blocked you from this room.',
+		publicKickConfirm: (nickname) =>
+			`Remove ${nickname} from the room? They can join again while the room is waiting and has space.`,
+		blockConfirm: (nickname) =>
+			`Remove and block ${nickname}? They can't join this room again until you unblock them.`,
+		blockConfirmButton: 'Remove and block',
+		blockToo: 'Also block this player',
+		blockScope:
+			"This room only. The host can unblock them. This doesn't remove them from your Discord server."
 	},
 	lobbyStep: {
 		needPlayers: (count: number) => `${count} more needed to start`,
@@ -641,7 +720,10 @@ export const en: Messages = {
 	},
 	rematch: {
 		create: 'Play again',
-		createHint: 'Same room number, password and settings',
+		createHint: (isPublic) =>
+			isPublic
+				? 'Same room number, settings and Discord link'
+				: 'Same room number, password and settings',
 		join: 'Join the next game',
 		openHint:
 			'The next game is ready. No password needed, and you can finish reading the result first.',
@@ -827,7 +909,7 @@ export const en: Messages = {
 		skipToContent: 'Skip to the leaderboard',
 		navLabel: 'Leaderboard navigation',
 		brandLabel: 'MOA home',
-		logoAlt: 'MOA golden dragon head logo',
+		logoAlt: 'MOA round ram head seal logo',
 		brandTagline: 'Player honors',
 		footer: 'MOA · Unofficial The Deception of Antiques companion',
 		terms: 'Terms of Use',
@@ -973,20 +1055,17 @@ export const en: Messages = {
 			'MOA is a free, unofficial web companion for the board game The Deception of Antiques. 6–8 players join a room on phone, tablet or computer for appraisals, voting and game flow. No download needed; best with the physical game.',
 		subtitle: 'Trust your judgment. Spot the fakes.',
 		backToRoom: 'Back to room',
-		backToRoomHint: 'Continue your game',
-		leaveRoomHint: 'Leave the current room',
 		createRoom: 'Create room',
-		createRoomHint: 'Host a game for your friends',
 		joinRoom: 'Join room',
-		joinRoomHint: 'Enter the room number and password',
 		leaderboardLink: 'Leaderboard · Role masters',
-		footer: 'Ancient wisdom, passed down. Genuine or fake?'
+		footer: 'Ancient wisdom, passed down. Genuine or fake?',
+		reviewLastGame: 'Review your last game'
 	},
 	landing: {
 		skipToContent: 'Skip to main content',
 		navLabel: 'Main navigation',
 		brandLabel: 'MOA home',
-		logoAlt: 'MOA golden dragon head logo',
+		logoAlt: 'MOA round ram head seal logo',
 		tagline: 'Unofficial companion',
 		menu: 'Menu',
 		nav: {
@@ -1104,6 +1183,11 @@ export const en: Messages = {
 				question: 'How do I start a game and invite friends to my room?',
 				answer:
 					'Log in to MOA, have one player create a room, and share the room name and password. The others log in, choose to join a room, and enter the same details. Once 6–8 players are there and ready, you can start.'
+			},
+			'faq-public-rooms': {
+				question: 'How can I play with other people?',
+				answer:
+					'Choose “Public” when you create a room and paste your Discord invite link. The room appears on the home page and any signed-in player can join without a password. MOA has no voice chat, so talk in the host’s Discord.'
 			},
 			'faq-price': {
 				question: 'Does MOA cost anything?',

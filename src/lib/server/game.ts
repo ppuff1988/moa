@@ -12,7 +12,11 @@ import { eq, and, sql } from 'drizzle-orm';
 import { requireAllPlayersPresent } from './api-helpers';
 import { getNextRoundStarter, isCompletePlayerOrder } from './game-turn-order';
 import type { SeatingMode } from '$lib/types/discussion';
-import { COLOR_MAP, VALID_COLORS } from './constants';
+import { COLOR_MAP, MAX_PLAYERS, VALID_COLORS } from './constants';
+import { DB_NOW, OFFLINE_SINCE } from './player-presence';
+import { RoomError } from './room-error';
+import { lockAccount, requireSingleSeat } from './room-seat';
+import type { RoomSettings } from './room-settings';
 import { toRoomUpdate } from '../../../scripts/room-update.js';
 
 type GameExecutor = Pick<typeof db, 'select' | 'insert' | 'update'>;
@@ -122,45 +126,38 @@ export async function generateUniqueRoomName(): Promise<string> {
 		}
 	}
 
-	throw new Error('無法生成唯一的房間名稱，請稍後再試');
+	throw new RoomError('無法生成唯一的房間名稱，請稍後再試');
 }
 
 // 在同一筆交易建立遊戲與房主席位，任一步失敗都不留下空房
-export async function createRoom(
-	roomName: string,
-	roomPassword: string,
-	hostId: number,
-	autoAssignRolesAndColors: boolean = false,
-	onlineVotingEnabled: boolean = false,
-	seatingMode: SeatingMode = 'random'
-) {
+export async function createRoom(input: { roomName: string; hostId: number } & RoomSettings) {
+	const { hostId, discordInviteUrl, ...settings } = input;
 	return db.transaction(async (tx) => {
+		const host = await lockAccount(tx, hostId);
+		await requireSingleSeat(tx, hostId, { isPublic: settings.isPublic });
+
 		// 檢查房間名稱是否已存在
 		const existingGame = await tx
-			.select()
+			.select({ id: games.id })
 			.from(games)
-			.where(and(eq(games.roomName, roomName), eq(games.status, 'waiting')))
+			.where(and(eq(games.roomName, settings.roomName), eq(games.status, 'waiting')))
 			.limit(1);
+		if (existingGame.length > 0) throw new RoomError('房間名稱已存在');
 
-		if (existingGame.length > 0) {
-			throw new Error('房間名稱已存在');
-		}
-
-		const [host] = await tx.select().from(user).where(eq(user.id, hostId)).limit(1);
-		if (!host) {
-			throw new Error('用戶不存在');
+		if (discordInviteUrl !== undefined) {
+			await tx
+				.update(user)
+				.set({ defaultDiscordInviteUrl: discordInviteUrl })
+				.where(eq(user.id, hostId));
 		}
 
 		const [game] = await tx
 			.insert(games)
 			.values({
-				roomName,
-				roomPassword,
+				...settings,
+				discordInviteUrl: discordInviteUrl ?? null,
 				hostId,
 				status: 'waiting',
-				autoAssignRolesAndColors,
-				onlineVotingEnabled,
-				seatingMode,
 				playerCount: 1,
 				totalScore: 0
 			})
@@ -174,6 +171,7 @@ export async function createRoom(
 				isHost: true,
 				isReady: false,
 				isOnline: false,
+				offlineSince: DB_NOW,
 				canAction: true
 			})
 			.returning();
@@ -197,28 +195,32 @@ export async function createRoom(
 // 加入遊戲
 export async function joinGame(gameId: string, userId: number) {
 	return db.transaction(async (tx) => {
+		const userInfo = await lockAccount(tx, userId);
 		// Serialize joins for the same room so capacity checks cannot use a stale count.
 		const [game] = await tx.select().from(games).where(eq(games.id, gameId)).limit(1).for('update');
 
 		if (!game) {
-			throw new Error('遊戲不存在');
+			throw new RoomError('遊戲不存在');
+		}
+		// 必須早於恢復舊席位，否則曾經離房的人會繞過封鎖。
+		if (game.blockedUserIds.includes(userId)) {
+			throw new RoomError('你已被房主封鎖，無法加入這個房間。', 403, 'ROOM_BLOCKED');
 		}
 
-		const existingPlayer = await tx
+		const [existingPlayer] = await tx
 			.select()
 			.from(gamePlayers)
 			.where(and(eq(gamePlayers.gameId, gameId), eq(gamePlayers.userId, userId)))
 			.limit(1);
-		const [userInfo] = await tx.select().from(user).where(eq(user.id, userId)).limit(1);
-
-		if (!userInfo) {
-			throw new Error('用戶不存在');
+		const hasDeparted =
+			existingPlayer !== undefined &&
+			(existingPlayer.roomPresence === 'left' || existingPlayer.leftAt !== null);
+		if (existingPlayer && !hasDeparted && game.status !== 'terminated') {
+			throw new RoomError('您已經在房間中', 400, 'ALREADY_IN_ROOM');
 		}
 
-		const departedPlayer = existingPlayer[0];
-		const hasDeparted =
-			departedPlayer !== undefined &&
-			(departedPlayer.roomPresence === 'left' || departedPlayer.leftAt !== null);
+		await requireSingleSeat(tx, userId, { id: gameId, isPublic: game.isPublic });
+
 		if (hasDeparted && (game.status === 'waiting' || game.status === 'playing')) {
 			const [reactivatedPlayer] = await tx
 				.update(gamePlayers)
@@ -226,9 +228,10 @@ export async function joinGame(gameId: string, userId: number) {
 					leftAt: null,
 					roomPresence: 'active',
 					isOnline: false,
+					offlineSince: DB_NOW,
 					lastActiveAt: new Date()
 				})
-				.where(eq(gamePlayers.id, departedPlayer.id))
+				.where(eq(gamePlayers.id, existingPlayer.id))
 				.returning();
 
 			return {
@@ -244,15 +247,11 @@ export async function joinGame(gameId: string, userId: number) {
 		}
 
 		if (game.status !== 'waiting') {
-			throw new Error('遊戲已開始，無法加入');
+			throw new RoomError('遊戲已開始，無法加入');
 		}
 
-		if (game.playerCount >= 8) {
-			throw new Error('房間已滿');
-		}
-
-		if (existingPlayer.length > 0) {
-			throw new Error('玩家已在遊戲中');
+		if (game.playerCount >= MAX_PLAYERS) {
+			throw new RoomError('房間已滿');
 		}
 
 		const [player] = await tx
@@ -263,6 +262,7 @@ export async function joinGame(gameId: string, userId: number) {
 				isHost: false,
 				isReady: false,
 				isOnline: false,
+				offlineSince: DB_NOW,
 				canAction: true
 			})
 			.returning();
@@ -322,6 +322,7 @@ export async function updatePlayerOnlineStatus(gameId: string, userId: number, i
 		.update(gamePlayers)
 		.set({
 			isOnline,
+			offlineSince: isOnline ? null : OFFLINE_SINCE,
 			lastActiveAt: new Date()
 		})
 		.where(and(eq(gamePlayers.gameId, gameId), eq(gamePlayers.userId, userId)));

@@ -13,6 +13,7 @@ interface GameData {
 	hostId: number;
 	roomName: string;
 	playerCount: number;
+	isPublic: boolean;
 	autoAssignRolesAndColors: boolean;
 	onlineVotingEnabled: boolean;
 }
@@ -29,6 +30,7 @@ export function useRoomLobby(roomName: string) {
 	const gameStatus = writable<string>('waiting');
 	const autoAssignRolesAndColors = writable<boolean>(false);
 	const onlineVotingEnabled = writable<boolean>(false);
+	const isPublic = writable<boolean>(false);
 	const allPlayersReady = writable<boolean>(false);
 
 	let socket: ReturnType<typeof getSocket> = null;
@@ -74,6 +76,7 @@ export function useRoomLobby(roomName: string) {
 		if (typeof game.onlineVotingEnabled === 'boolean') {
 			onlineVotingEnabled.set(game.onlineVotingEnabled);
 		}
+		if (typeof game.isPublic === 'boolean') isPublic.set(game.isPublic);
 		const user = get(currentUser);
 		if (user && game.hostId !== undefined) {
 			isHost.set(game.hostId === user.id);
@@ -113,6 +116,12 @@ export function useRoomLobby(roomName: string) {
 			// 驗證數據結構
 			if (roomData && roomData.game) {
 				if (roomData.game.status === 'terminated') {
+					if (roomData.game.isPublic && !hasLoadedRoom) {
+						// 重新開啟已結束的公開局：回首頁說明，不必再跳視窗。
+						hasForceEnded = true;
+						await goto('/?ended=1', { replaceState: true, invalidateAll: true });
+						return false;
+					}
 					// 可能錯過 game-force-ended 事件，以資料庫狀態補上。
 					handleForceEnded();
 					return false;
@@ -267,10 +276,13 @@ export function useRoomLobby(roomName: string) {
 		});
 
 		// Player kicked event
-		socket.on('player-kicked', (data: { userId: number; nickname?: string }) => {
+		socket.on('player-kicked', (data: { userId: number; nickname?: string; blocked?: boolean }) => {
 			const user = get(currentUser);
 			if (user && data.userId === user.id) {
-				addNotification((m) => m.lobby.youWereKicked, 'error');
+				addNotification((m) => {
+					if (!get(isPublic)) return m.lobby.youWereKicked;
+					return data.blocked ? m.lobby.removedAndBlocked : m.lobby.removedCanRejoin;
+				}, 'error');
 				void goto('/', { replaceState: true });
 			} else {
 				addNotification((m) => m.lobby.playerKicked(data.nickname || m.common.player), 'info');
@@ -537,14 +549,18 @@ export function useRoomLobby(roomName: string) {
 	}
 
 	// Kick player
-	async function kickPlayer(targetUserId: number) {
+	async function kickPlayer(target: Pick<Player, 'id' | 'userId'>, blockRejoin = false) {
 		try {
 			const response = await fetch(`/api/room/${encodeURIComponent(roomName)}/kick`, {
 				method: 'POST',
 				headers: {
 					'Content-Type': 'application/json'
 				},
-				body: JSON.stringify({ targetUserId }),
+				body: JSON.stringify({
+					targetUserId: target.userId,
+					targetPlayerId: target.id,
+					blockRejoin
+				}),
 				credentials: 'include'
 			});
 
@@ -601,6 +617,7 @@ export function useRoomLobby(roomName: string) {
 		gameStatus,
 		autoAssignRolesAndColors,
 		onlineVotingEnabled,
+		isPublic,
 		allPlayersReady,
 
 		// Methods

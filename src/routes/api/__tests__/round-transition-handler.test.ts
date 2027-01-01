@@ -69,7 +69,7 @@ describe('POST /api/room/[name]/start round transition', () => {
 		mocks.verifyHostPermission.mockResolvedValue({
 			game: { id: '11111111-1111-1111-1111-111111111111', status: 'playing' }
 		});
-		mocks.runAllPlayersOnlineTransaction.mockImplementation(async (_gameId, action) => ({
+		mocks.runAllPlayersOnlineTransaction.mockImplementation(async (_gameId, _status, action) => ({
 			data: await action({
 				select: mocks.select,
 				update: () => ({ set: mocks.updateSet }),

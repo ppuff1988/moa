@@ -172,7 +172,7 @@ describe('再玩一局 API', () => {
 		await rematch(0);
 		await db.update(games).set({ status: 'playing' }).where(eq(games.roomName, room.roomName));
 		expect(await state(1)).toMatchObject({ status: 'closed' });
-		expect((await rematch(1)).status).toBe(409);
+		expect((await rematch(1)).status).toBe(400);
 	});
 
 	it('遊戲未結束或不是這局的玩家都不能使用', async () => {
@@ -200,7 +200,7 @@ describe('再玩一局 API', () => {
 		expect((await gameNamed(room.roomName)).rematchOf).toBe(second.id);
 
 		expect(await state(2)).toEqual({ status: 'closed', canCreate: false, roomName: archived });
-		expect((await rematch(2)).status).toBe(409);
+		expect((await rematch(2)).status).toBe(400);
 		// 其他人各自找到自己剛玩完的那一局，沒玩過的人仍不能使用
 		expect(await state(1)).toMatchObject({ status: 'open' });
 		expect((await rematch(3)).status).toBe(403);

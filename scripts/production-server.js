@@ -124,7 +124,9 @@ try {
 	async function resetActivePlayerPresence() {
 		await pool.query(`
 			UPDATE game_players AS gp
-			SET is_online = false, last_active_at = NOW()
+			SET is_online = false,
+				offline_since = CASE WHEN gp.is_online THEN NOW() ELSE COALESCE(gp.offline_since, NOW()) END,
+				last_active_at = NOW()
 			FROM games AS g
 			WHERE gp.game_id = g.id AND g.status IN ('waiting', 'selecting', 'playing')
 		`);
@@ -186,7 +188,7 @@ try {
 						);
 						if (previousGameResult.rows.length > 0) {
 							await pool.query(
-								'UPDATE game_players SET is_online = false, last_active_at = NOW() WHERE game_id = $1 AND user_id = $2',
+								'UPDATE game_players SET is_online = false, offline_since = CASE WHEN is_online THEN NOW() ELSE COALESCE(offline_since, NOW()) END, last_active_at = NOW() WHERE game_id = $1 AND user_id = $2',
 								[previousGameResult.rows[0].id, userId]
 							);
 						}
@@ -217,14 +219,14 @@ try {
 					addRoomConnection(roomName, userId, socket.id);
 					// 更新玩家在線狀態
 					await pool.query(
-						'UPDATE game_players SET is_online = true, last_active_at = NOW() WHERE game_id = $1 AND user_id = $2',
+						'UPDATE game_players SET is_online = true, offline_since = NULL, last_active_at = NOW() WHERE game_id = $1 AND user_id = $2',
 						[gameId, userId]
 					);
 					if (!socket.connected) {
 						const remainingConnections = removeRoomConnection(roomName, userId, socket.id);
 						if (remainingConnections === 0) {
 							await pool.query(
-								'UPDATE game_players SET is_online = false, last_active_at = NOW() WHERE game_id = $1 AND user_id = $2',
+								'UPDATE game_players SET is_online = false, offline_since = CASE WHEN is_online THEN NOW() ELSE COALESCE(offline_since, NOW()) END, last_active_at = NOW() WHERE game_id = $1 AND user_id = $2',
 								[gameId, userId]
 							);
 						}
@@ -277,7 +279,7 @@ try {
 					const gameId = gameResult.rows[0].id;
 					// 更新玩家離線狀態
 					await pool.query(
-						'UPDATE game_players SET is_online = false, last_active_at = NOW() WHERE game_id = $1 AND user_id = $2',
+						'UPDATE game_players SET is_online = false, offline_since = CASE WHEN is_online THEN NOW() ELSE COALESCE(offline_since, NOW()) END, last_active_at = NOW() WHERE game_id = $1 AND user_id = $2',
 						[gameId, userId]
 					);
 					return gameId;
@@ -322,7 +324,7 @@ try {
 						if (gameResult.rows.length === 0) return false;
 
 						await pool.query(
-							'UPDATE game_players SET is_online = false WHERE game_id = $1 AND user_id = $2',
+							'UPDATE game_players SET is_online = false, offline_since = CASE WHEN is_online THEN NOW() ELSE COALESCE(offline_since, NOW()) END WHERE game_id = $1 AND user_id = $2',
 							[gameResult.rows[0].id, userId]
 						);
 						return true;
