@@ -1,3 +1,4 @@
+import { needsYear } from '$lib/utils/game-history';
 import {
 	displayName,
 	type AnimalName,
@@ -932,12 +933,40 @@ export const en: Messages = {
 		roleAppearances: (roleName, count) => `Played ${role(roleName)} ${plural(count, 'time')}`,
 		times: (count) => plural(count, 'time'),
 		noRoles: 'No roles played yet',
-		recentFive: 'Last five games',
-		records: 'Game records',
 		points: (score) => plural(score, 'point'),
 		unknownDate: 'Unknown',
-		dateTime: (date) => date.toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' }),
 		noGames: 'No completed games yet'
+	},
+	gameHistory: {
+		viewLabel: 'Game history view',
+		overview: 'Overview',
+		records: 'Games',
+		today: 'Today',
+		yesterday: 'Yesterday',
+		day: (date) =>
+			date.toLocaleDateString('en', {
+				month: 'short',
+				day: 'numeric',
+				year: needsYear(date) ? 'numeric' : undefined
+			}),
+		time: (date) =>
+			date.toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }),
+		timeRange: (start, end) => `${start}–${end}`,
+		playerCount: (count) => plural(count, 'player'),
+		showEarlier: 'Show earlier games',
+		loading: 'Loading games',
+		loadFailed: "Couldn't load your games",
+		back: 'Back to games',
+		reviewTitle: (day) => `Game on ${day}`,
+		reviewLabel: 'Game details',
+		result: 'Result',
+		mine: 'My records',
+		privacy: 'Only you can see this page. It is read-only.',
+		myNotes: 'My notes',
+		playerAndRole: 'Player & role',
+		judgment: 'My guess',
+		memos: 'Memos',
+		noNotes: 'You took no notes this round.'
 	},
 	editProfile: {
 		title: 'Edit profile',
@@ -974,6 +1003,8 @@ export const en: Messages = {
 		subtitle: 'Trust your judgment. Spot the fakes.',
 		backToRoom: 'Back to room',
 		backToRoomHint: 'Continue your game',
+		backToLastGame: 'Back to last game',
+		backToLastGameHint: 'See the results or play again together',
 		leaveRoomHint: 'Leave the current room',
 		createRoom: 'Create room',
 		createRoomHint: 'Host a game for your friends',

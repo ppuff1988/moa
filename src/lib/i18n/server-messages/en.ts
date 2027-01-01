@@ -179,6 +179,9 @@ const exact: Record<string, string> = {
 	不能踢出自己: 'You cannot remove yourself',
 	'成功踢出玩家，因人數不足遊戲已結束':
 		'Player removed. The game has ended because there are too few players.',
+	'遊戲狀態已改變，請重新整理': 'The game has moved on. Please refresh.',
+	找不到這場對局: "We couldn't find this game",
+	獲取對局紀錄失敗: "Couldn't load your game records",
 	成功踢出玩家: 'Player removed',
 	'已離開房間，請重新加入以回到遊戲': 'You left the room. Rejoin to return to the game.',
 	'成功離開房間，已轉移房主': 'You left the room. A new host has been chosen.',

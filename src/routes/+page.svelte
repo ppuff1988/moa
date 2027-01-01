@@ -79,10 +79,8 @@
 		}
 	}
 
-	function backToRoom() {
-		if (!currentGame) return;
-
-		window.location.href = getRoomPath(currentGame.roomName, currentGame.status);
+	function openRoom({ roomName, status }: NonNullable<typeof data.currentGame>) {
+		window.location.href = getRoomPath(roomName, status);
 	}
 
 	// 防止瀏覽器快取造成的登出後返回問題
@@ -159,7 +157,7 @@
 					variant="primary"
 					title={$t.home.backToRoom}
 					subtitle={$t.home.backToRoomHint}
-					onClick={backToRoom}
+					onClick={() => currentGame && openRoom(currentGame)}
 				/>
 				<ActionButton
 					variant="destructive"
@@ -168,6 +166,15 @@
 					onClick={handleLeaveRoom}
 				/>
 			{:else}
+				{#if data.lastGame}
+					{@const lastGame = data.lastGame}
+					<ActionButton
+						variant="primary"
+						title={$t.home.backToLastGame}
+						subtitle={$t.home.backToLastGameHint}
+						onClick={() => openRoom(lastGame)}
+					/>
+				{/if}
 				<ActionButton
 					variant="create"
 					title={$t.home.createRoom}

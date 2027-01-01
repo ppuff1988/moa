@@ -15,6 +15,30 @@ export interface UpdateEntry {
  */
 export const updates: readonly [UpdateEntry, ...UpdateEntry[]] = [
 	{
+		version: '1.10.0',
+		date: '2027-01-02',
+		items: {
+			'zh-TW': [
+				'歷史戰績可以回看每一場：點一場對局就能看到分數怎麼來的、每個人的角色，以及自己當時的行動與筆記，以前打完的也可以',
+				'對局紀錄不再只有最近五場，可以一直往前看',
+				'遊戲結束一小時內，首頁有「回到上一局」可以看結果或再玩一局；之後直接創建或加入新房間，不必先離開舊房間',
+				'修正投票時剛好有人重新連線，可能要多等一下或提交失敗的問題'
+			],
+			'zh-CN': [
+				'历史战绩可以回看每一场：点一场对局就能看到分数怎么来的、每个人的角色，以及自己当时的行动与笔记，以前打完的也可以',
+				'对局记录不再只有最近五场，可以一直往前看',
+				'游戏结束一小时内，首页有“回到上一局”可以看结果或再玩一局；之后直接创建或加入新房间，不必先离开旧房间',
+				'修复投票时刚好有人重新连接，可能要多等一下或提交失败的问题'
+			],
+			en: [
+				"Look back at every game: open one in your game history to see how the score added up, everyone's roles, and your own actions and notes. Past games are included",
+				'Your game records now go all the way back, not just the last five',
+				'For an hour after a game ends, the home page has "Back to last game" for the results or another round. After that you can create or join a room right away without leaving the old one',
+				'Fixed votes that could take longer or fail when someone reconnected at the same moment'
+			]
+		}
+	},
+	{
 		version: '1.9.0',
 		date: '2027-01-01',
 		items: {

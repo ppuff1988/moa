@@ -30,6 +30,7 @@ MOA 現已支援 PWA 功能，使用者可以將應用程式安裝到桌面或�
 - **靜態資源**: 預先快取所有 JS、CSS、HTML、圖片等
 - **字型檔案**: CacheFirst 策略，快取一年
 - **房間 API**（`/api/room/*`、`/api/user/current-game`）: NetworkOnly，不讀寫快取，避免重新整理後退回前一階段
+- **對局紀錄 API**（`/api/user/games`）: NetworkOnly，內容含私人筆記，不留在裝置上
 - **其他 API 請求**: NetworkFirst 策略，10 秒超時後使用快取
 - **外部字型**: Google Fonts 和 Gstatic 使用長期快取
 

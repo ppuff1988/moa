@@ -42,6 +42,7 @@
 | 元件                           | 用途                                                     |
 | ------------------------------ | -------------------------------------------------------- |
 | `ui/ConfirmModal.svelte`       | 確認視窗；離開或移出等動作加上 `danger`                  |
+| `ui/SegmentedTabs.svelte`      | 切換同一個視窗內的主要內容，例如歷史戰績的兩頁           |
 | `game/DiscussionDialog.svelte` | 內容較長的視窗，例如行動歷史                             |
 | `game/PlayerPicker.svelte`     | 點選玩家：技能、指派下一位、鑑人                         |
 | `game/SkillCard.svelte`        | 一項技能的外框與使用狀態                                 |

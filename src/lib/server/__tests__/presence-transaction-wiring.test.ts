@@ -27,6 +27,20 @@ describe('階段轉換與在線狀態必須在同一 transaction', () => {
 		expect(source).toContain('requireAllPlayersPresent(game.id, tx, true)');
 	});
 
+	it.each(['online-voting', 'submit-votes'])(
+		'%s 先鎖定 game 再鎖定玩家，與恢復交易的順序相同',
+		(endpoint) => {
+			const source = readFileSync(
+				resolve(process.cwd(), `src/routes/api/room/[name]/${endpoint}/+server.ts`),
+				'utf8'
+			);
+
+			expect(source).toMatch(
+				/lockGameInStatus\(game\.id, 'playing', tx\)[\s\S]*?requireAllPlayersPresent\(game\.id, tx, true\)/
+			);
+		}
+	);
+
 	it('resume-paused-game 依 game、active players、round 順序鎖定恢復交易', () => {
 		const source = readFileSync(
 			resolve(process.cwd(), 'src/routes/api/room/[name]/resume-paused-game/+server.ts'),

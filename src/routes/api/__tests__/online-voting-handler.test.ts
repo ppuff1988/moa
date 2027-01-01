@@ -21,6 +21,7 @@ vi.mock('$lib/server/db', () => ({
 
 vi.mock('$lib/server/api-helpers', () => ({
 	getCurrentRoundOrError: vi.fn(),
+	lockGameInStatus: vi.fn(async () => null),
 	verifyPlayerInRoom: mocks.verifyPlayerInRoom,
 	requireAllPlayersPresent: mocks.requireAllPlayersPresent
 }));

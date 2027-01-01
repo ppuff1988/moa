@@ -2,6 +2,7 @@ import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import {
 	getCurrentRoundOrError,
+	lockGameInStatus,
 	requireAllPlayersPresent,
 	verifyPlayerInRoom
 } from '$lib/server/api-helpers';
@@ -130,6 +131,10 @@ export const POST: RequestHandler = async ({ request, params }) => {
 
 	try {
 		const result = await db.transaction(async (tx) => {
+			// 寫入投票時會鎖到 games，因此先鎖；順序相反會和重新連線的恢復流程互相等待
+			if (await lockGameInStatus(game.id, 'playing', tx)) {
+				throw new OnlineVotingSubmissionError('遊戲已結束', 409, 'GAME_ENDED');
+			}
 			const pauseResponse = await requireAllPlayersPresent(game.id, tx, true);
 			if (pauseResponse) {
 				throw new OnlineVotingSubmissionError(
