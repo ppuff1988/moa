@@ -158,7 +158,6 @@ describe('translateServerMessage', () => {
 		['成功封鎖 龍首', 'Blocked the Dragon head'],
 		['遊戲結束，老朝奉陣營獲勝！', 'Game over! Counterfeiters win!'],
 		['第 2 輪已開始', 'Round 2 has started'],
-		['第 2 輪已自動開始', 'Round 2 has started automatically'],
 		['還有 1 位玩家未選擇角色', '1 player has not chosen a role yet'],
 		['還有 3 位玩家未準備完成', '3 players are not ready yet'],
 		['6人局不能選擇鄭國渠', 'Zheng Guoqu is not available in a 6-player game'],

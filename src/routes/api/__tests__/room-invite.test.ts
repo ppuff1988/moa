@@ -62,6 +62,11 @@ describe('邀請連結 API', () => {
 		);
 	});
 
+	it('邀請頁的網址不會成為下一頁的來源網址', async () => {
+		const response = await fetch(`${API_BASE}/join/Ab12Cd34Ef56`);
+		expect(response.headers.get('referrer-policy')).toBe('strict-origin');
+	});
+
 	it('房內每個人拿到同一組代碼，房外與未登入的人拿不到', async () => {
 		await joinTestRoom(users[1].token, room.roomName, room.password);
 		const results = await Promise.all([invite(0), invite(1), invite(0)]);

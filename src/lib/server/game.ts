@@ -10,7 +10,7 @@ import {
 } from './db/schema';
 import { eq, and, sql } from 'drizzle-orm';
 import { requireAllPlayersPresent } from './api-helpers';
-import { getNextRoundStarter, isCompletePlayerOrder } from './game-turn-order';
+import { isCompletePlayerOrder } from './game-turn-order';
 import type { SeatingMode } from '$lib/types/discussion';
 import { COLOR_MAP, VALID_COLORS } from './constants';
 import { toRoomUpdate } from '../../../scripts/room-update.js';
@@ -833,84 +833,6 @@ export async function advanceToNextPlayer(gameId: string, currentRoundId: number
 	};
 }
 
-// 開始新回合（第二、三回合）
-export async function startNewRound(
-	gameId: string,
-	roundNumber: number,
-	executor: GameExecutor = db
-) {
-	if (roundNumber < 2 || roundNumber > 3) {
-		throw new Error('輪次必須為 2 或 3');
-	}
-
-	// 檢查上一個回合是否存在且已完成
-	const [previousRound] = await executor
-		.select()
-		.from(gameRounds)
-		.where(and(eq(gameRounds.gameId, gameId), eq(gameRounds.round, roundNumber - 1)))
-		.limit(1);
-
-	if (!previousRound) {
-		throw new Error(`第 ${roundNumber - 1} 輪不存在`);
-	}
-
-	if (!previousRound.completedAt) {
-		throw new Error(`第 ${roundNumber - 1} 輪尚未完成`);
-	}
-
-	// 檢查新回合是否已存在
-	const [existingRound] = await executor
-		.select()
-		.from(gameRounds)
-		.where(and(eq(gameRounds.gameId, gameId), eq(gameRounds.round, roundNumber)))
-		.limit(1);
-
-	if (existingRound) {
-		throw new Error(`第 ${roundNumber} 輪已存在`);
-	}
-
-	const lastPlayerId = getNextRoundStarter(previousRound.actionOrder);
-	if (lastPlayerId === null) {
-		throw new Error('上一輪沒有有效的行動順序');
-	}
-
-	// 創建新回合，並將上一回合最後一位玩家設為第一位
-	const [newRound] = await executor
-		.insert(gameRounds)
-		.values({
-			gameId,
-			round: roundNumber,
-			phase: 'action',
-			actionOrder: [lastPlayerId] // 上一輪最後一位玩家成為本輪第一位
-		})
-		.returning();
-
-	// 獲取遊戲信息以取得 roomName
-	const [game] = await executor.select().from(games).where(eq(games.id, gameId)).limit(1);
-
-	// 通知房間內所有玩家新回合已開始
-	if (game && executor === db) {
-		const { getSocketIO } = await import('./socket');
-		const io = getSocketIO();
-		if (io) {
-			io.to(game.roomName).emit('round-started', {
-				gameId,
-				roundId: newRound.id,
-				round: roundNumber,
-				phase: 'action',
-				firstPlayerId: lastPlayerId,
-				roomName: game.roomName
-			});
-		}
-	}
-
-	return {
-		roundId: newRound.id,
-		round: roundNumber,
-		firstPlayerId: lastPlayerId
-	};
-}
-
 // 從討論階段進入投票階段
 export async function startVotingPhase(gameId: string, currentRoundNumber: number) {
 	// 獲取當前回合
@@ -940,56 +862,6 @@ export async function startVotingPhase(gameId: string, currentRoundNumber: numbe
 		roundId: currentRound.id,
 		round: currentRound.round,
 		phase: 'voting'
-	};
-}
-
-// 從投票階段完成，準備進入下一回合或結束遊戲
-export async function completeVotingPhase(
-	gameId: string,
-	currentRoundNumber: number,
-	executor: GameExecutor = db
-) {
-	// 獲取當前回合
-	const [currentRound] = await executor
-		.select()
-		.from(gameRounds)
-		.where(and(eq(gameRounds.gameId, gameId), eq(gameRounds.round, currentRoundNumber)))
-		.limit(1)
-		.for('update');
-
-	if (!currentRound) {
-		throw new Error('找不到目前這一輪');
-	}
-
-	if (currentRound.phase !== 'voting') {
-		throw new Error(`當前階段是 ${currentRound.phase}，不是投票階段`);
-	}
-
-	// 標記當前回合完成
-	await executor
-		.update(gameRounds)
-		.set({
-			phase: 'completed',
-			completedAt: new Date()
-		})
-		.where(eq(gameRounds.id, currentRound.id));
-
-	// 判斷是否需要進入下一回合
-	let nextRoundInfo = null;
-	if (currentRoundNumber < 3) {
-		// 自動開始下一回合
-		try {
-			nextRoundInfo = await startNewRound(gameId, currentRoundNumber + 1, executor);
-		} catch (error) {
-			// 如果無法自動開始下一回合，返回需要手動開始的訊息
-			console.error('無法自動開始下一回合:', error);
-		}
-	}
-
-	return {
-		roundCompleted: currentRoundNumber,
-		isGameFinished: currentRoundNumber === 3,
-		nextRound: nextRoundInfo
 	};
 }
 

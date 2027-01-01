@@ -206,8 +206,6 @@ export const POST: RequestHandler = async ({ request, params }) => {
 			}
 
 			// 处理攻击效果
-			const isPermanentBlock = targetRole?.name === '姬云浮';
-
 			// 計算被攻擊的回合數
 			// actionOrder 會保留所有已輪到的玩家，即使玩家沒有使用技能、沒有 gameActions 紀錄。
 			// 因此不能用 gameActions 判斷玩家是否已行動，否則直接交棒的玩家會被錯判為尚未行動。
@@ -242,7 +240,7 @@ export const POST: RequestHandler = async ({ request, params }) => {
 			// 計算整個回合的行動順序
 			const nextOrdering = await getNextActionOrdering(game.id, currentRound.id, db);
 
-			// 行動紀錄會回傳給攻擊者，只能記錄直接目標；連帶受影響的許愿不可寫入
+			// 行動紀錄會回傳給攻擊者，只能記錄直接目標；連帶受影響的許愿與目標的角色不可寫入
 			await db.insert(gameActions).values({
 				gameId: game.id,
 				roundId: currentRound.id,
@@ -253,7 +251,6 @@ export const POST: RequestHandler = async ({ request, params }) => {
 					targetPlayerId: targetPlayerId,
 					targetPlayerNickname: targetPlayer.nickname,
 					attackedRound: attackedRoundValue,
-					isPermanentBlock: isPermanentBlock,
 					roleName: role.name,
 					round: currentRound.round
 				}
@@ -267,8 +264,7 @@ export const POST: RequestHandler = async ({ request, params }) => {
 				message: message,
 				targetPlayerId: targetPlayerId,
 				targetPlayerNickname: targetPlayer.nickname,
-				attackedRound: attackedRoundValue,
-				isPermanentBlock: isPermanentBlock
+				attackedRound: attackedRoundValue
 			});
 		}
 	);
