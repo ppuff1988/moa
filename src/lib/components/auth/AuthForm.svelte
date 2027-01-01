@@ -1,8 +1,10 @@
 <script lang="ts">
+	import InviteNotice from './InviteNotice.svelte';
 	import PasswordInput from '$lib/components/ui/PasswordInput.svelte';
 	import { useI18n } from '$lib/i18n';
 	import { resolveText, type DisplayText } from '$lib/i18n/display-text';
 	import type { Messages } from '$lib/i18n/messages/zh-TW';
+	import type { RoomInvite } from '$lib/types/invite';
 	import { onMount } from 'svelte';
 
 	const t = useI18n();
@@ -10,6 +12,7 @@
 	export let mode: 'login' | 'register' = 'login';
 	export let apiEndpoint: string;
 	export let successRedirectUrl: string = '/';
+	export let invite: RoomInvite | null = null;
 
 	let email = '';
 	let password = '';
@@ -24,7 +27,10 @@
 	$: submitText = mode === 'login' ? $t.auth.login : $t.auth.register;
 	$: loadingText = mode === 'login' ? $t.auth.loggingIn : $t.auth.registering;
 	$: footerText = mode === 'login' ? $t.auth.toRegister : $t.auth.toLogin;
-	$: footerLink = mode === 'login' ? '/auth/register' : '/auth/login';
+	// 換頁或改用 Google 時，仍要回到原本的邀請連結
+	$: returnQuery =
+		successRedirectUrl === '/' ? '' : `?redirectTo=${encodeURIComponent(successRedirectUrl)}`;
+	$: footerLink = (mode === 'login' ? '/auth/register' : '/auth/login') + returnQuery;
 
 	// 檢查用戶是否已經登入（統一透過 session cookie，不依賴 localStorage JWT）
 	onMount(async () => {
@@ -71,7 +77,10 @@
 		isLoading = true;
 
 		try {
-			const body = mode === 'login' ? { email, password } : { email, password, nickname };
+			const body =
+				mode === 'login'
+					? { email, password }
+					: { email, password, nickname, redirectTo: successRedirectUrl };
 
 			const response = await fetch(apiEndpoint, {
 				method: 'POST',
@@ -122,8 +131,10 @@
 <div class="auth-container">
 	<h1>{title}</h1>
 
+	{#if invite}<InviteNotice {invite} />{/if}
+
 	<div class="oauth-section">
-		<a href="/auth/google" class="google-btn" data-sveltekit-preload-data="off">
+		<a href="/auth/google{returnQuery}" class="google-btn" data-sveltekit-preload-data="off">
 			<span class="google-btn-content">
 				<svg class="google-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
 					<path

@@ -9,6 +9,7 @@ import {
 	getClientIp,
 	releaseRateLimit
 } from '$lib/server/rate-limit';
+import { getInviteForReturnPath } from '$lib/server/room-invite';
 import { verifyPassword } from '$lib/server/password';
 import { findUserByEmail, normalizeEmail } from '$lib/server/user-email';
 import { getReturnPath } from '$lib/utils/returnPath';
@@ -28,7 +29,7 @@ export const load = async ({ locals, url }: ServerLoadEvent) => {
 		throw redirect(302, returnPath);
 	}
 
-	return { returnPath };
+	return { returnPath, invite: await getInviteForReturnPath(returnPath) };
 };
 
 /**
@@ -74,7 +75,8 @@ export const actions: Actions = {
 				const resent = await resendVerificationEmail(
 					userData.id,
 					url.origin,
-					parseLocale(cookies.get(LOCALE_COOKIE))
+					parseLocale(cookies.get(LOCALE_COOKIE)),
+					getReturnPath(url.searchParams.get('redirectTo'))
 				);
 				return fail(403, {
 					message: resent

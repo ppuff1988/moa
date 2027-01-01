@@ -8,6 +8,7 @@ import { LOCALE_COOKIE, parseLocale } from '$lib/i18n/locale';
 import { queueEmailVerification } from '$lib/server/email';
 import { generateVerificationToken } from '$lib/server/auth';
 import { findUserByEmail, normalizeEmail } from '$lib/server/user-email';
+import { getReturnPath } from '$lib/utils/returnPath';
 import { env } from '$env/dynamic/private';
 
 export const POST: RequestHandler = async ({ request, cookies, getClientAddress }) => {
@@ -117,7 +118,8 @@ export const POST: RequestHandler = async ({ request, cookies, getClientAddress 
 			email,
 			verificationToken,
 			baseUrl,
-			parseLocale(cookies.get(LOCALE_COOKIE))
+			parseLocale(cookies.get(LOCALE_COOKIE)),
+			getReturnPath(typeof body.redirectTo === 'string' ? body.redirectTo : null)
 		);
 
 		return json(

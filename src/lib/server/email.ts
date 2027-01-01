@@ -534,14 +534,17 @@ async function queueTemplatedEmail(
 	token: string,
 	baseUrl: string,
 	templateType: EmailTemplateType,
-	locale: Locale
+	locale: Locale,
+	returnPath = '/'
 ): Promise<string | null> {
 	const { queueEmail } = await import('./email-queue');
 
 	const link =
 		templateType === 'passwordReset'
 			? `${baseUrl}/auth/reset-password?token=${token}`
-			: `${baseUrl}/api/auth/verify-email?token=${token}`;
+			: `${baseUrl}/api/auth/verify-email?token=${token}${
+					returnPath === '/' ? '' : `&redirectTo=${encodeURIComponent(returnPath)}`
+				}`;
 
 	const { subject } = emailTexts[locale][templateType];
 
@@ -581,7 +584,16 @@ export async function queueEmailVerification(
 	email: string,
 	verificationToken: string,
 	baseUrl: string,
-	locale: Locale = 'zh-TW'
+	locale: Locale = 'zh-TW',
+	/** 驗證後要前往的站內路徑；寫在信件連結裡，換瀏覽器開信也有效 */
+	returnPath: string = '/'
 ): Promise<string | null> {
-	return queueTemplatedEmail(email, verificationToken, baseUrl, 'emailVerification', locale);
+	return queueTemplatedEmail(
+		email,
+		verificationToken,
+		baseUrl,
+		'emailVerification',
+		locale,
+		returnPath
+	);
 }

@@ -169,3 +169,39 @@ test('還沒加入的人開啟房間連結，會看到已填好房號的加入�
 		await hostContext.close();
 	}
 });
+
+test('未登入的人開啟邀請連結，登入後免密碼直接進入房間', async ({ browser, request }) => {
+	const host = createSmokeUser('link-host');
+	const guest = createSmokeUser('link-guest');
+	await seedSmokeUsers(request, [host, guest]);
+
+	const hostContext = await browser.newContext();
+	const guestContext = await browser.newContext();
+	const hostPage = await hostContext.newPage();
+	const guestPage = await guestContext.newPage();
+	let roomName: string | undefined;
+
+	try {
+		await loginThroughApi(hostPage, host);
+		roomName = await createRoomThroughUi(hostPage);
+		await hostPage.getByRole('button', { name: '邀請朋友' }).click();
+		const link = hostPage.getByLabel('邀請連結');
+		await expect(link).toHaveValue(/\/join\/[0-9A-Za-z]{12}$/);
+
+		await guestPage.goto(new URL(await link.inputValue()).pathname);
+		await expect(guestPage).toHaveURL(/\/auth\/login\?redirectTo=/);
+		await expect(guestPage.getByTestId('invite-notice')).toContainText(roomName);
+		await expect(guestPage.locator('form[data-hydrated="true"]')).toBeVisible();
+		await guestPage.locator('#email').fill(guest.email);
+		await guestPage.locator('#password').fill(guest.password);
+		await guestPage.locator('.submit-btn').click();
+
+		await expect(guestPage).toHaveURL(new RegExp(`/room/${roomName}/lobby$`));
+		await expect(guestPage.getByTestId('player-item')).toHaveCount(2);
+	} finally {
+		await cleanupRoom(guestPage, roomName);
+		await cleanupRoom(hostPage, roomName);
+		await guestContext.close();
+		await hostContext.close();
+	}
+});

@@ -280,6 +280,40 @@ export const zhTW = {
 			`確定要將「${nickname}」移出房間嗎？對方要重新輸入房號與密碼才能回來。`,
 		kickConfirmButton: '移出房間'
 	},
+	invite: {
+		heading: '邀請朋友',
+		openSeats: (count: number) => `還可加入 ${count} 人`,
+		description: '朋友打開連結，登入或註冊後就會直接進入房間，不需要房間密碼。',
+		linkLabel: '邀請連結',
+		loadingLink: '正在產生連結…',
+		loadFailed: '邀請連結載入失敗',
+		share: '分享連結',
+		shareText: (roomName: string) => `來玩古董局中局！點連結直接進入房間 ${roomName}`,
+		shareFailed: '無法開啟分享選單，請改用複製連結',
+		copy: '複製連結',
+		copied: '已複製，貼給朋友吧',
+		copyFailed: '無法自動複製，請長按上方連結自行複製',
+		note: '請只傳給要一起玩的人。遊戲開始後，新朋友就不能再用連結加入。',
+		retry: '再試一次',
+		pageTitle: (host: string) => `${host}的房間邀請你加入｜古董局中局`,
+		pageDescription: (roomName: string) => `登入或註冊後，直接進入房間 ${roomName}。`,
+		invitedBy: (host: string) => `邀請你加入${host}的房間`,
+		enterAfterLogin: (roomName: string) => `登入或註冊後，直接進入房間 ${roomName}`,
+		joining: (roomName: string) => `正在進入房間 ${roomName}…`,
+		joined: (roomName: string) => `已加入房間 ${roomName}`,
+		fullTitle: '房間已滿',
+		fullMessage: (roomName: string) => `房間 ${roomName} 已經有 8 位玩家。`,
+		startedTitle: '遊戲已經開始',
+		startedMessage: (roomName: string) => `房間 ${roomName} 已經開局，這一局無法加入。`,
+		invalidTitle: '邀請連結已失效',
+		invalidMessage: '請朋友重新傳一次邀請連結。',
+		failedTitle: '無法加入房間',
+		otherRoomTitle: '你還在另一個房間',
+		otherRoomMessage: (current: string, target: string) =>
+			`要先離開房間 ${current}，才能加入房間 ${target}。`,
+		leaveAndJoin: '離開並加入',
+		backToRoom: '回到原房間'
+	},
 	lobbyStep: {
 		needPlayers: (count: number) => `還需 ${count} 人才能開始`,
 		pressReady: (ready: number, total: number) => `請按「準備好了」（${ready}/${total} 已準備）`,
@@ -991,7 +1025,7 @@ export const zhTW = {
 			'faq-invite-friends': {
 				question: '如何開局並邀請朋友加入房間？',
 				answer:
-					'先登入 MOA，由一位玩家建立房間，將房間名稱與密碼分享給朋友。其他玩家登入後選擇加入房間，輸入相同資訊；集合 6–8 人並完成房間內的準備流程後即可開始。'
+					'先登入 MOA，由一位玩家建立房間，再從房間按「邀請朋友」把連結傳給大家。朋友登入後會直接進入房間，也可以輸入房號與密碼加入；集合 6–8 人並完成房間內的準備流程後即可開始。'
 			},
 			'faq-price': {
 				question: 'MOA 需要付費嗎？',

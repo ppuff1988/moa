@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { goto, invalidateAll } from '$app/navigation';
+	import InviteNotice from '$lib/components/auth/InviteNotice.svelte';
 	import PasswordInput from '$lib/components/ui/PasswordInput.svelte';
 	import { useI18n } from '$lib/i18n';
 	import { resolveText } from '$lib/i18n/display-text';
@@ -25,6 +26,11 @@
 			? '/auth/google'
 			: `/auth/google?redirectTo=${encodeURIComponent(data.returnPath)}`;
 
+	$: registerHref =
+		data.returnPath === '/'
+			? '/auth/register'
+			: `/auth/register?redirectTo=${encodeURIComponent(data.returnPath)}`;
+
 	onMount(() => {
 		hydrated = true;
 	});
@@ -32,6 +38,8 @@
 
 <div class="auth-container">
 	<h1>{$t.auth.login}</h1>
+
+	{#if data.invite}<InviteNotice invite={data.invite} />{/if}
 
 	<div class="oauth-section">
 		<a href={googleHref} class="google-btn" data-sveltekit-preload-data="off">
@@ -140,7 +148,9 @@
 	</form>
 
 	<div class="form-footer">
-		<a href="/auth/register" data-sveltekit-reload>{$t.auth.toRegister}</a>
+		<a href={registerHref} class:prominent={data.invite} data-sveltekit-reload
+			>{$t.auth.toRegister}</a
+		>
 	</div>
 </div>
 
@@ -385,6 +395,19 @@
 		text-decoration: none;
 		font-size: 0.9rem;
 		transition: var(--transition-elegant);
+	}
+
+	/* 從邀請連結來的多半是新玩家，註冊入口做成按鈕 */
+	.form-footer a.prominent {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 48px;
+		padding: 0.625rem 1rem;
+		border: 2px solid hsl(var(--border));
+		border-radius: calc(var(--radius));
+		font-size: 1rem;
+		font-weight: 600;
 	}
 
 	.form-footer a:hover {

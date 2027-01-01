@@ -275,6 +275,8 @@ const exact: Record<string, string> = {
 	'暱稱不能超過 50 個字符': 'Nickname cannot be longer than 50 characters',
 	'頭像只支援 Google 帳號的圖片網址': 'Only Google account image URLs are supported',
 	獲取統計資料失敗: "Couldn't load the statistics",
+	邀請連結已失效: 'This invite link no longer works',
+	請先離開目前的房間: 'Please leave your current room first',
 	房間已滿: 'The room is full',
 	下一輪資料同步失敗: "Couldn't load the next round",
 	'無法載入或儲存，請重試': "Couldn't load or save. Please try again.",
