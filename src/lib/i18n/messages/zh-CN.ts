@@ -494,7 +494,7 @@ export const zhCN: Messages = {
 		notIdentified: '未鉴定',
 		claims: { genuine: '真品', fake: '赝品', unable: '无法鉴定' },
 		notRecorded: '未记录',
-		attackedUnable: '被攻击・无法鉴定',
+		attacked: '被攻击',
 		actionPosition: (position: number) => `第 ${position} 位行动`,
 		notActed: '尚未行动',
 		actionOrder: (position: string | number) => `行动 ${position}`,
@@ -510,9 +510,11 @@ export const zhCN: Messages = {
 		guessRoleOf: (nickname: string) => `猜${nickname}的角色`,
 		alignmentWithRole: (alignment: string, role: string) => `${alignment}：${role}`,
 		recordClaim: (nickname: string, artifact: string) => `记录${nickname}的${artifact}说法`,
-		wholeRound: '整轮',
-		recordWholeRound: (nickname: string) => `记录${nickname}整轮被攻击`,
+		recordRound: (nickname: string) => `记录${nickname}这一轮被攻击或无法鉴定`,
 		memo: '备注（选填）',
+		addMemo: '＋备注',
+		nextPlayer: (nickname: string) => `下一位：${nickname}`,
+		done: '记完了',
 		conflictMessage: '另一个标签页或设备已修改此笔记，本次输入仍保留。',
 		useCloud: '使用云端版本',
 		keepMine: '保留本次修改',
@@ -601,6 +603,15 @@ export const zhCN: Messages = {
 		wins: (winner: string) => `${camp(winner)}获胜！`,
 		failed: '结算失败',
 		networkError: '结算失败，请检查网络连接'
+	},
+	rematch: {
+		create: '再玩一局',
+		createHint: '沿用同一个房号、密码和设置',
+		join: '加入下一局',
+		openHint: '新局已经开好，不用再输入密码，看完结果再加入也可以',
+		closed: '下一局已经开始了',
+		waiting: '等房主按“再玩一局”，会沿用同一个房间',
+		failed: '再玩一局失败，请再试一次'
 	},
 	finalResult: {
 		wins: '获胜',

@@ -7,12 +7,15 @@
 		description?: string;
 		/** 選取後的顏色 */
 		tone: OptionTone;
+		icon?: 'attacked' | 'unable';
 		/** 這個選項下面還有細項時傳入是否已展開；選取後再點一次可開關 */
 		expanded?: boolean;
 	}
 </script>
 
 <script lang="ts" generics="T extends string">
+	import ClaimIcon from './ClaimIcon.svelte';
+
 	/** 並排的單選按鈕；只負責外觀與回報選擇，不知道選項代表什麼 */
 	let {
 		label,
@@ -20,6 +23,7 @@
 		value,
 		disabled = false,
 		clearable = false,
+		vertical = false,
 		onchange,
 		ontoggle
 	}: {
@@ -30,6 +34,8 @@
 		disabled?: boolean;
 		/** 再點一次已選的項目會取消，並回報 null */
 		clearable?: boolean;
+		/** 上下排列並平分高度 */
+		vertical?: boolean;
 		onchange: (value: T | null) => void;
 		/** 再點一次已選且有細項的選項 */
 		ontoggle?: () => void;
@@ -42,7 +48,7 @@
 	}
 </script>
 
-<div class="options" role="group" aria-label={label}>
+<div class="options" class:vertical role="group" aria-label={label}>
 	{#each options as option (option.value)}
 		<button
 			type="button"
@@ -52,7 +58,8 @@
 			aria-expanded={option.expanded}
 			{disabled}
 			onclick={() => pick(option)}
-			>{option.label}{#if option.expanded !== undefined}<span
+			>{#if option.icon}<ClaimIcon claim={option.icon} />
+			{/if}{option.label}{#if option.expanded !== undefined}<span
 					class="caret"
 					class:open={option.expanded}
 					aria-hidden="true"
@@ -82,7 +89,7 @@
 		font-size: 0.75rem;
 	}
 	button + button {
-		border-left: 0;
+		border-left-width: 0;
 	}
 	button:first-child {
 		border-top-left-radius: 8px;
@@ -91,6 +98,21 @@
 	button:last-child {
 		border-top-right-radius: 8px;
 		border-bottom-right-radius: 8px;
+	}
+	/* 圖示在上、文字在下 */
+	.vertical {
+		flex-direction: column;
+	}
+	.vertical button {
+		flex-basis: 0;
+		display: grid;
+		align-content: center;
+		justify-items: center;
+		gap: 4px;
+	}
+	.vertical button > :global(svg) {
+		width: 1.5rem;
+		height: 1.5rem;
 	}
 	.caret {
 		display: inline-block;

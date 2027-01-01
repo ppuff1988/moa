@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyNoteChange, emptyNote, parseNotePatch } from './discussion';
+import { applyNoteChange, emptyNote, parseNotePatch, roundClaim } from './discussion';
 
 describe('private note input', () => {
 	const base = { round: 1, subjectPlayerId: 7, expectedVersion: 0 };
@@ -79,6 +79,21 @@ describe('private note input', () => {
 			claimedAttacked: true
 		});
 	});
+	it('整輪的被攻擊與無法鑑定擇一，記錄獸首後取消', () => {
+		const change = (field: string, value: unknown) =>
+			parseNotePatch({ ...base, change: { field, value } }).change;
+		const start = { ...emptyNote(7), memo: '保留', artifactClaims: { 10: 'fake' as const } };
+		const unable = applyNoteChange(start, change('claimedUnable', true));
+		expect(unable).toMatchObject({ claimedUnable: true, artifactClaims: {}, memo: '保留' });
+		expect(roundClaim(unable)).toBe('unable');
+
+		const attacked = applyNoteChange(unable, change('claimedAttacked', true));
+		expect(attacked).toMatchObject({ claimedAttacked: true, claimedUnable: false });
+		expect(roundClaim(applyNoteChange(unable, change('claimedUnable', false)))).toBeNull();
+		expect(
+			applyNoteChange(unable, { field: 'artifact', artifactId: 11, value: 'genuine' })
+		).toMatchObject({ claimedUnable: false, artifactClaims: { 11: 'genuine' } });
+	});
 	it.each([
 		{ ownerPlayerId: 3 },
 		{ round: 4 },
@@ -88,6 +103,7 @@ describe('private note input', () => {
 		{ change: { field: 'artifact', artifactId: 1, value: 'truth' } },
 		{ change: { field: 'artifact', artifactId: 1, value: ['fake'] } },
 		{ change: { field: 'claimedAttacked', value: 'true' } },
+		{ change: { field: 'claimedUnable', value: 1 } },
 		{ change: { field: 'alignment', value: 'evil' } },
 		{ change: { field: 'alignment', value: null } },
 		{ change: { field: 'alignment', value: ['good'] } },

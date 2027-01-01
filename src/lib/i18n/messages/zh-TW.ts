@@ -446,7 +446,7 @@ export const zhTW = {
 		notIdentified: '未鑑定',
 		claims: { genuine: '真品', fake: '贗品', unable: '無法鑑定' },
 		notRecorded: '未記錄',
-		attackedUnable: '被攻擊・無法鑑定',
+		attacked: '被攻擊',
 		actionPosition: (position: number) => `第 ${position} 位行動`,
 		notActed: '尚未行動',
 		actionOrder: (position: string | number) => `行動 ${position}`,
@@ -462,9 +462,11 @@ export const zhTW = {
 		guessRoleOf: (nickname: string) => `猜${nickname}的角色`,
 		alignmentWithRole: (alignment: string, role: string) => `${alignment}：${role}`,
 		recordClaim: (nickname: string, artifact: string) => `記錄${nickname}的${artifact}說法`,
-		wholeRound: '整輪',
-		recordWholeRound: (nickname: string) => `記錄${nickname}整輪被攻擊`,
+		recordRound: (nickname: string) => `記錄${nickname}這一輪被攻擊或無法鑑定`,
 		memo: '備註（選填）',
+		addMemo: '＋備註',
+		nextPlayer: (nickname: string) => `下一位：${nickname}`,
+		done: '記完了',
 		conflictMessage: '另一個分頁或裝置已修改此筆記，本次輸入仍保留。',
 		useCloud: '使用雲端版本',
 		keepMine: '保留本次修改',
@@ -553,6 +555,15 @@ export const zhTW = {
 		wins: (winner: string) => `${winner}獲勝！`,
 		failed: '結算失敗',
 		networkError: '結算失敗，請檢查網路連接'
+	},
+	rematch: {
+		create: '再玩一局',
+		createHint: '沿用同一個房號、密碼和設定',
+		join: '加入下一局',
+		openHint: '新局已經開好，不用再輸入密碼，看完結果再加入也可以',
+		closed: '下一局已經開始了',
+		waiting: '等房主按「再玩一局」，會沿用同一個房間',
+		failed: '再玩一局失敗，請再試一次'
 	},
 	finalResult: {
 		wins: '獲勝',

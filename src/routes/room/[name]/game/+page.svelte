@@ -4,6 +4,7 @@
 	import { useI18n } from '$lib/i18n';
 	import type { Messages } from '$lib/i18n/messages/zh-TW';
 	import { GameService } from '$lib/services/gameService';
+	import { findArchivedRoom } from '$lib/services/rematchService';
 	import { createGameState } from '$lib/stores/gameState';
 	import { addNotification } from '$lib/stores/notifications';
 	import { createFinalResultLoader } from '$lib/utils/finalResultLoader';
@@ -19,6 +20,7 @@
 	import AssignPhase from '$lib/components/game/AssignPhase.svelte';
 	import AttackedNotice from '$lib/components/game/AttackedNotice.svelte';
 	import FinalResultPanel from '$lib/components/game/FinalResultPanel.svelte';
+	import RematchPanel from '$lib/components/game/RematchPanel.svelte';
 	import GameHeader from '$lib/components/game/GameHeader.svelte';
 	import DiscussionPanel from '$lib/components/game/DiscussionPanel.svelte';
 	import IdentifyPlayerPhase from '$lib/components/game/IdentifyPlayerPhase.svelte';
@@ -106,8 +108,20 @@
 		const newRoomName = $page.params.name || '';
 		if (newRoomName !== roomName) {
 			roomName = newRoomName;
+			gameService = new GameService(newRoomName);
+			socket?.emit('join-room', newRoomName);
 		}
 	});
+
+	/** 有人開了新局，原房號已交給它；網址換成這一局的新名稱，重新整理後仍能看結果 */
+	function followArchivedRoom(name: string) {
+		if (isDestroyed || name === roomName) return;
+		void goto(getRoomPath(name, 'finished'), {
+			replaceState: true,
+			noScroll: true,
+			keepFocus: true
+		});
+	}
 
 	// 使用 $derived 代替 $: 的計算值
 	const currentPlayerIdentity = $derived(
@@ -1053,6 +1067,7 @@
 					socket.on('connect', async () => {
 						console.log('[socket] Socket 已連線');
 						socket!.emit('join-room', roomName);
+						if ($finalResult) return;
 						await fetchRoundStatus();
 
 						await fetchArtifacts();
@@ -1171,18 +1186,29 @@
 					socket.on('game-finished', async (data) => {
 						applyFinalResult(data, (m) => m.game.finished(data.winner), 'success');
 					});
+
+					socket.on('rematch-created', (data: { roomName: string }) => {
+						followArchivedRoom(data.roomName);
+					});
 				} catch (socketError) {
 					console.error('Socket 初始化錯誤:', socketError);
 					// 不要因為 socket 錯誤而阻止遊戲載入
 				}
 
 				updateInterval = window.setInterval(() => {
+					// 結果已經到齊，之後只需要由 RematchPanel 查詢有沒有新局
+					if ($finalResult) return;
 					// 斷線時讀取會失敗，下一次輪詢會再試
 					updatePlayersAndRound().catch((error) => console.warn('更新玩家狀態失敗:', error));
 					fetchRoundStatus();
 					// 移除 fetchArtifacts() - 獸首資料只在特定事件時更新，不需要輪詢
 				}, 3000);
 			} else {
+				const archivedRoom = roomResponse.status === 403 ? await findArchivedRoom(roomName) : null;
+				if (archivedRoom) {
+					window.location.replace(getRoomPath(archivedRoom, 'finished'));
+					return;
+				}
 				const error = await roomResponse.json().catch(() => ({ message: '' }));
 				addNotification(error.message || ((m: Messages) => m.game.roomLoadFailed), 'error');
 				setTimeout(() => {
@@ -1222,6 +1248,7 @@
 			if (socket && !socket.connected) {
 				socket.connect();
 			}
+			if ($finalResult) return;
 
 			// 重新獲取所有數據以確保同步
 			await fetchRoundStatus();
@@ -1442,6 +1469,11 @@
 									allArtifacts={$finalResult.allArtifacts}
 									players={$finalResult.players}
 									identificationResults={$finalResult.identificationResults}
+								/>
+								<RematchPanel
+									{roomName}
+									onjoined={(name) => goto(getRoomPath(name, 'waiting'), { invalidateAll: true })}
+									onarchived={followArchivedRoom}
 								/>
 							{:else}
 								<div class="loading-result">

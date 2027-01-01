@@ -1,6 +1,8 @@
 // Game API service for all game-related API calls
 import { goto } from '$app/navigation';
+import { findArchivedRoom } from '$lib/services/rematchService';
 import { addNotification } from '$lib/stores/notifications';
+import { getRoomPath } from '$lib/utils/roomPath';
 import type {
 	BeastHead,
 	PerformedAction,
@@ -39,6 +41,12 @@ export class GameService {
 				const data = await clone.json();
 
 				if (response.status === 403 && data.message === '您不在此房間中') {
+					// 手機休眠期間遊戲已結束並開了新局：回到剛玩完的那一局看結果
+					const archivedRoom = await findArchivedRoom(this.roomName);
+					if (archivedRoom) {
+						window.location.replace(getRoomPath(archivedRoom, 'finished'));
+						return response;
+					}
 					addNotification((m) => m.lobby.notInRoom, 'error');
 					await goto('/', { replaceState: true, invalidateAll: true });
 				} else if (response.status === 404 && data.message === '房間不存在') {

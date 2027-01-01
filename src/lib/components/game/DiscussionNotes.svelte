@@ -10,7 +10,6 @@
 	import RolePicker from './RolePicker.svelte';
 	import type {
 		DiscussionData,
-		DiscussionNote,
 		DiscussionPlayer,
 		NoteChange,
 		PlayerAlignment,
@@ -44,6 +43,8 @@
 	const rivalCamp = $derived<'good' | 'bad' | undefined>(
 		data.ownerCamp ? (data.ownerCamp === 'good' ? 'bad' : 'good') : undefined
 	);
+	/** 正在寫備註的玩家；平時只留一個按鈕，展開的內容才不會太長 */
+	let memoFor = $state<number | null>(null);
 	let list: HTMLElement;
 	/** 展開後把整位玩家捲進畫面，不被底部固定的按鈕遮住；太高時對齊上緣，從頭看起 */
 	async function open(id: number) {
@@ -71,21 +72,26 @@
 		onedit(id, { field: 'roleGuess', value });
 		if (value) expanded = null;
 	}
+	/** 收起這位並打開下一位；按鈕會跟著消失，鍵盤焦點移到對應的玩家列 */
+	async function advance(from: number, next?: number) {
+		if (next === undefined) expanded = null;
+		else await open(next);
+		await tick();
+		list
+			?.querySelector<HTMLElement>(`[data-player-id="${next ?? from}"] .player-heading`)
+			?.focus({ preventScroll: true });
+	}
+	async function openMemo(id: number) {
+		memoFor = id;
+		await tick();
+		list?.querySelector<HTMLElement>(`[data-player-id="${id}"] textarea`)?.focus();
+	}
 	const getNote = (id: number) => entries[`${data.round}:${id}`]?.note ?? emptyNote(id);
 </script>
 
-{#snippet judgment(player: DiscussionPlayer, note: DiscussionNote)}
-	<PlayerJudgment
-		nickname={player.nickname}
-		{note}
-		ownerCamp={data.ownerCamp}
-		disabled={!data.editable}
-		onchange={(change) => onedit(player.playerId, change)}
-	/>
-{/snippet}
-
 <div class="note-list" bind:this={list}>
-	{#each players as player (player.playerId)}
+	{#each players as player, index (player.playerId)}
+		{@const next = players[index + 1]}
 		{@const note = getNote(player.playerId)}
 		{@const entry = entries[`${data.round}:${player.playerId}`]}
 		<section class="player-note" data-player-id={player.playerId}>
@@ -155,30 +161,58 @@
 							disabled={!data.editable}
 							onchange={(change) => onedit(player.playerId, change)}
 						/>
-						{@render judgment(player, note)}
-						<label class="memo"
-							>{$t.notes.memo}
-							<textarea
-								rows="1"
-								maxlength="500"
-								value={note.memo}
+						<!-- 聽發言時只記說法，好壞人到「依行動」再判斷；沒有座位的舊局沒有那個畫面 -->
+						{#if orderBy === 'action'}
+							<PlayerJudgment
+								nickname={player.nickname}
+								{note}
+								ownerCamp={data.ownerCamp}
 								disabled={!data.editable}
-								oninput={(event) => {
-									if (!(event instanceof InputEvent && event.isComposing))
+								onchange={(change) => onedit(player.playerId, change)}
+							/>
+						{/if}
+						{#if note.memo || memoFor === player.playerId}<label class="memo"
+								>{$t.notes.memo}
+								<textarea
+									rows="1"
+									maxlength="500"
+									value={note.memo}
+									disabled={!data.editable}
+									onfocus={() => (memoFor = player.playerId)}
+									oninput={(event) => {
+										if (!(event instanceof InputEvent && event.isComposing))
+											onedit(
+												player.playerId,
+												{ field: 'memo', value: event.currentTarget.value },
+												true
+											);
+									}}
+									oncompositionend={(event) =>
 										onedit(
 											player.playerId,
 											{ field: 'memo', value: event.currentTarget.value },
 											true
-										);
-								}}
-								oncompositionend={(event) =>
-									onedit(
-										player.playerId,
-										{ field: 'memo', value: event.currentTarget.value },
-										true
-									)}
-							></textarea>
-						</label>
+										)}
+								></textarea>
+							</label>{/if}
+						{#if data.editable}
+							<div class="actions">
+								{#if !note.memo && memoFor !== player.playerId}
+									<button type="button" class="quiet" onclick={() => openMemo(player.playerId)}
+										>{$t.notes.addMemo}</button
+									>
+								{/if}
+								<!-- 照發言順序往下記，不必自己收起再點開 -->
+								{#if orderBy === 'speaking'}
+									<button
+										type="button"
+										class="next"
+										onclick={() => advance(player.playerId, next?.playerId)}
+										>{next ? $t.notes.nextPlayer(next.nickname) : $t.notes.done}</button
+									>
+								{/if}
+							</div>
+						{/if}
 					</div>
 				{/if}
 			{/if}
@@ -312,6 +346,32 @@
 		background: #ffffff06;
 		border: 1px solid #79633c;
 		border-radius: 8px;
+	}
+	.actions {
+		display: flex;
+		gap: 8px;
+	}
+	.actions button {
+		padding: 8px 14px;
+		border: 1px solid #79633c;
+		border-radius: 8px;
+		background: #ffffff06;
+		font-size: 0.875rem;
+	}
+	.actions .quiet {
+		flex: none;
+	}
+	.actions .next {
+		flex: 1;
+		min-width: 0;
+		border-color: transparent;
+		background: #dec18a;
+		color: #1a1a1a;
+		font-size: 1rem;
+		font-weight: 700;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.save-message button {
 		padding: 10px;

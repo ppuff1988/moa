@@ -525,7 +525,7 @@ export const en: Messages = {
 		notIdentified: 'Not appraised',
 		claims: { genuine: 'Genuine', fake: 'Fake', unable: "Can't appraise" },
 		notRecorded: 'No claim',
-		attackedUnable: "Ambushed · Can't appraise",
+		attacked: 'Ambushed',
 		actionPosition: (position) => `Turn ${position}`,
 		notActed: 'Not acted yet',
 		actionOrder: (position) => `Turn ${position}`,
@@ -541,9 +541,12 @@ export const en: Messages = {
 		guessRoleOf: (nickname) => `Guess ${nickname}'s role`,
 		alignmentWithRole: (alignment, role) => `${alignment}: ${role}`,
 		recordClaim: (nickname, artifact) => `Record ${nickname}'s claim about the ${artifact}`,
-		wholeRound: 'Whole round',
-		recordWholeRound: (nickname) => `Record that ${nickname} was ambushed all round`,
+		recordRound: (nickname) =>
+			`Record that ${nickname} was ambushed or could not appraise this round`,
 		memo: 'Note (optional)',
+		addMemo: '+ Note',
+		nextPlayer: (nickname) => `Next: ${nickname}`,
+		done: 'Done',
 		conflictMessage:
 			'This note was changed in another tab or device. What you typed here is still kept.',
 		useCloud: 'Use the saved version',
@@ -635,6 +638,16 @@ export const en: Messages = {
 		wins: (winner) => `${camp(winner)} win!`,
 		failed: "Couldn't calculate the result",
 		networkError: "Couldn't calculate the result. Please check your connection."
+	},
+	rematch: {
+		create: 'Play again',
+		createHint: 'Same room number, password and settings',
+		join: 'Join the next game',
+		openHint:
+			'The next game is ready. No password needed, and you can finish reading the result first.',
+		closed: 'The next game has already started',
+		waiting: 'Waiting for the host to choose “Play again” in the same room',
+		failed: 'Could not play again. Please try again.'
 	},
 	finalResult: {
 		wins: 'win',

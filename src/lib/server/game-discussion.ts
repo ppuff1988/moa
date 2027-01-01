@@ -147,7 +147,7 @@ type Judgment = Pick<DiscussionNote, 'alignment' | 'roleGuess'>;
 
 /**
  * 先前回合對每位玩家的最後判斷。角色整局不變，所以本輪尚未記錄時沿用；
- * 獸首說法、被攻擊與備註只屬於當輪，不沿用。
+ * 獸首說法、整輪說法與備註只屬於當輪，不沿用。
  */
 async function getInheritedJudgments(
 	executor: Executor,
@@ -207,6 +207,7 @@ function noteDto(row: typeof gameDiscussionNotes.$inferSelect): DiscussionNote {
 		subjectPlayerId: row.subjectPlayerId,
 		artifactClaims: row.artifactClaims,
 		claimedAttacked: row.claimedAttacked,
+		claimedUnable: row.claimedUnable,
 		alignment: row.alignment,
 		roleGuess: row.roleGuess,
 		memo: row.memo,
@@ -274,6 +275,7 @@ export async function saveNote(gameId: string, ownerPlayerId: number, patch: Not
 		const values = {
 			artifactClaims: next.artifactClaims,
 			claimedAttacked: next.claimedAttacked,
+			claimedUnable: next.claimedUnable,
 			alignment: next.alignment,
 			roleGuess: next.roleGuess,
 			memo: next.memo,
