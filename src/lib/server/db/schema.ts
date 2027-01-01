@@ -10,7 +10,8 @@ import {
 	unique,
 	uniqueIndex,
 	serial,
-	uuid
+	uuid,
+	type AnyPgColumn
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { GAME_STATUSES } from '../../types/game';
@@ -94,6 +95,10 @@ export const games = pgTable(
 		seatOrder: json('seat_order').$type<number[] | null>(),
 		playerCount: integer('player_count').notNull().default(0),
 		totalScore: integer('total_score').default(0), // 許愿陣營總分
+		/** 再玩一局時，接續的上一局 */
+		rematchOf: uuid('rematch_of').references((): AnyPgColumn => games.id, {
+			onDelete: 'set null'
+		}),
 		createdAt: timestamp('created_at').defaultNow(),
 		updatedAt: timestamp('updated_at').defaultNow(),
 		finishedAt: timestamp('finished_at')
@@ -101,6 +106,7 @@ export const games = pgTable(
 	(table) => ({
 		roomNameIdx: index('games_room_name_idx').on(table.roomName),
 		statusIdx: index('games_status_idx').on(table.status),
+		rematchOfIdx: index('games_rematch_of_idx').on(table.rematchOf),
 		publicWaitingIdx: index('games_public_waiting_idx')
 			.on(table.createdAt.desc())
 			.where(sql`${table.isPublic} AND ${table.status} = 'waiting'`),
@@ -281,6 +287,7 @@ export const gameDiscussionNotes = pgTable(
 			.notNull()
 			.default({}),
 		claimedAttacked: boolean('claimed_attacked').notNull().default(false),
+		claimedUnable: boolean('claimed_unable').notNull().default(false),
 		alignment: text('alignment').$type<PlayerAlignment>().notNull().default('unknown'),
 		roleGuess: text('role_guess').$type<RoleGuess>(),
 		memo: text('memo').notNull().default(''),

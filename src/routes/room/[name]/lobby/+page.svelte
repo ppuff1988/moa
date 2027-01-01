@@ -308,6 +308,7 @@
 	.lobby-container {
 		position: relative;
 		min-height: 100vh;
+		min-height: 100svh;
 		padding: 2rem;
 		max-width: 1400px;
 		margin: 0 auto;

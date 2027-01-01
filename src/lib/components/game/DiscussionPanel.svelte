@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { onDestroy, untrack } from 'svelte';
+	import { onDestroy, tick, untrack } from 'svelte';
 	import { useI18n } from '$lib/i18n';
 	import { resolveText, type DisplayText } from '$lib/i18n/display-text';
 	import type { DiscussionData } from '$lib/types/discussion';
 	import { createDiscussionNotes } from '$lib/stores/discussionNotes';
 	import { fetchDiscussion, fetchNotes, saveDiscussionNote } from '$lib/services/discussionService';
-	import { emptyNote } from '$lib/utils/discussion';
+	import { emptyNote, hasClaim } from '$lib/utils/discussion';
 	import DiscussionArtifacts from './DiscussionArtifacts.svelte';
 	import DiscussionNotes from './DiscussionNotes.svelte';
 	import ArtifactClaimsView from './ArtifactClaimsView.svelte';
@@ -31,6 +31,7 @@
 	let lastPhase = '';
 	let requestId = 0;
 	let destroyed = false;
+	let panel: HTMLElement;
 	let notes = $state(
 		createDiscussionNotes('', async () => {
 			throw new Error('尚未載入');
@@ -120,7 +121,14 @@
 		void userId;
 		untrack(() => {
 			const enteringDiscussion = phase === 'discussion' && lastPhase !== 'discussion';
-			if (enteringDiscussion) selectedRound = round;
+			const arrivedFromEarlierPhase = enteringDiscussion && lastPhase !== '';
+			if (enteringDiscussion) {
+				// 每輪發言都從頭開始聽，不沿用上一輪停留的排序、視圖與展開的玩家
+				selectedRound = round;
+				view = 'players';
+				sort = 'speaking';
+				expanded = null;
+			}
 			const target = enteringDiscussion
 				? round
 				: phase === 'finished' && lastRound === 0
@@ -130,9 +138,31 @@
 						: round;
 			lastRound = round;
 			lastPhase = phase;
-			void load(target);
+			void load(target).then(() => {
+				if (enteringDiscussion) openFirstSpeaker();
+				if (arrivedFromEarlierPhase) void scrollToTop();
+			});
 		});
 	});
+	/** 直接打開第一位還沒記錄的發言者；重新整理後也會接著上次的進度 */
+	function openFirstSpeaker() {
+		const discussion = data;
+		if (destroyed || !discussion?.editable || !discussion.seatOrder || expanded !== null) return;
+		expanded =
+			sortedPlayers.find(({ playerId }) => {
+				const note = $notes[`${discussion.round}:${playerId}`]?.note;
+				return !note || !hasClaim(note, discussion.artifacts);
+			})?.playerId ?? null;
+	}
+	/** 行動階段可能停在頁面下方；進入發言時回到筆記開頭 */
+	async function scrollToTop() {
+		await tick();
+		if (destroyed || phase !== 'discussion') return;
+		panel?.scrollIntoView({
+			block: 'start',
+			behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+		});
+	}
 	onDestroy(() => {
 		destroyed = true;
 		++requestId;
@@ -146,7 +176,7 @@
 	);
 </script>
 
-<section class="discussion" aria-label={$t.discussion.label}>
+<section class="discussion" aria-label={$t.discussion.label} bind:this={panel}>
 	<div class="topline">
 		{#if phase === 'discussion'}<h2>{$t.discussion.heading(currentRound)}</h2>
 		{:else}<button

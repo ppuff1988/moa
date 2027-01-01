@@ -241,9 +241,17 @@ async function playFullGame(browser: Browser, testInfo: TestInfo, scenario: Scen
 
 		/** 目前輪到誰，以每個人的畫面為準，不重新整理也必須一致 */
 		const expectTurn = (player: Player) =>
-			everyone(({ page }) =>
-				expect(page.locator('.current-player .player-name')).toHaveText(exactText(player.nickname))
-			);
+			everyone(async (viewer) => {
+				const { page } = viewer;
+				await expect(page.locator('.current-player .player-name')).toHaveText(
+					exactText(player.nickname)
+				);
+				if (viewer === player) return;
+				// 等待時畫面內容不多，不應該還能往下捲出一大塊空白
+				await expect
+					.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight))
+					.toBeLessThanOrEqual(0);
+			});
 
 		async function identify(player: Player, animal: string, state: RoundState) {
 			const { page, role } = player;
@@ -265,7 +273,7 @@ async function playFullGame(browser: Browser, testInfo: TestInfo, scenario: Scen
 
 			expect(response.status(), await response.text()).toBe(200);
 			const { result } = (await response.json()) as { result: { isGenuine: boolean } };
-			await expectToast(page, `你鑑定了${animal}首，結果：${result.isGenuine ? '真' : '偽'}`);
+			await expectToast(page, `你鑑定了${animal}首，結果：${result.isGenuine ? '真品' : '贗品'}`);
 
 			// 換算回真正的真偽；同一個獸首不論由誰鑑定都必須一致
 			const fooled = state.swapped && FOOLED_BY_SWAP.includes(role);

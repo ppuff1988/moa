@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getDisplayRoomName } from '$lib/utils/roomPath';
 	import HeaderActions from '$lib/components/shared/HeaderActions.svelte';
 	import { useI18n } from '$lib/i18n';
 	import type { Messages } from '$lib/i18n/messages/zh-TW';
@@ -78,7 +79,7 @@
 			<!-- 房間號碼 - 主要資訊 -->
 			<div class="room-id-section" class:with-badge={isPublic}>
 				<span class="label">{$t.roomHeader.room}</span>
-				<span class="room-number">{roomName}</span>
+				<span class="room-number">{getDisplayRoomName(roomName)}</span>
 				{#if isPublic}<span class="mode-badge public-badge">{$t.roomHeader.publicRoom}</span>{/if}
 			</div>
 

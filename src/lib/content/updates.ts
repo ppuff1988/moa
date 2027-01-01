@@ -15,8 +15,8 @@ export interface UpdateEntry {
  */
 export const updates: readonly [UpdateEntry, ...UpdateEntry[]] = [
 	{
-		version: '1.9.0',
-		date: '2026-12-30',
+		version: '1.10.0',
+		date: '2027-01-01',
 		items: {
 			'zh-TW': [
 				'新增公開房：可以直接從首頁加入其他玩家開的房間，不需要密碼',
@@ -32,6 +32,60 @@ export const updates: readonly [UpdateEntry, ...UpdateEntry[]] = [
 				'New public rooms: join games opened by other players from the home page, no password needed',
 				'Hosts can add a Discord invite link so everyone can join voice from the room',
 				'Public room hosts can block players, and can end a game early once someone has been gone for 3 minutes'
+			]
+		}
+	},
+	{
+		version: '1.9.0',
+		date: '2027-01-01',
+		items: {
+			'zh-TW': [
+				'結算後可以「再玩一局」：沿用原本的房號、密碼與設定，同房玩家按一下就能加入，每一局的戰績分開計算',
+				'私人筆記重新排版：四個獸首的真品、贗品直接點選，「被攻擊」與「無法鑑定」移到旁邊，不必再選獸首',
+				'發言時筆記會自動打開第一位玩家，記好後按「下一位」就能接著記',
+				'按獸首對照時，會照行動順序把每個人的說法連成一條線，前後說法一眼看完'
+			],
+			'zh-CN': [
+				'结算后可以“再玩一局”：沿用原来的房号、密码与设置，同房玩家点一下就能加入，每一局的战绩分开计算',
+				'私人笔记重新排版：四个兽首的真品、赝品直接点选，“被攻击”与“无法鉴定”移到旁边，不必再选兽首',
+				'发言时笔记会自动打开第一位玩家，记好后点“下一位”就能接着记',
+				'按兽首对照时，会照行动顺序把每个人的说法连成一条线，前后说法一眼看完'
+			],
+			en: [
+				'Play again after the results: keep the same room number, password, and settings, and everyone in the room can join with one tap. Each game still counts separately in your stats',
+				'Private notes have a new layout: tap genuine or fake for any of the four zodiac heads, with "Ambushed" and "Can\'t appraise" on the side so you no longer pick a zodiac head for them',
+				'Notes now open the first speaker for you when discussion starts, and one tap takes you to the next player',
+				"When comparing by zodiac head, a line now connects everyone's claims in turn order so you can follow them at a glance"
+			]
+		}
+	},
+	{
+		version: '1.8.2',
+		date: '2026-12-31',
+		items: {
+			'zh-TW': [
+				'私人筆記更好點：點玩家那一列就能展開，依行動查看時可以直接標記好人、壞人，再猜角色',
+				'每輪開始發言時，筆記會自動回到發言順序，展開後面的玩家也不會被按鈕擋住',
+				'公布投票結果時，第二名是真品還是贗品一眼就看得到',
+				'鑑定結果統一改稱「真品」與「贗品」',
+				'行動歷史的順序改為由上往下，更好讀',
+				'修正手機上內容不多，卻還能往下拉出空白的問題'
+			],
+			'zh-CN': [
+				'私人笔记更好点：点玩家那一行就能展开，按行动查看时可以直接标记好人、坏人，再猜角色',
+				'每轮开始发言时，笔记会自动回到发言顺序，展开后面的玩家也不会被按钮挡住',
+				'公布投票结果时，第二名是真品还是赝品一眼就看得到',
+				'鉴定结果统一改称“真品”与“赝品”',
+				'行动历史的顺序改为由上往下，更好读',
+				'修复手机上内容不多，却还能往下拉出空白的问题'
+			],
+			en: [
+				"Private notes are easier to tap: tap anywhere on a player's row to open it, or mark players good or bad right in the turn order list and then guess their role",
+				'Notes return to speaking order at the start of every discussion, and players further down the list are no longer covered by the button when opened',
+				'Voting results now make it obvious whether the second-place zodiac head is genuine or fake',
+				'In Chinese, appraisal results now use the same terms everywhere',
+				'Turn order in the action history now reads from top to bottom',
+				'Fixed phone screens scrolling down into empty space when there was little to show'
 			]
 		}
 	},

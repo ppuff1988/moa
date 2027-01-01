@@ -310,6 +310,66 @@ describe('公開房', () => {
 		});
 	});
 
+	describe('再玩一局', () => {
+		const rematch = (actor: number, roomName: string) =>
+			call(actor, 'POST', `room/${roomName}/rematch`);
+
+		it('沿用公開設定、連結與封鎖名單，已加入的人重試也會成功', async () => {
+			const { roomName, gameId } = await openRoom(3, 'finished');
+			await db
+				.update(games)
+				.set({ blockedUserIds: [members[3].userId] })
+				.where(eq(games.id, gameId));
+
+			const created = await rematch(0, roomName);
+			expect(created).toMatchObject({ status: 200, body: { roomName, created: true } });
+			expect(JSON.stringify(created.body)).not.toContain('discord');
+			const [next] = await db.select().from(games).where(eq(games.rematchOf, gameId));
+			gameIds.push(next.id);
+			expect(next).toMatchObject({
+				roomName,
+				status: 'waiting',
+				isPublic: true,
+				roomPassword: null,
+				discordInviteUrl: INVITE,
+				blockedUserIds: [members[3].userId]
+			});
+			const [seat] = await db.select().from(gamePlayers).where(eq(gamePlayers.gameId, next.id));
+			expect(seat).toMatchObject({ isOnline: false, offlineSince: expect.any(Date) });
+
+			expect((await rematch(1, roomName)).status).toBe(200);
+			expect((await rematch(1, roomName)).status).toBe(200);
+			expect(await join(3, roomName)).toMatchObject({
+				status: 403,
+				body: { code: 'ROOM_BLOCKED' }
+			});
+			expect((await readGame(next.id)).playerCount).toBe(2);
+			await closeRooms();
+		});
+
+		it('還在另一個房間時不能開新局或加入，離開後可以', async () => {
+			const { roomName, gameId } = await openRoom(2, 'finished');
+			const others: string[] = [];
+			for (const actor of [0, 1]) {
+				const { body } = await createRoom(actor, { isPublic: false, password: 'secret' });
+				others.push(body.roomName);
+			}
+			const inOtherRoom = { status: 409, body: { code: 'IN_OTHER_ROOM' } };
+
+			expect(await rematch(0, roomName)).toMatchObject(inOtherRoom);
+			expect((await readGame(gameId)).roomName).toBe(roomName);
+			await call(0, 'POST', `room/${others[0]}/leave`);
+			expect((await rematch(0, roomName)).status).toBe(200);
+			const [next] = await db.select().from(games).where(eq(games.rematchOf, gameId));
+			gameIds.push(next.id);
+
+			expect(await rematch(1, roomName)).toMatchObject(inOtherRoom);
+			await call(1, 'POST', `room/${others[1]}/leave`);
+			expect((await rematch(1, roomName)).status).toBe(200);
+			await closeRooms();
+		});
+	});
+
 	describe('結束這局', () => {
 		const end = (actor: number, roomName: string) => call(actor, 'POST', `room/${roomName}/end`);
 		const canEnd = async (actor: number, roomName: string) =>

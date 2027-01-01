@@ -90,7 +90,7 @@
 		color: #c8c1b499;
 		white-space: nowrap;
 	}
-	/* 手機：圖片在左，名稱與鑑定結果上下排列，整塊只佔一行 */
+	/* 手機：圖片與名稱一行，結果在下方使用整格寬度，「無法鑑定」才不會疊到旁邊 */
 	@media (max-width: 1023px) {
 		.round-artifacts {
 			padding: 8px;
@@ -99,23 +99,7 @@
 			margin-bottom: 4px;
 		}
 		li {
-			grid-template-columns: 30px minmax(0, 1fr);
-			justify-items: start;
-			gap: 0 6px;
-		}
-		.animal {
-			display: contents;
-		}
-		img {
-			grid-row: 1 / span 2;
-		}
-		/* 英文結果較長，改回圖片在上 */
-		li:lang(en) {
-			grid-template-columns: minmax(0, 1fr);
-			justify-items: center;
-		}
-		.animal:lang(en) {
-			display: flex;
+			gap: 2px;
 		}
 	}
 	@media (min-width: 1024px) {

@@ -111,6 +111,7 @@
 		padding: 0;
 		width: 100%;
 		min-height: 100vh;
+		min-height: 100svh;
 		box-sizing: border-box;
 		overflow-x: hidden;
 		overflow-x: clip;
@@ -121,6 +122,7 @@
 		background-color: hsl(var(--background));
 		position: relative;
 		min-height: 100vh;
+		min-height: 100svh;
 		width: 100%;
 		overflow-x: hidden;
 		overflow-x: clip;

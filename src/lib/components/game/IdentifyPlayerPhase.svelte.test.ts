@@ -171,6 +171,6 @@ it('等待時回顧三輪入選，第一名的真偽不公開', async () => {
 	const screen = render(IdentifyPlayerPhase, props);
 	const recap = screen.getByRole('region', { name: '三輪入選' });
 	await expect.element(recap).toBeVisible();
-	expect(recap.element().textContent?.replace(/\s+/g, ' ')).toMatch(/第 1 輪 龍 未公開 蛇 真/);
+	expect(recap.element().textContent?.replace(/\s+/g, ' ')).toMatch(/第 1 輪 龍 未公開 蛇 真品/);
 	expect(recap.element().textContent).not.toContain('馬');
 });

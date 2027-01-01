@@ -241,6 +241,7 @@
 		align-items: center;
 		justify-content: center;
 		min-height: 100vh;
+		min-height: 100svh;
 		text-align: center;
 		/* 上方保留語言與使用者選單的空間，避免內容較高時壓到標題 */
 		padding: 7rem 2rem 2rem;

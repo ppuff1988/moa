@@ -230,16 +230,24 @@ test('8 人遊戲完成三輪、鑑人並向所有玩家顯示最終結果', asy
 			await notebookPage.setViewportSize({ width: 390, height: 844 });
 			await notebookPage.goto(`/room/${roomName}/game`);
 			await expect(notebookPage.getByText('私人筆記・只有你看得到')).toBeVisible();
-			await notebookPage
-				.locator('.player-heading')
-				.filter({ hasText: participants[1].nickname })
-				.click();
+			// 好壞人在「依行動」判斷，說法與備註在「依發言」記錄
+			await notebookPage.getByRole('button', { name: '依行動', exact: true }).click();
 			const suspect = notebookPage
 				.getByRole('group', { name: `${participants[1].nickname}的陣營判斷` })
-				.getByRole('button', { name: '偏壞人', exact: true });
+				.getByRole('button', { name: '壞人', exact: true });
 			// 第一輪的判斷自動沿用到後續回合
 			if (round === 1) await suspect.click();
 			await expect(suspect).toHaveAttribute('aria-pressed', 'true');
+			await notebookPage.getByRole('button', { name: '依發言', exact: true }).click();
+			const openPlayer = async () => {
+				const heading = notebookPage
+					.locator('.player-heading')
+					.filter({ hasText: participants[1].nickname });
+				await expect(heading).toBeVisible();
+				if ((await heading.getAttribute('aria-expanded')) === 'false') await heading.click();
+			};
+			await openPlayer();
+			await notebookPage.getByRole('button', { name: '＋備註' }).click();
 			await notebookPage.getByLabel('備註（選填）').fill(`第 ${round} 輪的私人推理`);
 			if (round === 1) {
 				// 備註尚未送出時切換語言：草稿與展開的玩家保留，之後仍會正常儲存
@@ -266,10 +274,9 @@ test('8 人遊戲完成三輪、鑑人並向所有玩家顯示最終結果', asy
 				).notes
 			).toEqual([]);
 			await notebookPage.reload();
-			await notebookPage
-				.locator('.player-heading')
-				.filter({ hasText: participants[1].nickname })
-				.click();
+			// 等自動打開第一位發言者之後再點，避免被它蓋過
+			await expect(notebookPage.locator('.player-heading[aria-expanded="true"]')).toHaveCount(1);
+			await openPlayer();
 			await expect(notebookPage.getByLabel('備註（選填）')).toHaveValue(`第 ${round} 輪的私人推理`);
 			if (round === 1) {
 				for (const width of [375, 390, 430]) {
@@ -470,6 +477,42 @@ test('8 人遊戲完成三輪、鑑人並向所有玩家顯示最終結果', asy
 			await expect(page.locator('.round-card')).toHaveCount(3);
 			await expect(page.locator('.artifact-item')).toHaveCount(6);
 			await expect(page.locator('.identification-item')).toHaveCount(3);
+		}
+
+		// 再玩一局：房主開新局，其他人免密碼加入同一個房號
+		const [host, ...guests] = participants;
+		const playAgain = (page: Page) => page.getByRole('button', { name: '再玩一局' });
+		await expect(playAgain(host.page)).toBeVisible();
+		await expect(guests[0].page.getByText('等房主按「再玩一局」')).toBeVisible();
+		await expect(playAgain(guests[0].page)).toHaveCount(0);
+
+		await host.page.screenshot({ path: testInfo.outputPath('rematch-host.png') });
+		await playAgain(host.page).click();
+		await expect(host.page).toHaveURL(new RegExp(`/room/${roomName}/lobby$`));
+
+		// 還沒加入的人仍能看結果，用原本的網址重新整理也一樣
+		const [late] = guests;
+		await expect(late.page.getByRole('button', { name: '加入下一局' })).toBeVisible();
+		await expect(late.page.locator('.room-number')).toHaveText(roomName!);
+		await late.page.goto(gameUrl);
+		await expect(late.page.locator('.winner-title')).toContainText(finalResult.winner);
+
+		await late.page.screenshot({ path: testInfo.outputPath('rematch-guest.png') });
+		for (const guest of guests) {
+			await guest.page.getByRole('button', { name: '加入下一局' }).click();
+			await expect(guest.page).toHaveURL(new RegExp(`/room/${roomName}/lobby$`));
+		}
+		for (const { page } of [host, late]) {
+			await expect(page.locator('.room-number')).toHaveText(roomName!);
+			await expect
+				.poll(async () => {
+					const room = await getJson<{ game: { status: string }; players: unknown[] }>(
+						page,
+						`/api/room/${roomName}`
+					);
+					return `${room.game.status}:${room.players.length}`;
+				})
+				.toBe('waiting:8');
 		}
 	} finally {
 		if (roomName) {
