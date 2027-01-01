@@ -190,6 +190,22 @@ describe('再玩一局 API', () => {
 		expect((await gameNamed(room.roomName)).rematchOf).toBe(second.id);
 	});
 
+	it('其他人已經再玩了好幾局，還停在第一局的人仍找得到結果', async () => {
+		await rematch(0);
+		const archived = (await endedGame()).roomName;
+		await rematch(1);
+		const second = await gameNamed(room.roomName);
+		await db.update(games).set({ status: 'finished' }).where(eq(games.id, second.id));
+		await rematch(0);
+		expect((await gameNamed(room.roomName)).rematchOf).toBe(second.id);
+
+		expect(await state(2)).toEqual({ status: 'closed', canCreate: false, roomName: archived });
+		expect((await rematch(2)).status).toBe(409);
+		// 其他人各自找到自己剛玩完的那一局，沒玩過的人仍不能使用
+		expect(await state(1)).toMatchObject({ status: 'open' });
+		expect((await rematch(3)).status).toBe(403);
+	});
+
 	it('同房號的兩局分開計算勝敗，進新局不影響上一局戰績', async () => {
 		const stats = async (who: number) => {
 			const response = await fetch(`${API_BASE}/api/user/stats`, {

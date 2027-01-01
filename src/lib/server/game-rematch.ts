@@ -27,23 +27,20 @@ async function isMember(gameId: string, userId: number, executor: Executor = db)
 }
 
 /**
- * 找出玩家剛玩完的那一局。
- * 原房號可能已經屬於新的一局，此時改找它接續的上一局。
+ * 找出玩家剛玩完、還留在裡面的那一局。
+ * 原房號可能已經屬於後來的新局，所以沿著接續關係往回找，中間隔了幾局也找得到。
  */
 async function findEndedGame(roomName: string, userId: number): Promise<Game> {
-	const [named] = await db.select().from(games).where(eq(games.roomName, roomName));
-	if (!named) throw new RematchError('房間不存在', 404);
+	let [game] = await db.select().from(games).where(eq(games.roomName, roomName));
+	if (!game) throw new RematchError('房間不存在', 404);
 
-	let game: Game | undefined = named;
-	if (named.status !== 'finished' || !(await isMember(named.id, userId))) {
-		game = named.rematchOf
-			? (await db.select().from(games).where(eq(games.id, named.rematchOf)))[0]
-			: undefined;
-		if (!game || !(await isMember(game.id, userId))) {
-			throw new RematchError('您不在此房間中', 403);
-		}
+	while (game.status !== 'finished' || !(await isMember(game.id, userId))) {
+		const [previous]: Game[] = game.rematchOf
+			? await db.select().from(games).where(eq(games.id, game.rematchOf))
+			: [];
+		if (!previous) throw new RematchError('您不在此房間中', 403);
+		game = previous;
 	}
-	if (game.status !== 'finished') throw new RematchError('遊戲尚未結束', 409);
 	return game;
 }
 
@@ -135,19 +132,26 @@ async function createRematch(tx: ActionTransaction, ended: Game, userId: number)
 	return game;
 }
 
+async function leaveEndedGame(gameId: string, userId: number) {
+	await db.transaction(async (tx) => {
+		const room = await lockRoom(tx, gameId);
+		const player = room?.players.find((p) => p.userId === userId);
+		if (player && isActiveMember(player)) await markPlayerLeft(tx, player.id, new Date());
+	});
+}
+
 /**
  * 開新局或加入已經開好的新局，不必再輸入密碼。
  * 同時離開上一局，之後原房主離開新局時，其他人才能再開一次。
  */
 export async function enterRematch(roomName: string, userId: number) {
-	let endedId: string;
-	try {
-		endedId = (await findEndedGame(roomName, userId)).id;
-	} catch (error) {
-		const joined = await findJoinedRematch(roomName, userId);
-		if (joined) return { game: joined, created: false, endedRoomName: roomName };
-		throw error;
+	const joined = await findJoinedRematch(roomName, userId);
+	if (joined?.rematchOf) {
+		await leaveEndedGame(joined.rematchOf, userId);
+		return { game: joined, created: false, endedRoomName: roomName };
 	}
+
+	const { id: endedId } = await findEndedGame(roomName, userId);
 	const result = await db.transaction(async (tx) => {
 		// 鎖住上一局，同時按下時只會開出一局
 		const room = await lockRoom(tx, endedId);
@@ -179,11 +183,7 @@ export async function enterRematch(roomName: string, userId: number) {
 			// 重複送出時已經在新局裡，視為成功
 			if (message !== '玩家已在遊戲中') throw error;
 		}
-		await db.transaction(async (tx) => {
-			const room = await lockRoom(tx, endedId);
-			const player = room?.players.find((p) => p.userId === userId);
-			if (player && isActiveMember(player)) await markPlayerLeft(tx, player.id, new Date());
-		});
+		await leaveEndedGame(endedId, userId);
 	}
 	return result;
 }
