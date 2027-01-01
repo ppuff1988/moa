@@ -194,14 +194,17 @@ export async function createRoom(
 	});
 }
 
-// 加入遊戲
-export async function joinGame(gameId: string, userId: number) {
+// 加入遊戲；以邀請連結加入時傳入代碼，鎖定後重查是否已換新
+export async function joinGame(gameId: string, userId: number, inviteCode?: string) {
 	return db.transaction(async (tx) => {
 		// Serialize joins for the same room so capacity checks cannot use a stale count.
 		const [game] = await tx.select().from(games).where(eq(games.id, gameId)).limit(1).for('update');
 
 		if (!game) {
 			throw new Error('遊戲不存在');
+		}
+		if (inviteCode !== undefined && game.inviteCode !== inviteCode) {
+			throw new Error('邀請連結已失效');
 		}
 
 		const existingPlayer = await tx

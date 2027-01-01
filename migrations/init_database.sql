@@ -249,6 +249,10 @@ ALTER TABLE games ADD COLUMN IF NOT EXISTS seat_order json;
 ALTER TABLE games ADD COLUMN IF NOT EXISTS rematch_of uuid REFERENCES games(id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS games_rematch_of_idx ON games(rematch_of);
 
+-- 邀請連結代碼（對應 0024）
+ALTER TABLE games ADD COLUMN IF NOT EXISTS invite_code text;
+CREATE UNIQUE INDEX IF NOT EXISTS games_invite_code_idx ON games(invite_code);
+
 CREATE TABLE IF NOT EXISTS game_discussion_notes (
     id serial PRIMARY KEY,
     game_id uuid NOT NULL REFERENCES games(id) ON DELETE CASCADE,

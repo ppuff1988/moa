@@ -7,6 +7,7 @@
 	import ConfirmModal from '$lib/components/ui/ConfirmModal.svelte';
 	import LoadingSpinner from '$lib/components/ui/LoadingSpinner.svelte';
 	import RoomHeader from '$lib/components/room/RoomHeader.svelte';
+	import InviteDialog from '$lib/components/room/InviteDialog.svelte';
 	import LobbyNextStep from '$lib/components/room/LobbyNextStep.svelte';
 	import RoleColorPicker from '$lib/components/room/RoleColorPicker.svelte';
 	import SeatingSetup from '$lib/components/room/SeatingSetup.svelte';
@@ -30,6 +31,7 @@
 	/** 等待房主確認移出的玩家 */
 	let kickTarget: { userId: number; nickname: string } | null = null;
 	let isKicking = false;
+	let isInviting = false;
 
 	function requestKick(userId: number) {
 		const player = $players.find((candidate) => candidate.userId === userId);
@@ -84,6 +86,9 @@
 		}
 	}
 
+	// 只有等待階段還能加入新玩家
+	$: canInvite = $gameStatus === 'waiting' && $players.length < maxPlayers;
+	$: if (!canInvite) isInviting = false;
 	$: isSelecting = $gameStatus === 'selecting';
 	$: playerCount = $players.length;
 	$: if (isSelecting && playerCount > 0) void loadRoles(playerCount);
@@ -203,6 +208,8 @@
 			gameStatus={$gameStatus}
 			autoAssignRolesAndColors={$autoAssignRolesAndColors}
 			onKickPlayer={requestKick}
+			onInvite={canInvite ? () => (isInviting = true) : undefined}
+			openSeats={maxPlayers - $players.length}
 		/>
 
 		<div bind:this={seatingElement}>
@@ -231,6 +238,10 @@
 			onundo={handleUndo}
 		/>
 	</div>
+
+	{#if isInviting}
+		<InviteDialog {roomName} playerCount={$players.length} onClose={() => (isInviting = false)} />
+	{/if}
 
 	<ConfirmModal
 		danger

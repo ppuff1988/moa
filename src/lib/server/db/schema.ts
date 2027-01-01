@@ -76,6 +76,8 @@ export const games = pgTable(
 		id: uuid('id').primaryKey().defaultRandom(),
 		roomName: text('room_name').notNull().unique(), // 房間名稱必須唯一
 		roomPassword: text('room_password').notNull(),
+		/** 邀請連結的代碼，持有者免密碼加入；踢出玩家後清空，下次邀請時換新 */
+		inviteCode: text('invite_code'),
 		hostId: integer('host_id')
 			.notNull()
 			.references(() => user.id),
@@ -98,6 +100,7 @@ export const games = pgTable(
 	},
 	(table) => ({
 		roomNameIdx: index('games_room_name_idx').on(table.roomName),
+		inviteCodeIdx: uniqueIndex('games_invite_code_idx').on(table.inviteCode),
 		statusIdx: index('games_status_idx').on(table.status),
 		rematchOfIdx: index('games_rematch_of_idx').on(table.rematchOf)
 	})

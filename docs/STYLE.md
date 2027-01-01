@@ -51,6 +51,7 @@
 | `game/OptionPicker.svelte`     | 並排的單選按鈕，例如好壞人判斷、獸首說法與房間設定       |
 | `game/RematchPanel.svelte`     | 結算畫面底部的再玩一局，只回報要前往的房間               |
 | `result/RoundPicks.svelte`     | 一輪入選的兩個獸首與真偽                                 |
+| `room/InviteDialog.svelte`     | 取得房間邀請連結，用系統分享選單或複製傳出去             |
 | `room/LobbyNextStep.svelte`    | 大廳底部的下一步，判斷邏輯在 `utils/lobby-step.ts`       |
 
 短暫訊息用 `stores/notifications.ts` 的 `addNotification`，由全站共用的 `notification/NotificationManager.svelte` 顯示在畫面上方。同類型的新訊息會取代舊的；畫面上已經看得到的內容不要再跳訊息。

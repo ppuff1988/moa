@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { getLoginPath, getReturnPath } from './returnPath';
 
 describe('getReturnPath', () => {
-	it.each(['/room/123456', '/room/123456/lobby', '/room/%E6%88%BF%201/game'])('保留 %s', (path) => {
-		expect(getReturnPath(path)).toBe(path);
-	});
+	it.each(['/room/123456', '/room/123456/lobby', '/room/%E6%88%BF%201/game', '/join/k7Qm2xVdP4sT'])(
+		'保留 %s',
+		(path) => {
+			expect(getReturnPath(path)).toBe(path);
+		}
+	);
 
 	it.each([
 		null,
@@ -18,7 +21,10 @@ describe('getReturnPath', () => {
 		'/room/1\\..\\x',
 		'/room/1/lobby\n',
 		'javascript:alert(1)',
-		'/auth/login'
+		'/auth/login',
+		'/join/',
+		'/join/abc/../../auth',
+		'/join/abc?next=https://example.com'
 	])('%s 回到首頁', (path) => {
 		expect(getReturnPath(path)).toBe('/');
 	});

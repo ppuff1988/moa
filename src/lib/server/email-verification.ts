@@ -18,7 +18,8 @@ const VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 export async function resendVerificationEmail(
 	userId: number,
 	baseUrl: string,
-	locale: Locale
+	locale: Locale,
+	returnPath = '/'
 ): Promise<boolean> {
 	try {
 		const pending = await db.transaction(async (tx) => {
@@ -45,7 +46,13 @@ export async function resendVerificationEmail(
 		});
 		if (!pending) return false;
 
-		const jobId = await queueEmailVerification(pending.email, pending.token, baseUrl, locale);
+		const jobId = await queueEmailVerification(
+			pending.email,
+			pending.token,
+			baseUrl,
+			locale,
+			returnPath
+		);
 		return jobId !== null;
 	} catch (error) {
 		console.error('重新發送驗證郵件失敗:', error);

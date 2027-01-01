@@ -347,6 +347,43 @@ export const en: Messages = {
 			`Remove "${nickname}" from the room? They will need the room number and password to come back.`,
 		kickConfirmButton: 'Remove'
 	},
+	invite: {
+		heading: 'Invite friends',
+		openSeats: (count: number) => `${count} ${count === 1 ? 'seat' : 'seats'} left`,
+		description:
+			'Friends who open this link and log in or sign up go straight into the room. No room password needed.',
+		linkLabel: 'Invite link',
+		loadingLink: 'Creating link…',
+		loadFailed: "Couldn't load the invite link",
+		share: 'Share link',
+		shareText: (roomName: string) =>
+			`Let's play The Deception of Antiques! Open the link to join room ${roomName}`,
+		shareFailed: "Couldn't open the share menu. Please copy the link instead.",
+		copy: 'Copy link',
+		copied: 'Copied. Send it to your friends',
+		copyFailed: "Couldn't copy automatically. Press and hold the link above to copy it.",
+		note: 'Only send this to people you want to play with. New players cannot join once the game starts.',
+		retry: 'Try again',
+		pageTitle: (host: string) => `Join ${host}'s room - The Deception of Antiques`,
+		pageDescription: (roomName: string) =>
+			`Log in or sign up to go straight into room ${roomName}.`,
+		invitedBy: (host: string) => `You're invited to ${host}'s room`,
+		enterAfterLogin: (roomName: string) => `Log in or sign up to enter room ${roomName}`,
+		joining: (roomName: string) => `Entering room ${roomName}…`,
+		joined: (roomName: string) => `You joined room ${roomName}`,
+		fullTitle: 'The room is full',
+		fullMessage: (roomName: string) => `Room ${roomName} already has 8 players.`,
+		startedTitle: 'The game has started',
+		startedMessage: (roomName: string) => `Room ${roomName} is already playing, so you can't join.`,
+		invalidTitle: 'This invite link no longer works',
+		invalidMessage: 'Ask your friend to send a new invite link.',
+		failedTitle: "Couldn't join the room",
+		otherRoomTitle: 'You are still in another room',
+		otherRoomMessage: (current: string, target: string) =>
+			`Leave room ${current} before joining room ${target}.`,
+		leaveAndJoin: 'Leave and join',
+		backToRoom: 'Back to my room'
+	},
 	lobbyStep: {
 		needPlayers: (count: number) => `${count} more needed to start`,
 		pressReady: (ready: number, total: number) => `Tap “I'm ready” (${ready}/${total} ready)`,
@@ -1134,7 +1171,7 @@ export const en: Messages = {
 			'faq-invite-friends': {
 				question: 'How do I start a game and invite friends to my room?',
 				answer:
-					'Log in to MOA, have one player create a room, and share the room name and password. The others log in, choose to join a room, and enter the same details. Once 6–8 players are there and ready, you can start.'
+					'Log in to MOA, have one player create a room, then tap “Invite friends” to send the link. Friends go straight in after logging in, or they can enter the room number and password. Once 6–8 players are there and ready, you can start.'
 			},
 			'faq-price': {
 				question: 'Does MOA cost anything?',

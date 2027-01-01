@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { db } from './db';
-import { user } from './db/schema';
+import { games, user } from './db/schema';
 import { isActiveMember, lockRoom, removeLobbyMember } from './game-room-membership';
 
 type KickResult =
@@ -41,6 +41,8 @@ export async function kickRoomPlayer(
 			.from(user)
 			.where(eq(user.id, targetUserId));
 		const { terminated } = await removeLobbyMember(tx, game, players, target, new Date());
+		// 舊的邀請連結一併失效，否則被踢出的人能直接回來
+		await tx.update(games).set({ inviteCode: null }).where(eq(games.id, gameId));
 		return { ok: true, nickname: targetUser.nickname, terminated };
 	});
 }

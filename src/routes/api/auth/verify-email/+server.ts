@@ -4,6 +4,7 @@ import { db } from '$lib/server/db';
 import { user } from '$lib/server/db/schema';
 import { eq, and, gt } from 'drizzle-orm';
 import { generateUserJWT } from '$lib/server/auth';
+import { getLoginPath, getReturnPath } from '$lib/utils/returnPath';
 import { LOCALE_COOKIE, parseLocale, type Locale } from '$lib/i18n/locale';
 
 interface ResultText {
@@ -18,6 +19,8 @@ interface VerifyEmailText {
 	invalid: ResultText;
 	alreadyVerified: ResultText;
 	success: ResultText;
+	/** 從邀請連結註冊時，取代成功頁的最後一句 */
+	enteringRoom: string;
 }
 
 /** 結果頁由伺服器直接產生，文字放在這裡，不增加網站字典的下載量。 */
@@ -46,7 +49,8 @@ const verifyEmailTexts: Record<Locale, VerifyEmailText> = {
 				'恭喜您，您的帳號已經啟用。',
 				'<span class="loading">正在自動登入並跳轉至首頁...</span>'
 			]
-		}
+		},
+		enteringRoom: '正在自動登入並進入房間...'
 	},
 	'zh-CN': {
 		fontFamily: "'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', sans-serif",
@@ -72,7 +76,8 @@ const verifyEmailTexts: Record<Locale, VerifyEmailText> = {
 				'恭喜您，您的账号已经启用。',
 				'<span class="loading">正在自动登录并跳转至首页...</span>'
 			]
-		}
+		},
+		enteringRoom: '正在自动登录并进入房间...'
 	},
 	en: {
 		fontFamily: 'Arial, Helvetica, sans-serif',
@@ -98,7 +103,8 @@ const verifyEmailTexts: Record<Locale, VerifyEmailText> = {
 				'Your account is now active.',
 				'<span class="loading">Logging you in and taking you to the home page...</span>'
 			]
-		}
+		},
+		enteringRoom: 'Logging you in and taking you to the room...'
 	}
 };
 
@@ -175,8 +181,12 @@ function generateResponsePage(config: {
 	headingClass: 'success-title' | 'error-title';
 	buttonLink?: string;
 	script?: string;
+	enteringRoom?: boolean;
 }): Response {
-	const { fontFamily, [config.result]: text } = verifyEmailTexts[config.locale];
+	const { fontFamily, enteringRoom, [config.result]: text } = verifyEmailTexts[config.locale];
+	const messages = config.enteringRoom
+		? [...text.messages.slice(0, -1), `<span class="loading">${enteringRoom}</span>`]
+		: text.messages;
 	const buttonHtml =
 		text.button && config.buttonLink
 			? `<a href="${config.buttonLink}" class="button">${text.button}</a>`
@@ -198,7 +208,7 @@ function generateResponsePage(config: {
 	<div class="container">
 		<div class="icon">${config.icon}</div>
 		<h1 class="${config.headingClass}">${text.heading}</h1>
-		${text.messages.map((msg) => `<p>${msg}</p>`).join('\n\t\t')}
+		${messages.map((msg) => `<p>${msg}</p>`).join('\n\t\t')}
 		${buttonHtml}
 	</div>
 </body>
@@ -221,6 +231,7 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 	try {
 		const locale = parseLocale(cookies.get(LOCALE_COOKIE));
 		const token = url.searchParams.get('token');
+		const returnPath = getReturnPath(url.searchParams.get('redirectTo'));
 
 		if (!token) {
 			return json({ message: '缺少驗證 token' }, { status: 400 });
@@ -243,7 +254,7 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 				result: 'invalid',
 				icon: '❌',
 				headingClass: 'error-title',
-				buttonLink: '/auth/login'
+				buttonLink: getLoginPath(returnPath)
 			});
 		}
 
@@ -256,7 +267,7 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 				result: 'alreadyVerified',
 				icon: '✅',
 				headingClass: 'success-title',
-				buttonLink: '/auth/login'
+				buttonLink: getLoginPath(returnPath)
 			});
 		}
 
@@ -285,11 +296,12 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 			result: 'success',
 			icon: '✅',
 			headingClass: 'success-title',
+			enteringRoom: returnPath !== '/',
 			script: `
 				localStorage.setItem('jwt_token', '${jwtToken}');
 				document.cookie = 'jwt=${jwtToken}; path=/; max-age=${60 * 60 * 24 * 30}; SameSite=Lax';
 				setTimeout(() => {
-					window.location.href = '/';
+					window.location.href = ${JSON.stringify(returnPath).replaceAll('<', '\\u003c')};
 				}, 3000);
 			`
 		});
