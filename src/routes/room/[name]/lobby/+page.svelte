@@ -4,7 +4,7 @@
 	import { onMount, onDestroy } from 'svelte';
 	import { useRoomLobby } from '$lib/composables/useRoomLobby';
 	import { useRoomDiscord } from '$lib/composables/useRoomDiscord';
-	import { initSocket } from '$lib/utils/socket';
+	import { getSocket } from '$lib/utils/socket';
 	import type { Player } from '$lib/types/game';
 	import { useI18n } from '$lib/i18n';
 	import ConfirmModal from '$lib/components/ui/ConfirmModal.svelte';
@@ -177,7 +177,9 @@
 	onMount(async () => {
 		await roomLobby.initialize();
 		if (destroyed) return;
-		discord.start(initSocket());
+		// 沿用大廳的連線；連線較慢時再次初始化會中斷它，並移除大廳的監聽器
+		const socket = getSocket();
+		if (socket) discord.start(socket);
 
 		// 初始化完成後，檢查遊戲狀態，如果已經進入選角、遊戲中或完成就導向 game
 		const status = $gameStatus;
