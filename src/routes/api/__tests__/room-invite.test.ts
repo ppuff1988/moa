@@ -1,6 +1,6 @@
 import { db } from '$lib/server/db';
 import { gamePlayers, games, user } from '$lib/server/db/schema';
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { API_BASE, createTestRoom, createTestUser, joinTestRoom } from './helpers';
 
@@ -103,6 +103,36 @@ describe('邀請連結 API', () => {
 		const next = (await invite(0)).data.code;
 		expect(next).not.toBe(code);
 		expect((await join(2, next)).status).toBe(200);
+	});
+
+	it('踢人尚未提交時要求代碼，被踢的玩家拿不到換新後的代碼', async () => {
+		await joinTestRoom(users[1].token, room.roomName, room.password);
+		let pending: ReturnType<typeof invite> | undefined;
+		await db.transaction(async (tx) => {
+			await tx.select().from(games).where(eq(games.id, room.gameId)).for('update');
+			await tx
+				.delete(gamePlayers)
+				.where(and(eq(gamePlayers.gameId, room.gameId), eq(gamePlayers.userId, users[1].userId)));
+			await tx.update(games).set({ inviteCode: null }).where(eq(games.id, room.gameId));
+			pending = invite(1);
+			// 等到要求通過交易外的資格檢查，並停在 games 的列鎖
+			await expect
+				.poll(
+					async () =>
+						(
+							await db.execute(
+								sql`SELECT 1 FROM pg_stat_activity
+									WHERE datname = current_database() AND wait_event_type = 'Lock'`
+							)
+						).length,
+					{ timeout: 5000 }
+				)
+				.toBeGreaterThan(0);
+		});
+
+		expect((await pending!).status).toBe(403);
+		const [game] = await db.select().from(games).where(eq(games.id, room.gameId));
+		expect(game.inviteCode).toBeNull();
 	});
 
 	it('客滿、已開始、已結束時說明原因', async () => {

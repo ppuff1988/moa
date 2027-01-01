@@ -1,7 +1,8 @@
 import { randomInt } from 'node:crypto';
-import { and, eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { db } from './db';
 import { games, user } from './db/schema';
+import { isActiveMember, lockRoom } from './game-room-membership';
 import type { RoomInvite } from '$lib/types/invite';
 
 /** 去掉容易看錯的 0／O、1／l／I；只用英數字，聊天軟體才會把整段辨識成連結 */
@@ -17,14 +18,32 @@ export function isInviteCode(value: unknown): value is string {
 	return typeof value === 'string' && CODE_PATTERN.test(value);
 }
 
-/** 取得房間目前的邀請代碼，沒有時產生；同時要求也只會留下一組。已開始的房間回傳 null。 */
-export async function ensureInviteCode(gameId: string): Promise<string | null> {
-	const [game] = await db
-		.update(games)
-		.set({ inviteCode: sql`coalesce(${games.inviteCode}, ${generateInviteCode()})` })
-		.where(and(eq(games.id, gameId), eq(games.status, 'waiting')))
-		.returning({ inviteCode: games.inviteCode });
-	return game?.inviteCode ?? null;
+type InviteCodeResult =
+	{ ok: true; code: string } | { ok: false; status: 400 | 403 | 404; message: string };
+
+/**
+ * 取得房間目前的邀請代碼，沒有時產生；同時要求也只會留下一組。
+ * 鎖定房間後重查資格，避免正在被踢出的玩家拿到換新後的代碼。
+ */
+export async function ensureInviteCode(gameId: string, userId: number): Promise<InviteCodeResult> {
+	return db.transaction(async (tx) => {
+		const room = await lockRoom(tx, gameId);
+		if (!room) return { ok: false, status: 404, message: '房間不存在' };
+		const { game, players } = room;
+
+		const member = players.find((player) => player.userId === userId);
+		if (!member || !isActiveMember(member)) {
+			return { ok: false, status: 403, message: '您不在此房間中' };
+		}
+		if (game.status !== 'waiting') {
+			return { ok: false, status: 400, message: '只能在等待階段執行此操作' };
+		}
+		if (game.inviteCode) return { ok: true, code: game.inviteCode };
+
+		const code = generateInviteCode();
+		await tx.update(games).set({ inviteCode: code }).where(eq(games.id, gameId));
+		return { ok: true, code };
+	});
 }
 
 /** 已結束的房間視為連結失效 */
