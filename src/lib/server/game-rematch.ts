@@ -18,8 +18,8 @@ export class RematchError extends Error {
 	}
 }
 
-async function isMember(gameId: string, userId: number): Promise<boolean> {
-	const players = await db
+async function isMember(gameId: string, userId: number, executor: Executor = db): Promise<boolean> {
+	const players = await executor
 		.select()
 		.from(gamePlayers)
 		.where(and(eq(gamePlayers.gameId, gameId), eq(gamePlayers.userId, userId)));
@@ -56,6 +56,21 @@ async function findRematch(executor: Executor, gameId: string): Promise<Game | u
 		.orderBy(desc(games.createdAt))
 		.limit(1);
 	return rematch;
+}
+
+/**
+ * 找出玩家已經加入的新局。
+ * 加入成功時上一局的席位就清掉了，若回應沒送達，重試要能認出他其實已經在新局裡。
+ */
+async function findJoinedRematch(roomName: string, userId: number): Promise<Game | undefined> {
+	const [named] = await db.select().from(games).where(eq(games.roomName, roomName));
+	if (!named) return undefined;
+	// 封存名稱要找它的下一局，原房號則已經屬於新局本身
+	const next = named.status === 'finished' ? await findRematch(db, named.id) : named;
+	if (!next?.rematchOf || next.status === 'finished' || next.status === 'terminated') {
+		return undefined;
+	}
+	return (await isMember(next.id, userId)) ? next : undefined;
 }
 
 const canCreate = (players: (typeof gamePlayers.$inferSelect)[], userId: number) => {
@@ -125,17 +140,25 @@ async function createRematch(tx: ActionTransaction, ended: Game, userId: number)
  * 同時離開上一局，之後原房主離開新局時，其他人才能再開一次。
  */
 export async function enterRematch(roomName: string, userId: number) {
-	const { id: endedId } = await findEndedGame(roomName, userId);
+	let endedId: string;
+	try {
+		endedId = (await findEndedGame(roomName, userId)).id;
+	} catch (error) {
+		const joined = await findJoinedRematch(roomName, userId);
+		if (joined) return { game: joined, created: false, endedRoomName: roomName };
+		throw error;
+	}
 	const result = await db.transaction(async (tx) => {
 		// 鎖住上一局，同時按下時只會開出一局
 		const room = await lockRoom(tx, endedId);
-		const player = room?.players.find((p) => p.userId === userId);
-		if (!room || !player || !isActiveMember(player)) {
-			throw new RematchError('您不在此房間中', 403);
-		}
-
+		if (!room) throw new RematchError('房間不存在', 404);
+		const player = room.players.find((p) => p.userId === userId && isActiveMember(p));
 		const existing = await findRematch(tx, endedId);
-		if (existing) return { game: existing, created: false, endedRoomName: room.game.roomName };
+		// 連按兩次時，前一次請求可能已經把他移到新局
+		if (existing && (player || (await isMember(existing.id, userId, tx)))) {
+			return { game: existing, created: false, endedRoomName: room.game.roomName };
+		}
+		if (!player) throw new RematchError('您不在此房間中', 403);
 		if (!canCreate(room.players, userId)) {
 			throw new RematchError('請等房主按「再玩一局」', 403);
 		}

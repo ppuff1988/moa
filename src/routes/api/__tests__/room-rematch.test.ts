@@ -107,6 +107,37 @@ describe('再玩一局 API', () => {
 		expect(next[0].playerCount).toBe(3);
 	});
 
+	it('已進入新局但沒收到回應時，重試仍會成功，不會多開或重複加入', async () => {
+		await rematch(0);
+		const archived = (await endedGame()).roomName;
+		await rematch(1, archived);
+
+		for (const who of [0, 1]) {
+			for (const name of [room.roomName, archived]) {
+				expect(await rematch(who, name)).toMatchObject({
+					status: 200,
+					data: { roomName: room.roomName, created: false }
+				});
+			}
+		}
+		const next = await db.select().from(games).where(eq(games.rematchOf, room.gameId));
+		expect(next).toHaveLength(1);
+		expect(next[0].playerCount).toBe(2);
+
+		// 開始後重試也要能回到新局；離開新局的人則不能再免密碼進入
+		await db.update(games).set({ status: 'playing' }).where(eq(games.id, next[0].id));
+		expect((await rematch(1, archived)).status).toBe(200);
+		await db.update(games).set({ status: 'waiting' }).where(eq(games.id, next[0].id));
+		await send('POST', `${room.roomName}/leave`, 1);
+		expect((await rematch(1, archived)).status).toBe(403);
+	});
+
+	it('同一人連按兩次只會開出一局，兩次都成功', async () => {
+		const results = await Promise.all([rematch(0), rematch(0)]);
+		expect(results.map(({ status }) => status)).toEqual([200, 200]);
+		expect(results.filter(({ data }) => data.created)).toHaveLength(1);
+	});
+
 	it('原房主還在時其他人不能開新局，離開後可以，並成為新房主', async () => {
 		expect((await rematch(1)).status).toBe(403);
 		await send('POST', `${room.roomName}/leave`, 0);
