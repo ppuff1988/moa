@@ -200,6 +200,16 @@ describe('release workflow contracts', () => {
 		expect(release).toContain('--verify-tag');
 	});
 
+	it('keeps the five latest releases without touching tags or failing a finished release', () => {
+		const release = readWorkflow('release.yml');
+		const publish = release.slice(release.indexOf('  publish:'), release.indexOf('  notify:'));
+
+		expect(publish.indexOf('gh release create')).toBeLessThan(publish.indexOf('gh release delete'));
+		expect(publish).toContain("--jq '.[5:][].tagName'");
+		expect(publish).toContain('continue-on-error: true');
+		expect(release).not.toContain('--cleanup-tag');
+	});
+
 	it('deploys the images the release build publishes, after checking the host can pull them', () => {
 		const release = readWorkflow('release.yml');
 		const deploy = readWorkflow('cd.yml');

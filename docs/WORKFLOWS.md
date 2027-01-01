@@ -126,7 +126,7 @@ Ruleset 要求 PR、`lint`、`test-unit`、`test-api`、`ai-review` 與 conversa
    | `major` | 1.7.0 → 2.0.0                                                                    |
 
 2. 映像建好後，執行頁面會列出這一版的修改，並等待核准 `production`。核准後才會更新正式站。
-3. 主機備份資料庫、更新並檢查新版，失敗時自動退回前一版。成功後建立 GitHub Release。
+3. 主機備份資料庫、更新並檢查新版，失敗時自動退回前一版。成功後建立 GitHub Release，並只保留最近五個；git tag 與映像不會刪除，仍可退回更早的版本。
 
 中途失敗時，修正外部原因後按 **Re-run failed jobs**，會沿用同一個版本與 commit。需要改程式時，合併修正後重新執行 `Release`，會使用下一個版本號；沒有上線的版本號會跳過，不重複使用。
 
