@@ -15,6 +15,24 @@ export interface UpdateEntry {
  */
 export const updates: readonly [UpdateEntry, ...UpdateEntry[]] = [
 	{
+		version: '1.11.0',
+		date: '2027-01-02',
+		items: {
+			'zh-TW': [
+				'房間大廳新增「邀請朋友」：把連結傳給朋友，對方登入或註冊後就會直接進入房間，不用再輸入房號與密碼',
+				'房間裡每個人都能分享連結；房主把玩家移出房間後，舊連結會失效，再按一次「邀請朋友」就有新的'
+			],
+			'zh-CN': [
+				'房间大厅新增“邀请朋友”：把链接发给朋友，对方登录或注册后就会直接进入房间，不用再输入房号与密码',
+				'房间里每个人都能分享链接；房主把玩家移出房间后，旧链接会失效，再点一次“邀请朋友”就有新的'
+			],
+			en: [
+				'The room lobby now has "Invite friends": send the link, and your friends go straight into the room after logging in or signing up, with no room number or password to enter',
+				'Anyone in the room can share the link. If the host removes a player, the old link stops working; tap "Invite friends" again to get a new one'
+			]
+		}
+	},
+	{
 		version: '1.10.0',
 		date: '2027-01-02',
 		items: {
