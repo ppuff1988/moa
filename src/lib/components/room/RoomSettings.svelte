@@ -12,7 +12,7 @@
 	import { useI18n } from '$lib/i18n';
 
 	const t = useI18n();
-	/** 建立房間時的選項；公開房固定線上投票與隨機座位，不顯示這兩項。只回報選擇，不處理送出 */
+	/** 建立房間時的選項；公開房的角色、投票與座位都是固定的，只顯示房間類型。只回報選擇，不處理送出 */
 	let {
 		value,
 		disabled = false,
@@ -24,7 +24,18 @@
 	} = $props();
 
 	const text = $derived($t.roomForm);
-	const inPersonSettings = $derived([
+	const privateSettings = $derived([
+		{
+			label: text.roles,
+			selected: value.autoAssignRolesAndColors ? 'auto' : 'manual',
+			options: [
+				{ value: 'manual', label: text.chooseRoles, hint: text.chooseRolesDescription },
+				{ value: 'auto', label: text.autoAssign, hint: text.autoAssignDescription }
+			],
+			apply: (next: string): Partial<RoomSettingsValue> => ({
+				autoAssignRolesAndColors: next === 'auto'
+			})
+		},
 		{
 			label: text.seating,
 			selected: value.seatingMode,
@@ -56,16 +67,7 @@
 			],
 			apply: (next: string) => ({ isPublic: next === 'public' })
 		},
-		{
-			label: text.roles,
-			selected: value.autoAssignRolesAndColors ? 'auto' : 'manual',
-			options: [
-				{ value: 'manual', label: text.chooseRoles, hint: text.chooseRolesDescription },
-				{ value: 'auto', label: text.autoAssign, hint: text.autoAssignDescription }
-			],
-			apply: (next: string) => ({ autoAssignRolesAndColors: next === 'auto' })
-		},
-		...(value.isPublic ? [] : inPersonSettings)
+		...(value.isPublic ? [] : privateSettings)
 	]);
 </script>
 

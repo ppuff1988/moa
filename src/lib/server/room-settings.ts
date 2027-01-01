@@ -37,7 +37,7 @@ function parsePassword(input: unknown): string {
 	return input;
 }
 
-/** 驗證建房請求。公開房固定線上投票與隨機座位，不採用請求中的值。 */
+/** 驗證建房請求。公開房固定自動分派角色、線上投票與隨機座位，不採用請求中的值。 */
 export function parseRoomSettings(input: unknown): RoomSettings {
 	const body = (input ?? {}) as Record<string, unknown>;
 	const { seatingMode = 'random' } = body;
@@ -60,7 +60,7 @@ export function parseRoomSettings(input: unknown): RoomSettings {
 			isPublic,
 			roomPassword,
 			discordInviteUrl,
-			autoAssignRolesAndColors,
+			autoAssignRolesAndColors: true,
 			onlineVotingEnabled: true,
 			seatingMode: 'random'
 		};

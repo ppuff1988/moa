@@ -11,8 +11,7 @@ const room = (roomName: string, playerCount: number, hostNickname = '青禾') =>
 	roomName,
 	hostNickname,
 	playerCount,
-	maxPlayers: 8,
-	autoAssignRolesAndColors: true
+	maxPlayers: 8
 });
 
 function stubFetch(handler: (path: string) => Response | Promise<Response>) {

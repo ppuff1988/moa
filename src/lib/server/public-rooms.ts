@@ -12,8 +12,7 @@ export async function listPublicRooms(viewerId: number): Promise<PublicRoom[]> {
 		.select({
 			roomName: games.roomName,
 			hostNickname: user.nickname,
-			playerCount: games.playerCount,
-			autoAssignRolesAndColors: games.autoAssignRolesAndColors
+			playerCount: games.playerCount
 		})
 		.from(games)
 		.innerJoin(user, eq(user.id, games.hostId))

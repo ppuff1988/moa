@@ -224,7 +224,7 @@ export const zhTW = {
 		privateRoomDescription: '用房號和密碼加入，不會出現在首頁。',
 		publicRoom: '公開房',
 		publicRoomDescription: '會出現在首頁並顯示你的暱稱，任何登入的玩家都能直接加入。',
-		publicRoomFixed: '公開房固定使用線上投票和隨機座位。',
+		publicRoomFixed: '公開房固定自動分派、線上投票、隨機座位。',
 		publicRoomNoPassword: '公開房不用填'
 	},
 	roomHeader: {

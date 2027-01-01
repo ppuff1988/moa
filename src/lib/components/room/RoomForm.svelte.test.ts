@@ -21,7 +21,7 @@ it('公開房在手機上不必捲動就看得到所有設定與按鈕', async (
 	await expect.element(page.getByRole('button', { name: '創建房間' })).toBeVisible();
 });
 
-it('公開房只送出類型、角色與連結，切回私人房時恢復原本的選擇', async () => {
+it('公開房只送出類型與連結，切回私人房時恢復原本的選擇', async () => {
 	const fetch = vi.fn<typeof globalThis.fetch>(async () =>
 		Response.json({ message: '創建房間失敗' }, { status: 500 })
 	);
@@ -33,18 +33,18 @@ it('公開房只送出類型、角色與連結，切回私人房時恢復原本�
 	});
 	await page.getByRole('button', { name: '依現場座位' }).click();
 	await publicSettings();
+	expect(page.getByRole('group', { name: '角色與顏色' }).query()).toBeNull();
 	expect(page.getByRole('group', { name: '座位' }).query()).toBeNull();
 	expect(page.getByRole('group', { name: '投票' }).query()).toBeNull();
 	expect(page.getByLabelText('房間密碼').query()).toBeNull();
 	await expect.element(page.getByText('已帶入上次的連結', { exact: false })).toBeVisible();
-	await expect.element(page.getByText('公開房固定使用線上投票和隨機座位。')).toBeVisible();
+	await expect.element(page.getByText('公開房固定自動分派、線上投票、隨機座位。')).toBeVisible();
 
 	await page.getByRole('button', { name: '創建房間' }).click();
 	await expect.element(page.getByRole('alert')).toHaveTextContent('創建房間失敗');
 	expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({
 		isPublic: true,
-		discordInviteUrl: 'https://discord.gg/Last',
-		autoAssignRolesAndColors: false
+		discordInviteUrl: 'https://discord.gg/Last'
 	});
 
 	await page.getByRole('button', { name: '私人房' }).click();
@@ -63,7 +63,7 @@ it('公開房沒填連結不能送出，離開欄位後才提醒；格式錯誤�
 
 	const field = page.getByLabelText('Discord 邀請連結');
 	await field.click();
-	await page.getByRole('button', { name: '自動分派' }).click();
+	await page.getByRole('button', { name: '公開房' }).click();
 	await expect.element(invalid).toBeVisible();
 
 	await field.fill('https://discord.com/channels/1/2');

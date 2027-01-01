@@ -272,7 +272,7 @@ export const zhCN: Messages = {
 		privateRoomDescription: '用房号和密码加入，不会出现在首页。',
 		publicRoom: '公开房',
 		publicRoomDescription: '会出现在首页并显示你的昵称，任何登录的玩家都能直接加入。',
-		publicRoomFixed: '公开房固定使用线上投票和随机座位。',
+		publicRoomFixed: '公开房固定自动分派、线上投票、随机座位。',
 		publicRoomNoPassword: '公开房不用填'
 	},
 	roomHeader: {

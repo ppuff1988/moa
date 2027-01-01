@@ -115,11 +115,6 @@
 					>
 						<span class="room">
 							<strong>{room.roomName}</strong>
-							<span
-								>{room.autoAssignRolesAndColors
-									? $t.roomForm.autoAssign
-									: $t.roomForm.chooseRoles}</span
-							>
 						</span>
 						<span class="host" title={room.hostNickname}>
 							<span class="host-label">{$t.publicRooms.host}</span>{room.hostNickname}

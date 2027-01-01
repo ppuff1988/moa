@@ -48,8 +48,14 @@
 			body: JSON.stringify({
 				isPublic,
 				discordInviteUrl: discordInvite.trim() || null,
-				autoAssignRolesAndColors,
-				...(isPublic ? {} : { password: roomPassword, seatingMode, onlineVotingEnabled })
+				...(isPublic
+					? {}
+					: {
+							password: roomPassword,
+							autoAssignRolesAndColors,
+							seatingMode,
+							onlineVotingEnabled
+						})
 			})
 		});
 		const result = await response.json();

@@ -4,13 +4,13 @@ import { INVALID_INVITE_MESSAGE, parseRoomSettings } from '../room-settings';
 const invite = 'https://discord.gg/AbC';
 
 describe('parseRoomSettings', () => {
-	it('公開房強制線上投票與隨機座位，並忽略密碼', () => {
+	it('公開房強制自動分派、線上投票與隨機座位，並忽略密碼', () => {
 		expect(
 			parseRoomSettings({
 				isPublic: true,
 				password: 'secret',
 				discordInviteUrl: 'discord.com/invite/AbC',
-				autoAssignRolesAndColors: true,
+				autoAssignRolesAndColors: false,
 				onlineVotingEnabled: false,
 				seatingMode: 'manual'
 			})
@@ -31,10 +31,16 @@ describe('parseRoomSettings', () => {
 	});
 
 	it('私人房保留原本設定，連結可以不填、清除或不提', () => {
-		const settings = { password: 'secret', onlineVotingEnabled: true, seatingMode: 'manual' };
+		const settings = {
+			password: 'secret',
+			autoAssignRolesAndColors: false,
+			onlineVotingEnabled: true,
+			seatingMode: 'manual'
+		};
 		expect(parseRoomSettings(settings)).toMatchObject({
 			isPublic: false,
 			roomPassword: 'secret',
+			autoAssignRolesAndColors: false,
 			onlineVotingEnabled: true,
 			seatingMode: 'manual',
 			discordInviteUrl: undefined

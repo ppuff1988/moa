@@ -94,9 +94,10 @@ describe('公開房', () => {
 	});
 
 	describe('建房與加入', () => {
-		it('固定線上投票與隨機座位，不存密碼並記住連結', async () => {
+		it('固定自動分派、線上投票與隨機座位，不存密碼並記住連結', async () => {
 			const created = await createRoom(0, {
 				password: 'ignored',
+				autoAssignRolesAndColors: false,
 				onlineVotingEnabled: false,
 				seatingMode: 'manual'
 			});
@@ -106,6 +107,7 @@ describe('公開房', () => {
 				isPublic: true,
 				roomPassword: null,
 				discordInviteUrl: INVITE,
+				autoAssignRolesAndColors: true,
 				onlineVotingEnabled: true,
 				seatingMode: 'random'
 			});
@@ -137,8 +139,7 @@ describe('公開房', () => {
 				roomName,
 				hostNickname: 'Test User -public-0',
 				playerCount: 3,
-				maxPlayers: 8,
-				autoAssignRolesAndColors: true
+				maxPlayers: 8
 			});
 
 			await setPlayer(gameId, 0, { isOnline: false });

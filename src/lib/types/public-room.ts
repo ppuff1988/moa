@@ -4,7 +4,6 @@ export interface PublicRoom {
 	hostNickname: string;
 	playerCount: number;
 	maxPlayers: number;
-	autoAssignRolesAndColors: boolean;
 }
 
 /** 房主在本房封鎖的玩家 */

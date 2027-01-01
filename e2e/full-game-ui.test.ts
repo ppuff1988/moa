@@ -67,8 +67,8 @@ interface RoundState {
 }
 
 interface Scenario {
-	/** 由系統隨機分派角色與顏色，否則由玩家自己選 */
-	autoAssign: boolean;
+	/** 公開房：從首頁列表加入，固定由系統隨機分派角色；否則是私人房，由玩家自己選角色 */
+	isPublic: boolean;
 	/** 每一輪的行動順序；第一輪的先手由系統隨機決定，會移到最前面 */
 	priority: (round: number) => Role[];
 	victim: (round: number, last: Role) => Role;
@@ -162,12 +162,16 @@ async function playFullGame(browser: Browser, testInfo: TestInfo, scenario: Scen
 				await host.getByRole('button', { name: '創建房間' }).click();
 				await expect(host.locator('#roomPassword')).toBeVisible({ timeout: 1000 });
 			}).toPass();
-			await host.locator('#roomPassword').fill('full-game');
-			const options = scenario.autoAssign ? ['線上投票', '自動分派'] : ['線上投票'];
-			for (const name of options) {
-				const option = host.getByRole('button', { name, exact: true });
-				await option.click();
-				await expect(option).toHaveAttribute('aria-pressed', 'true');
+			const option = host.getByRole('button', {
+				name: scenario.isPublic ? '公開房' : '線上投票',
+				exact: true
+			});
+			await option.click();
+			await expect(option).toHaveAttribute('aria-pressed', 'true');
+			if (scenario.isPublic) {
+				await host.getByLabel('Discord 邀請連結').fill('https://discord.gg/FullGame');
+			} else {
+				await host.locator('#roomPassword').fill('full-game');
 			}
 			const created = await submit(host, '/api/room/create', () =>
 				host.locator('.room-form').getByRole('button', { name: '創建房間' }).click()
@@ -179,10 +183,15 @@ async function playFullGame(browser: Browser, testInfo: TestInfo, scenario: Scen
 
 		await test.step('選擇角色與顏色後開始', async () => {
 			for (const { page } of players.slice(1)) {
-				await joinRoomThroughUi(page, roomName, 'full-game');
+				if (scenario.isPublic) {
+					await page.getByRole('button', { name: `加入房間 ${roomName}` }).click();
+					await expect(page).toHaveURL(new RegExp(`/room/${roomName}/lobby$`));
+				} else {
+					await joinRoomThroughUi(page, roomName, 'full-game');
+				}
 			}
 			await everyone(({ page }) => expect(page.getByTestId('player-item')).toHaveCount(8));
-			if (scenario.autoAssign) {
+			if (scenario.isPublic) {
 				for (const { page } of players) {
 					const ready = await submit(page, '/ready', () =>
 						page.getByRole('button', { name: '準備好了' }).click()
@@ -213,7 +222,7 @@ async function playFullGame(browser: Browser, testInfo: TestInfo, scenario: Scen
 				await expect(ownRole).toHaveText(new RegExp(ROLES.join('|')));
 				const text = await ownRole.innerText();
 				const role = ROLES.find((name) => text.includes(name))!;
-				if (!scenario.autoAssign) expect(role).toBe(player.role);
+				if (!scenario.isPublic) expect(role).toBe(player.role);
 				player.role = role;
 				await markLoaded(page);
 			});
@@ -719,7 +728,7 @@ const lastRole = (firstRole: Role): Role => (firstRole === '黃煙煙' ? '木戶
 
 test('8 人自選角色，使用所有技能完成三輪線上投票', async ({ browser }, testInfo) => {
 	await playFullGame(browser, testInfo, {
-		autoAssign: false,
+		isPublic: false,
 		priority: () => ACTION_PRIORITY,
 		// 前兩輪攻擊最後行動的人；第三輪攻擊方震，許愿一起無法行動
 		victim: (round, last) => (round === 3 ? '方震' : last),
@@ -730,10 +739,12 @@ test('8 人自選角色，使用所有技能完成三輪線上投票', async ({ 
 	});
 });
 
-test('8 人隨機分派角色，攻擊遞延到下一輪與姬云浮永久無法鑑定', async ({ browser }, testInfo) => {
+test('8 人公開房隨機分派角色，攻擊遞延到下一輪與姬云浮永久無法鑑定', async ({
+	browser
+}, testInfo) => {
 	const finalVictim: Role = Math.random() < 0.5 ? '老朝奉' : '鄭國渠';
 	await playFullGame(browser, testInfo, {
-		autoAssign: true,
+		isPublic: true,
 		priority: (round) =>
 			round === 1
 				? ACTION_PRIORITY

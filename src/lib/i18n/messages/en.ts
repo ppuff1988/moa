@@ -291,7 +291,7 @@ export const en: Messages = {
 		publicRoom: 'Public',
 		publicRoomDescription:
 			'Listed on the home page with your nickname. Any signed-in player can join.',
-		publicRoomFixed: 'Public rooms always use online voting and random seating.',
+		publicRoomFixed: 'Public rooms always use automatic roles, online voting and random seating.',
 		publicRoomNoPassword: 'Not needed for public rooms'
 	},
 	roomHeader: {
