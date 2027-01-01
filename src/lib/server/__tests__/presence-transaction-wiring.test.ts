@@ -7,7 +7,6 @@ describe('階段轉換與在線狀態必須在同一 transaction', () => {
 		'src/routes/api/room/[name]/start/+server.ts',
 		'src/routes/api/room/[name]/start-selection/+server.ts',
 		'src/routes/api/room/[name]/start-voting/+server.ts',
-		'src/routes/api/room/[name]/complete-voting/+server.ts',
 		'src/routes/api/room/[name]/calculate-settlement/+server.ts'
 	];
 	const existingTransactions = [

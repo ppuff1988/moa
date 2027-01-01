@@ -534,6 +534,28 @@ describe('Game Phase APIs - Discussion and Voting', () => {
 
 			expect([403, 404]).toContain(response.status);
 		});
+
+		it.each([
+			['discussion', 200, 'voting'],
+			['voting', 200, 'voting'],
+			['action', 409, 'action'],
+			['result', 409, 'result'],
+			['identification', 409, 'identification'],
+			['completed', 409, 'completed']
+		] as const)('%s 階段開始投票回傳 %i', async (phase, status, next) => {
+			const room = await createVotingGame();
+			const ofRoom = eq(gameRounds.gameId, room.gameId);
+			await db.update(gameRounds).set({ phase }).where(ofRoom);
+
+			const response = await fetch(
+				`${API_BASE}/api/room/${encodeURIComponent(room.roomName)}/start-voting`,
+				{ method: 'POST', headers: { Authorization: `Bearer ${testUsers[0].token}` } }
+			);
+
+			expect(response.status).toBe(status);
+			const [round] = await db.select().from(gameRounds).where(ofRoom);
+			expect(round.phase).toBe(next);
+		});
 	});
 
 	describe('POST /api/room/[name]/submit-votes', () => {
@@ -729,43 +751,6 @@ describe('Game Phase APIs - Discussion and Voting', () => {
 			}).then((response) => response.json());
 
 			expect(persistedStatus.votingResult).toEqual(successfulResult.votingResult);
-		});
-	});
-
-	describe('POST /api/room/[name]/complete-voting', () => {
-		it('應該拒絕未認證的請求', async () => {
-			const room = await createTestRoom(testUsers[0].token);
-			testGames.push(room.gameId);
-
-			const response = await fetch(
-				`${API_BASE}/api/room/${encodeURIComponent(room.roomName)}/complete-voting`,
-				{
-					method: 'POST',
-					headers: {
-						'Content-Type': 'application/json'
-					}
-				}
-			);
-
-			expect(response.status).toBe(401);
-		});
-
-		it('應該拒絕不在房間中的玩家', async () => {
-			const room = await createTestRoom(testUsers[0].token);
-			testGames.push(room.gameId);
-
-			const response = await fetch(
-				`${API_BASE}/api/room/${encodeURIComponent(room.roomName)}/complete-voting`,
-				{
-					method: 'POST',
-					headers: {
-						Authorization: `Bearer ${testUsers[1].token}`,
-						'Content-Type': 'application/json'
-					}
-				}
-			);
-
-			expect([403, 404]).toContain(response.status);
 		});
 	});
 });

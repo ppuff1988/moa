@@ -64,7 +64,6 @@ const exact: Record<string, string> = {
 	玩家不在房間中: 'The player is not in the room',
 	玩家不存在: 'Player not found',
 	找不到這一輪: 'Round not found',
-	'輪次必須為 2 或 3': 'The round must be 2 or 3',
 	上一輪沒有有效的行動順序: 'The previous round has no valid turn order',
 	找不到目前這一輪: 'The current round could not be found',
 	您的角色沒有鑑人投票資格: 'Your role does not vote in the identification phase',
@@ -148,10 +147,6 @@ const exact: Record<string, string> = {
 	'許愿陣營獲勝！': 'The Appraisers win!',
 	進入鑑人階段: 'The identification phase has started',
 	結算計算失敗: "Couldn't calculate the result",
-	缺少輪次或輪次格式錯誤: 'The round number is missing or not valid',
-	'遊戲結束！': 'Game over!',
-	投票階段已完成: 'The voting phase is complete',
-	完成投票階段時發生錯誤: 'Something went wrong while completing the voting phase',
 	請指定輪次: 'Please specify a round',
 	'筆記格式不正確，備註最多 500 字': 'The note is not valid. Notes can be up to 500 characters.',
 	遊戲尚未結束: 'The game is not over yet',
@@ -200,6 +195,7 @@ const exact: Record<string, string> = {
 	您已離開此房間: 'You have left this room',
 	此房間未開啟線上投票: 'This room does not use online voting',
 	目前不是投票階段: 'It is not the voting phase',
+	目前不是討論階段: 'It is not the discussion phase',
 	'本輪投票已提交，無法修改': 'Your vote for this round is already submitted and cannot be changed',
 	當輪獸首資料不完整: 'The zodiac heads for this round are incomplete',
 	投票籌碼必須是當輪獸首的非負整數:
@@ -295,10 +291,7 @@ const patterns: MessagePattern[] = [
 	[/^成功攻擊 (.+)$/, (nickname) => `Ambushed ${nickname}`],
 	[/^成功封鎖 (.)首$/, (animal) => `Blocked the ${names.artifact(animal)}`],
 	[/^遊戲結束，(.+)獲勝！$/, (winner) => `Game over! ${names.camp(winner)} win!`],
-	[/^第 (\d+) 輪已自動開始$/, (round) => `Round ${round} has started automatically`],
 	[/^第 (\d+) 輪已開始$/, (round) => `Round ${round} has started`],
-	[/^第 (\d+) 輪不存在$/, (round) => `Round ${round} was not found`],
-	[/^第 (\d+) 輪尚未完成$/, (round) => `Round ${round} is not complete yet`],
 	[
 		/^第 (\d+) 輪尚未完成投票結果公布$/,
 		(round) => `The voting result for round ${round} is not out yet`
@@ -307,7 +300,6 @@ const patterns: MessagePattern[] = [
 	[/^找不到第 (\d+) 輪$/, (round) => `Round ${round} was not found`],
 	[/^找不到角色：(.+)$/, (role) => `Role not found: ${names.role(role)}`],
 	[/^當前階段是 (.+)，不是討論階段$/, (phase) => `It is not the discussion phase (now: ${phase})`],
-	[/^當前階段是 (.+)，不是投票階段$/, (phase) => `It is not the voting phase (now: ${phase})`],
 	[
 		/^遊戲狀態不正確（當前: (.+)）$/,
 		(status) => `The game is not in the right state for this (now: ${status})`

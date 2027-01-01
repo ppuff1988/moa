@@ -9,11 +9,16 @@ import { eq } from 'drizzle-orm';
 export const handle: Handle = async ({ event, resolve: resolveEvent }) => {
 	// 與根 layout 使用同一個 cookie，讓 app.html 的 <html lang> 一開始就是頁面實際的語言
 	const locale = parseLocale(event.cookies.get(LOCALE_COOKIE));
-	const resolve = (resolvedEvent: typeof event) =>
-		resolveEvent(resolvedEvent, {
+	const resolve = async (resolvedEvent: typeof event) => {
+		const response = await resolveEvent(resolvedEvent, {
 			transformPageChunk: ({ html }) =>
 				html.replace('<html lang="%lang%">', `<html lang="${locale}">`)
 		});
+		// 部分網址含有密鑰（見 hasUrlSecret），不能讓下一頁從來源網址讀到。
+		// 不用 no-referrer：它會讓表單送出時沒有 Origin，被 SvelteKit 的 CSRF 檢查擋下。
+		response.headers.set('Referrer-Policy', 'strict-origin');
+		return response;
+	};
 
 	// 步驟一：優先以 Lucia Session 驗證（適用於所有瀏覽器請求）
 	const sessionId = event.cookies.get(lucia.sessionCookieName);

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { db } from '$lib/server/db';
 import { user, games, gamePlayers, roles } from '$lib/server/db/schema';
 import { eq } from 'drizzle-orm';
-import { API_BASE, createTestUser } from './helpers';
+import { API_BASE, createTestRoom, createTestUser, wait } from './helpers';
 
 describe('Role Selection and Lock API', () => {
 	const testUsers: { email: string; token: string; userId: number }[] = [];
@@ -179,6 +179,37 @@ describe('Role Selection and Lock API', () => {
 			);
 
 			expect(response.status).toBe(401);
+		});
+	});
+
+	describe('開局與取消鎖定同時發生', () => {
+		it('開局先完成時拒絕取消鎖定，保留玩家的角色', async () => {
+			const room = await createTestRoom(testUsers[0].token);
+			testGames.push(room.gameId);
+			const ofRoom = eq(gamePlayers.gameId, room.gameId);
+			const [role] = await db.select().from(roles).limit(1);
+			await db.update(games).set({ status: 'selecting' }).where(eq(games.id, room.gameId));
+			await db
+				.update(gamePlayers)
+				.set({ roleId: role.id, color: '紅', colorCode: '#EF4444', isReady: true })
+				.where(ofRoom);
+
+			let unlock!: Promise<Response>;
+			// 與開局相同：先鎖定房間與玩家，取消鎖定的請求此時已通過階段檢查
+			await db.transaction(async (tx) => {
+				await tx.select().from(games).where(eq(games.id, room.gameId)).for('update');
+				await tx.select().from(gamePlayers).where(ofRoom).for('update');
+				unlock = fetch(`${API_BASE}/api/room/${room.roomName}/unlock-role`, {
+					method: 'POST',
+					headers: { Authorization: `Bearer ${testUsers[0].token}` }
+				});
+				await wait(300);
+				await tx.update(games).set({ status: 'playing' }).where(eq(games.id, room.gameId));
+			});
+
+			expect((await unlock).status).toBe(409);
+			const [player] = await db.select().from(gamePlayers).where(ofRoom);
+			expect(player).toMatchObject({ roleId: role.id, color: '紅', isReady: true });
 		});
 	});
 

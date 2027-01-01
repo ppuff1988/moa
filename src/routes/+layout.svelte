@@ -8,11 +8,16 @@
 	import { getMessages, provideLocale } from '$lib/i18n';
 	import { resolveText } from '$lib/i18n/display-text';
 	import { localeCookie, OPEN_GRAPH_LOCALES, parseLocale, type Locale } from '$lib/i18n/locale';
+	import { hasUrlSecret } from '$lib/utils/url-secret';
 	import type { Snippet } from 'svelte';
 	import '../app.css';
 	import type { LayoutData } from './$types';
 
 	let { children, data }: { children: Snippet; data: LayoutData } = $props();
+
+	// 只看開啟網頁時的網址：分析工具載入後，站內換頁與上一頁也會回報網址，
+	// 所以從含密鑰的網址開始瀏覽時，換頁後也不載入，直到下次重新載入網頁。
+	const analyticsAllowed = !hasUrlSecret(page.url);
 
 	// 使用者在這個頁面選擇的語言；直接更新文字，不重新載入資料，也不影響 Socket 連線
 	let selectedLocale = $state<Locale | null>(null);
@@ -83,7 +88,7 @@
 	{/if}
 </svelte:head>
 
-<GTM gtmId={data?.gtmId || ''} />
+<GTM gtmId={analyticsAllowed ? data?.gtmId || '' : ''} />
 
 <div class="layout">
 	<div class="background-blur"></div>

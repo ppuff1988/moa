@@ -6,7 +6,6 @@ describe('遊戲階段轉換在線狀態保護', () => {
 	const transitionRoutes = [
 		'src/routes/api/room/[name]/start/+server.ts',
 		'src/routes/api/room/[name]/start-voting/+server.ts',
-		'src/routes/api/room/[name]/complete-voting/+server.ts',
 		'src/routes/api/room/[name]/submit-votes/+server.ts',
 		'src/routes/api/room/[name]/online-voting/+server.ts',
 		'src/routes/api/room/[name]/calculate-settlement/+server.ts'

@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { verifyPlayerInRoomWithStatus } from '$lib/server/api-helpers';
+import { lockGameInStatus, verifyPlayerInRoomWithStatus } from '$lib/server/api-helpers';
 import { db } from '$lib/server/db';
 import { gamePlayers } from '$lib/server/db/schema';
 import { eq } from 'drizzle-orm';
@@ -25,17 +25,25 @@ export const POST: RequestHandler = async (event) => {
 		return json({ message: '尚未鎖定，無需取消' }, { status: 400 });
 	}
 
-	// 取消鎖定玩家的選擇
-	await db
-		.update(gamePlayers)
-		.set({
-			roleId: null, // 清除角色選擇
-			color: null, // 清除顏色選擇
-			colorCode: null, // 清除顏色代碼
-			isReady: false,
-			lastActiveAt: new Date()
-		})
-		.where(eq(gamePlayers.id, player.id));
+	const failure = await db.transaction(async (tx) => {
+		// 與開局互斥：房主剛好開始遊戲時，不能再清掉角色，否則輪到這位玩家就無法繼續
+		const statusError = await lockGameInStatus(game.id, 'selecting', tx);
+		if (statusError) return statusError;
+
+		// 取消鎖定玩家的選擇
+		await tx
+			.update(gamePlayers)
+			.set({
+				roleId: null, // 清除角色選擇
+				color: null, // 清除顏色選擇
+				colorCode: null, // 清除顏色代碼
+				isReady: false,
+				lastActiveAt: new Date()
+			})
+			.where(eq(gamePlayers.id, player.id));
+		return null;
+	});
+	if (failure) return failure;
 
 	// 獲取更新後的遊戲狀態
 	const gameState = await getGameState(game.id);

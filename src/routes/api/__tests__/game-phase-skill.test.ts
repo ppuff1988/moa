@@ -224,12 +224,17 @@ describe('Game Phase APIs - Skill Phase', () => {
 				.from(gameActions)
 				.where(eq(gameActions.gameId, room.gameId));
 			expect(action.actionData).not.toHaveProperty('affectedPlayers');
+			expect(action.actionData).not.toHaveProperty('isPermanentBlock');
 
 			// 修正前留下的紀錄也不能回傳
 			await db
 				.update(gameActions)
 				.set({
-					actionData: { ...(action.actionData as object), affectedPlayers: [{ id: xuYuan }] }
+					actionData: {
+						...(action.actionData as object),
+						affectedPlayers: [{ id: xuYuan }],
+						isPermanentBlock: false
+					}
 				})
 				.where(eq(gameActions.id, action.id));
 			const role = await (await fetch(`${api}/my-role`, { headers })).json();
@@ -237,6 +242,7 @@ describe('Game Phase APIs - Skill Phase', () => {
 			for (const data of [role.performedActions[0].data, history.rounds[0].actions[0].data]) {
 				expect(data).toMatchObject({ type: 'attack_player', targetPlayerId: fangZhen });
 				expect(data).not.toHaveProperty('affectedPlayers');
+				expect(data).not.toHaveProperty('isPermanentBlock');
 			}
 
 			await db.delete(gameActions).where(eq(gameActions.gameId, room.gameId));

@@ -202,7 +202,15 @@ describe('技能效果', () => {
 
 	it('姬云浮被攻擊後，往後每一輪都無法鑑定', async () => {
 		await startRound(1, '藥不然');
-		await attack('姬云浮');
+		const { body: attacked } = await attack('姬云浮');
+		// 回應與其他目標相同，不能讓藥不然看出目標是姬云浮
+		expect(attacked).toEqual({
+			success: true,
+			message: expect.stringMatching(/^成功攻擊 /),
+			targetPlayerId: playerIds.get('姬云浮'),
+			targetPlayerNickname: expect.any(String),
+			attackedRound: 1
+		});
 		await passTo('藥不然', '姬云浮');
 		expect((await identify('姬云浮', '鼠')).status).toBe(403);
 		await passTo('姬云浮', '許愿');

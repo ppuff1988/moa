@@ -28,6 +28,14 @@ export const POST: RequestHandler = async ({ request, params }) => {
 				};
 			}
 
+			// 結果公布後重開投票，房主就能看過真偽再改票；重複按下時維持投票階段
+			if (currentRound.phase !== 'discussion' && currentRound.phase !== 'voting') {
+				return {
+					outcome: 'error' as const,
+					response: json({ success: false, message: '目前不是討論階段' }, { status: 409 })
+				};
+			}
+
 			await transaction
 				.update(gameRounds)
 				.set({ phase: 'voting' })
